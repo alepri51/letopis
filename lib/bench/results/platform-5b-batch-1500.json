@@ -1,0 +1,474 @@
+{
+  "task": "alepri51/letopis#29",
+  "date": "2026-12-15",
+  "lots": 100000,
+  "consumerLots": 600000,
+  "settings": {
+    "data_checksums": "on",
+    "effective_cache_size": "6GB",
+    "jit": "on",
+    "max_parallel_workers_per_gather": "2",
+    "max_wal_size": "4GB",
+    "random_page_cost": "4",
+    "server_version": "18.7 (Debian 18.7-1.pgdg12+5)",
+    "shared_buffers": "2GB",
+    "synchronous_commit": "on",
+    "wal_level": "replica",
+    "work_mem": "32MB"
+  },
+  "criteria": {
+    "5b": {
+      "title": "Запись пачками загрузчиком (existing: 'update'): 500 строк в пачке, целевой темп 1500 строк/с открытым циклом, 30 мин, загрузчиков 1",
+      "mode": "batch",
+      "limitRowsPerSec": 1000,
+      "limitMs": 1000,
+      "limitMinutes": 30,
+      "batch": 500,
+      "targetRowsPerSec": 1500,
+      "workers": 1,
+      "minutes": 30,
+      "batchesScheduled": 5400,
+      "batchesDone": 5400,
+      "rowsWritten": 2697566,
+      "rowsSkipped": 2434,
+      "errors": 0,
+      "dropped": 0,
+      "rowsPerSec": 1498.6,
+      "drainMs": 0,
+      "n": 5400,
+      "p50": 184.28,
+      "p95": 317.91,
+      "p99": 843.9,
+      "max": 1345.2,
+      "mean": 211.4,
+      "service": {
+        "n": 5400,
+        "p50": 182.67,
+        "p95": 281.75,
+        "p99": 409.02,
+        "max": 941.41,
+        "mean": 196.29
+      },
+      "queue": {
+        "maxBatches": 4,
+        "maxRows": 2000,
+        "backlogAtEndBatches": 0,
+        "wait": {
+          "n": 5400,
+          "p50": 1.21,
+          "p95": 3.33,
+          "p99": 510.57,
+          "max": 1011.87,
+          "mean": 15.11
+        }
+      },
+      "byMinute": [
+        {
+          "minute": 1,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 185.5,
+          "p95": 276.9,
+          "max": 595.3,
+          "waitMax": 261.9,
+          "maxQueue": 1
+        },
+        {
+          "minute": 2,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 173.8,
+          "p95": 238.8,
+          "max": 501,
+          "waitMax": 167.6,
+          "maxQueue": 1
+        },
+        {
+          "minute": 3,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 175.4,
+          "p95": 233.2,
+          "max": 504,
+          "waitMax": 170.7,
+          "maxQueue": 1
+        },
+        {
+          "minute": 4,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 257.9,
+          "p95": 797.1,
+          "max": 1020.6,
+          "waitMax": 687.3,
+          "maxQueue": 3
+        },
+        {
+          "minute": 5,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 176.1,
+          "p95": 279.1,
+          "max": 533.7,
+          "waitMax": 200.4,
+          "maxQueue": 1
+        },
+        {
+          "minute": 6,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 173.8,
+          "p95": 246.1,
+          "max": 488.4,
+          "waitMax": 155.1,
+          "maxQueue": 1
+        },
+        {
+          "minute": 7,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 172.1,
+          "p95": 226.1,
+          "max": 518.3,
+          "waitMax": 185,
+          "maxQueue": 1
+        },
+        {
+          "minute": 8,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 172.3,
+          "p95": 264,
+          "max": 666,
+          "waitMax": 332.7,
+          "maxQueue": 1
+        },
+        {
+          "minute": 9,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 170.8,
+          "p95": 222.5,
+          "max": 527.4,
+          "waitMax": 194.1,
+          "maxQueue": 1
+        },
+        {
+          "minute": 10,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 176,
+          "p95": 237.5,
+          "max": 587.1,
+          "waitMax": 253.8,
+          "maxQueue": 1
+        },
+        {
+          "minute": 11,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 180.2,
+          "p95": 269.2,
+          "max": 659,
+          "waitMax": 325.7,
+          "maxQueue": 1
+        },
+        {
+          "minute": 12,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 172.8,
+          "p95": 276,
+          "max": 513.5,
+          "waitMax": 180.2,
+          "maxQueue": 1
+        },
+        {
+          "minute": 13,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 174.2,
+          "p95": 237.8,
+          "max": 644.4,
+          "waitMax": 311.1,
+          "maxQueue": 1
+        },
+        {
+          "minute": 14,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 181.2,
+          "p95": 255.1,
+          "max": 669.3,
+          "waitMax": 336,
+          "maxQueue": 2
+        },
+        {
+          "minute": 15,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 183.1,
+          "p95": 244.1,
+          "max": 599.2,
+          "waitMax": 265.9,
+          "maxQueue": 1
+        },
+        {
+          "minute": 16,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 188.4,
+          "p95": 316.8,
+          "max": 710.2,
+          "waitMax": 376.9,
+          "maxQueue": 2
+        },
+        {
+          "minute": 17,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 179.5,
+          "p95": 255.1,
+          "max": 642.5,
+          "waitMax": 309.2,
+          "maxQueue": 1
+        },
+        {
+          "minute": 18,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 180.6,
+          "p95": 285.9,
+          "max": 535.7,
+          "waitMax": 202.3,
+          "maxQueue": 1
+        },
+        {
+          "minute": 19,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 299,
+          "p95": 1244.8,
+          "max": 1345.2,
+          "waitMax": 1011.9,
+          "maxQueue": 4
+        },
+        {
+          "minute": 20,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 201.7,
+          "p95": 323.1,
+          "max": 680.4,
+          "waitMax": 347.1,
+          "maxQueue": 2
+        },
+        {
+          "minute": 21,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 199.4,
+          "p95": 319.7,
+          "max": 809.8,
+          "waitMax": 476.5,
+          "maxQueue": 2
+        },
+        {
+          "minute": 22,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 189.7,
+          "p95": 304.4,
+          "max": 688.9,
+          "waitMax": 355.6,
+          "maxQueue": 2
+        },
+        {
+          "minute": 23,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 185,
+          "p95": 243.2,
+          "max": 368.9,
+          "waitMax": 36.9,
+          "maxQueue": 1
+        },
+        {
+          "minute": 24,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 186.5,
+          "p95": 288.2,
+          "max": 600.6,
+          "waitMax": 267.3,
+          "maxQueue": 1
+        },
+        {
+          "minute": 25,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 193.7,
+          "p95": 283.7,
+          "max": 574.9,
+          "waitMax": 241.6,
+          "maxQueue": 1
+        },
+        {
+          "minute": 26,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 192.5,
+          "p95": 270.6,
+          "max": 742.2,
+          "waitMax": 408.9,
+          "maxQueue": 2
+        },
+        {
+          "minute": 27,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 185.3,
+          "p95": 232.3,
+          "max": 624.1,
+          "waitMax": 290.7,
+          "maxQueue": 1
+        },
+        {
+          "minute": 28,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 193.3,
+          "p95": 274.3,
+          "max": 579.6,
+          "waitMax": 246.2,
+          "maxQueue": 1
+        },
+        {
+          "minute": 29,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 190,
+          "p95": 280.4,
+          "max": 578.5,
+          "waitMax": 245.1,
+          "maxQueue": 1
+        },
+        {
+          "minute": 30,
+          "batches": 180,
+          "rowsPerSec": 1500,
+          "p50": 196,
+          "p95": 293.3,
+          "max": 600.6,
+          "waitMax": 267.2,
+          "maxQueue": 1
+        }
+      ],
+      "topWaits": [
+        {
+          "wait": "client backend CPU:-",
+          "avgActive": 0.53
+        },
+        {
+          "wait": "autovacuum worker Timeout:VacuumDelay",
+          "avgActive": 0.03
+        },
+        {
+          "wait": "client backend Client:ClientRead",
+          "avgActive": 0.02
+        },
+        {
+          "wait": "autovacuum worker CPU:-",
+          "avgActive": 0.02
+        },
+        {
+          "wait": "client backend IO:WalSync",
+          "avgActive": 0.01
+        },
+        {
+          "wait": "client backend IO:AioIoCompletion",
+          "avgActive": 0
+        },
+        {
+          "wait": "client backend IO:WalWrite",
+          "avgActive": 0
+        },
+        {
+          "wait": "client backend LWLock:WALWrite",
+          "avgActive": 0
+        },
+        {
+          "wait": "client backend IO:DataFileExtend",
+          "avgActive": 0
+        },
+        {
+          "wait": "autovacuum worker LWLock:WALWrite",
+          "avgActive": 0
+        },
+        {
+          "wait": "client backend IO:WalInitSync",
+          "avgActive": 0
+        },
+        {
+          "wait": "autovacuum worker IO:WalSync",
+          "avgActive": 0
+        }
+      ],
+      "walMb": 9779.6,
+      "pass": true
+    }
+  },
+  "steps": [
+    "5b-batch"
+  ],
+  "settingsReset": [],
+  "host": {
+    "cpus": 12,
+    "loadavgStart": [
+      6.3,
+      12.2,
+      16.2
+    ],
+    "loadavgEnd": [
+      6.8,
+      8.5,
+      13.1
+    ]
+  },
+  "counts": {
+    "lots": 100000,
+    "buildings": 16665,
+    "parcels": 16665,
+    "addresses": 29980,
+    "toponyms": 3333,
+    "complexes": 1130,
+    "entities": 167773,
+    "lotVersions": 1902425,
+    "longLots": 10021,
+    "delistedLots": 5038,
+    "links": 281105
+  },
+  "reused": true,
+  "start": {
+    "entityMb": 106.5,
+    "logMb": 2015.9,
+    "secretMb": 0.2,
+    "schemaMb": 2122.6,
+    "entityRows": 167849,
+    "logRows": 3768631,
+    "walDirMb": 2592
+  },
+  "final": {
+    "entityMb": 106.7,
+    "logMb": 3416.5,
+    "secretMb": 0.2,
+    "schemaMb": 3523.4,
+    "entityRows": 167849,
+    "logRows": 6466197,
+    "walDirMb": 3456
+  },
+  "freeGbStart": 62.2,
+  "freeGbEnd": 60.9,
+  "node": "v22.24.0",
+  "at": "2026-12-15T17:42:22.548Z"
+}
