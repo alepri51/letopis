@@ -11,8 +11,8 @@
 #
 # Требует секрет NPM_TOKEN (granular automation token npm с правом publish на letopis).
 # npm publish запускает prepublishOnly из lib/package.json: typecheck, check:docs и build.
-# Тестов здесь нет (unit-тестов в проекте нет — решение владельца); проверка поведения —
-# локально перед выпуском (lib/scripts/prerelease.mjs).
+# Unit-тестов в проекте нет (решение владельца); проверка поведения — задание live в ci.yml на PR и dev
+# и полный prerelease (с soak) локально перед выпуском. Пакет публикуется с provenance (id-token: write).
 name: release
 
 on:
@@ -20,7 +20,8 @@ on:
     types: [published]
 
 permissions:
-  contents: write   # gh release edit — больше ничего не нужно
+  contents: write   # gh release edit
+  id-token: write   # подтверждение сборки (provenance) у пакета в npm
 
 jobs:
   npm-publish:
@@ -37,7 +38,7 @@ jobs:
           --health-cmd "pg_isready -U postgres -d letopis"
           --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -55,9 +56,9 @@ jobs:
           gh release edit "${{ github.event.release.tag_name }}" --notes-file RELEASE_NOTES.md
           echo "::notice::тело релиза взято из lib/CHANGELOG.md"
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           registry-url: https://registry.npmjs.org
           cache: npm
           cache-dependency-path: lib/package-lock.json
@@ -80,7 +81,7 @@ jobs:
         run: |
           set -euo pipefail
           V="$(node -p "require('./package.json').version")"
-          if [[ "$V" == *-* ]]; then npm publish --tag next; else npm publish; fi
+          if [[ "$V" == *-* ]]; then npm publish --provenance --tag next; else npm publish --provenance; fi
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
