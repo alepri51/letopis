@@ -43,6 +43,11 @@ jobs:
         working-directory: lib
         run: npm ci
 
+      # Известные уязвимости зависимостей пакета, включая зависимости разработки (план прод-уровня, П3в).
+      - name: npm audit
+        working-directory: lib
+        run: npm audit --include=dev
+
       # Проверка типов всего, что включает lib/tsconfig.json: src и bench (typecheck:all = tsc --noEmit).
       # Тестов в репозитории нет.
       - name: Typecheck
