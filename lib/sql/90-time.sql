@@ -269,7 +269,9 @@ end $$;
 -- Один исполнитель: вызов идёт одной транзакцией под строкой-замком; занята — null.
 -- Удаления — порциями: вызов удаляет не больше p_batch строк одного вида за раз (сессии, коды и приглашения,
 -- строки-замки, счётчики — по очереди) и, удалив полную порцию, сразу отвечает more: true — следующие виды и остаток
--- достанутся следующему вызову (библиотека зовёт снова, каждый вызов — своя транзакция). Вызов короткий и укладывается в
+-- достанутся следующему вызову (библиотека зовёт снова, каждый вызов — своя транзакция). more и deleted — по числу
+-- удалённых строк, а не найденных: строки, которые удалить нельзя (занятые, строка-замок без своего шлюза), к повтору
+-- не ведут. Вызов короткий и укладывается в
 -- предел времени оператора; большая очередь уменьшается от вызова к вызову, и уже удалённое остаётся удалённым, даже если
 -- следующий вызов отменён. Строки порции выбираются с skip locked и удаляются по ctid (без второго поиска). Сессии и
 -- коды — числами удалённых.
@@ -301,7 +303,7 @@ begin
              returning 1)
   select count(*)::int into s from d;
   if s >= b then
-    return jsonb_build_object('sessions', s, 'codes', 0, 'queue', pg_notification_queue_usage(), 'more', true);
+    return jsonb_build_object('sessions', s, 'codes', 0, 'deleted', s, 'queue', pg_notification_queue_usage(), 'more', true);
   end if;
   -- одноразовые коды (OTP — вход, OTP_CONTACT — смена контакта; шаблон вида общий): использованные, заменённые,
   -- исчерпавшие попытки (deleted_at) и истёкшие. Приглашения (INVITE) — только истёкшие: погашенное до срока хранит
@@ -314,7 +316,7 @@ begin
              returning 1)
   select count(*)::int into o from d;
   if o >= b then
-    return jsonb_build_object('sessions', s, 'codes', o, 'queue', pg_notification_queue_usage(), 'more', true);
+    return jsonb_build_object('sessions', s, 'codes', o, 'deleted', s + o, 'queue', pg_notification_queue_usage(), 'more', true);
   end if;
   -- строки-замки семейств, чьего корня больше нет — удалён класс или его квартира: их заранее заводит запись строки
   -- Class (family_rows), а сами они не уходят — без чистки заведение и удаление классов копило бы их без предела.
@@ -344,9 +346,9 @@ begin
            or exists (select 1 from stale g where g.n = st.n || ':gate')
            or not exists (select 1 from @SCHEMA@.secret y where y.id = @SCHEMA@.lock_id(st.n || ':gate')))
     returning 1)
-  select count(*)::int into l from stale;
+  select count(*)::int into l from d;
   if l >= b then
-    return jsonb_build_object('sessions', s, 'codes', o, 'queue', pg_notification_queue_usage(), 'more', true);
+    return jsonb_build_object('sessions', s, 'codes', o, 'deleted', s + o + l, 'queue', pg_notification_queue_usage(), 'more', true);
   end if;
   -- счётчики попыток входа (auth_throttle, 80-auth.sql): окно и запрет прошли — строка больше ничего не держит
   with d as (delete from @SCHEMA@.secret x
@@ -357,7 +359,7 @@ begin
                                        limit b for update skip locked))
              returning 1)
   select count(*)::int into t from d;
-  return jsonb_build_object('sessions', s, 'codes', o, 'queue', pg_notification_queue_usage(), 'more', t >= b);
+  return jsonb_build_object('sessions', s, 'codes', o, 'deleted', s + o + l + t, 'queue', pg_notification_queue_usage(), 'more', t >= b);
 end $$;
 
 -- ========================= подписка =========================

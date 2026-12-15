@@ -67,11 +67,12 @@ export async function maintain(a: AdminCtx, opts?: MaintainOptions): Promise<Mai
       if (round === 0) return { skipped: true, sessions: 0, codes: 0, queue: 0 };
       break;
     }
-    const b = r as { sessions: number; codes: number; queue: number; more?: boolean };
+    const b = r as { sessions: number; codes: number; deleted?: number; queue: number; more?: boolean };
     report.sessions += b.sessions;
     report.codes += b.codes;
     report.queue = Number(b.queue);
-    if (!b.more) break;
+    // круг ничего не удалил — дальше ходить незачем, даже если база ответила more
+    if (!b.more || !b.deleted) break;
   }
   const warn = queueWarning(report.queue);
   // логгер задан — событие warning (time.signal_queue), иначе console.warn

@@ -542,17 +542,9 @@ as $$
 #variable_conflict use_variable
 declare
   s record;
-  v_name text := p_kind || ':' || casefold(coalesce(p_ident, ''));
-  v_until timestamptz;
 begin
-  -- неудачи на контакт — сверх попыток каждого кода: повторный выпуск кода счёт не сбрасывает. Десятая неудача за час
-  -- закрывает проверку кодов этого вида на контакт на час (auth_throttled). check держит строку счётчика до конца
-  -- транзакции: одновременные проверки на контакт идут по очереди, и каждая видит счёт после предыдущей. Счётчик —
-  -- только кодов: вход паролем он не закрывает
-  v_until := @SCHEMA@.auth_throttle(v_name, 'check', 10, interval '1 hour', interval '1 hour');
-  if v_until is not null then
-    perform @SCHEMA@.auth_throttled(v_until);
-  end if;
+  -- предел неудач — у каждого кода свой (max_attempts): исчерпанный код гаснет, контакт не запирается. Подбор кода
+  -- ограничен попытками на код и частотой выпуска кодов на контакт (code_issue, contact_change)
   for s in select x.id, x.account, x.material, x.expires_at, coalesce((x.meta->>'attempts')::int, 0) as attempts,
                   coalesce((x.meta->>'max_attempts')::int, 5) as max_attempts
            from @SCHEMA@.secret x
@@ -571,23 +563,23 @@ begin
       update @SCHEMA@.secret x set meta = x.meta || jsonb_build_object('attempts', s.attempts + 1) where x.id = s.id;
     end if;
   end loop;
-  if id is null then
-    perform @SCHEMA@.auth_throttle(v_name, 'hit', 10, interval '1 hour', interval '1 hour');
-  else
-    perform @SCHEMA@.auth_throttle(v_name, 'ok', 10, interval '1 hour', interval '1 hour');
-  end if;
 end $$;
 
--- Случайный код из p_digits цифр.
-create or replace function @SCHEMA@.code_new(p_digits int) returns text
-language sql volatile
+-- Код из p_digits цифр строки кода p_id: HMAC её id ключом дома. id строки случаен, поэтому и код случаен; а тот же
+-- код можно отправить ещё раз, не храня его открытым (в material — только хэш).
+create or replace function @SCHEMA@.otp_code(p_id uuid, p_digits int) returns text
+language sql stable
 set search_path = pg_catalog, @SCHEMA@, pg_temp
-return lpad((('x' || encode(@PGCRYPTO@.gen_random_bytes(7), 'hex'))::bit(56)::bigint % (10::bigint ^ p_digits)::bigint)::text, p_digits, '0');
+return lpad((('x' || encode(substring(@PGCRYPTO@.hmac(convert_to('letopis:otp:' || p_id::text, 'UTF8'), @SCHEMA@.house_key(), 'sha256')
+  from 1 for 7), 'hex'))::bit(56)::bigint % (10::bigint ^ p_digits)::bigint)::text, p_digits, '0');
+
+drop function if exists @SCHEMA@.code_new(int);
 
 -- Код входа на контакт (db.requestCode): выдаёт консьерж, письмо доставляет почтальон приложения (код библиотека отдаёт
 -- только ему). Код доказывает контакт, а не открывает одну квартиру: квартиру выбирает вход (login_code). Повторный
 -- выпуск заменяет код: действует только последний. Контакта нет в доме, аккаунт выключен или нигде не прописан — тот же
--- ответ без кода, { expiresAt }: по ответу не узнать, есть ли такой жилец. Иначе — { code, expiresAt, to }.
+-- ответ без кода, { expiresAt }: по ответу не узнать, есть ли такой жилец. Иначе — { code, expiresAt, to }; сверх
+-- частоты выпуска — действующий код ещё раз ({ code, codeExpiresAt, resent: true, … }) или { expiresAt } без кода.
 create or replace function @SCHEMA@.code_issue(p_kind text, p_address text,
   p_ttl interval default interval '10 minutes', p_digits int default 6, p_max_attempts int default 5) returns jsonb
 language plpgsql volatile security definer
@@ -599,6 +591,8 @@ declare
   acc uuid;
   exp timestamptz := clock_timestamp() + coalesce(p_ttl, interval '10 minutes');
   v_until timestamptz;
+  new_id uuid := gen_random_uuid();
+  live record;
 begin
   perform @SCHEMA@.auth_service_required();
   if v_ident is null then
@@ -607,24 +601,35 @@ begin
   if p_digits is null or p_digits not between 4 and 10 or p_max_attempts is null or p_max_attempts not between 1 and 10 then
     perform @SCHEMA@.lt_fail('sql-access.otp_args');
   end if;
-  -- частота выпуска на контакт — одна для всех контактов, есть такой в доме или нет: пять кодов за 15 минут, шестой —
-  -- отказ на 15 минут (auth_throttled); письма на чужой контакт не посыпятся. Решение и счёт — под блокировкой строки
-  -- счётчика: одновременные запросы не проходят сверх предела
+  -- частота выпуска на контакт — одна для всех контактов, есть такой в доме или нет: пять новых кодов за 15 минут.
+  -- Сверх предела новый код не выпускается, но и отказа нет: действующий код контакта уходит почтальону ещё раз (тот
+  -- же код, тот же срок), действующего нет — ответ тот же, без письма. Посторонний не закроет владельцу вход кодом, а
+  -- писем на контакт — не больше пяти новых кодов за 15 минут и повторов живого. Решение и счёт — под блокировкой
+  -- строки счётчика: одновременные запросы не проходят сверх предела
   v_until := @SCHEMA@.auth_throttle('OTP_ISSUE:' || casefold(v_ident), 'take', 5, interval '15 minutes', interval '15 minutes');
-  if v_until is not null then
-    perform @SCHEMA@.auth_throttled(v_until);
-  end if;
   acc := @SCHEMA@.ident_owner(v_ident);
   if acc is null or not @SCHEMA@.auth_enabled(acc) or @SCHEMA@.account_tenants(acc) = '[]'::jsonb then
     return jsonb_build_object('expiresAt', exp);
   end if;
-  code := @SCHEMA@.code_new(p_digits);
+  if v_until is not null then
+    select x.id, x.expires_at, coalesce((x.meta->>'digits')::int, 6) as digits into live from @SCHEMA@.secret x
+    where x.kind = 'OTP' and x.tenant = '@SYSTEM@'::uuid and x.deleted_at is null and x.expires_at > clock_timestamp()
+      and casefold(x.ident) collate pg_unicode_fast = casefold(v_ident) collate pg_unicode_fast
+    order by x.created_at desc limit 1;
+    if live.id is null then
+      return jsonb_build_object('expiresAt', exp);
+    end if;
+    -- ответ запрашивающему (expiresAt) — тот же, что и без контакта в доме; срок самого кода — письму (codeExpiresAt)
+    return jsonb_build_object('code', @SCHEMA@.otp_code(live.id, live.digits), 'expiresAt', exp, 'codeExpiresAt', live.expires_at,
+      'resent', true, 'to', jsonb_build_object('kind', p_kind, 'address', btrim(p_address)));
+  end if;
   update @SCHEMA@.secret s set deleted_at = clock_timestamp()
   where s.kind = 'OTP' and s.tenant = '@SYSTEM@'::uuid and s.deleted_at is null
     and casefold(s.ident) collate pg_unicode_fast = casefold(v_ident) collate pg_unicode_fast;
-  insert into @SCHEMA@.secret (account, tenant, kind, ident, material, meta, expires_at)
-  values (acc, '@SYSTEM@'::uuid, 'OTP', v_ident, @SCHEMA@.token_hash(code),
-          jsonb_build_object('attempts', 0, 'max_attempts', p_max_attempts), exp);
+  code := @SCHEMA@.otp_code(new_id, p_digits);
+  insert into @SCHEMA@.secret (id, account, tenant, kind, ident, material, meta, expires_at)
+  values (new_id, acc, '@SYSTEM@'::uuid, 'OTP', v_ident, @SCHEMA@.token_hash(code),
+          jsonb_build_object('attempts', 0, 'max_attempts', p_max_attempts, 'digits', p_digits), exp);
   return jsonb_build_object('code', code, 'expiresAt', exp, 'to', jsonb_build_object('kind', p_kind, 'address', btrim(p_address)));
 end $$;
 
@@ -1561,7 +1566,7 @@ end $$;
 -- Начать смену контакта (me.changeContact(новый)): код — как у входа (6 знаков, 10 минут, 5 попыток); письмо с ним
 -- библиотека отдаёт почтальону только на новый контакт: код доказывает владение именно им. Прежний код смены этого
 -- аккаунта заменяется. Занят ли новый контакт, ответ не сообщает (это скажет contact_confirm). Нужен недавний вход.
--- { code, expiresAt, to }.
+-- { code, expiresAt, to }; сверх частоты выпуска — тот же действующий код с resent: true или { expiresAt } без кода.
 create or replace function @SCHEMA@.contact_change(p_kind text, p_address text) returns jsonb
 language plpgsql volatile security definer
 set search_path = pg_catalog, @SCHEMA@, pg_temp
@@ -1570,25 +1575,39 @@ declare
   c record;
   v_ident text := @SCHEMA@.contact_ident(p_kind, p_address);
   contact jsonb;
-  code text := @SCHEMA@.code_new(6);
+  code text;
   exp timestamptz := clock_timestamp() + interval '10 minutes';
   v_until timestamptz;
+  new_id uuid := gen_random_uuid();
+  live record;
 begin
   select * into c from @SCHEMA@.auth_self(true);
   if v_ident is null then
     perform @SCHEMA@.lt_fail('sql-access.contact_args');
   end if;
-  -- частота писем на новый контакт — как у кодов входа: пять за 15 минут
-  v_until := @SCHEMA@.auth_throttle('OTP_CONTACT_ISSUE:' || casefold(v_ident), 'take', 5, interval '15 minutes', interval '15 minutes');
-  if v_until is not null then
-    perform @SCHEMA@.auth_throttled(v_until);
-  end if;
+  -- частота писем на новый контакт — как у кодов входа: пять новых кодов за 15 минут, счёт — у пары «аккаунт, новый
+  -- контакт»: чужой аккаунт адрес не запирает. Сверх предела новый код не выпускается, а действующий код этого аккаунта
+  -- на этот контакт уходит ещё раз (тот же код, тот же срок); действующего нет — ответ тот же, без письма
   contact := jsonb_build_object('kind', p_kind, 'address', btrim(p_address));
+  v_until := @SCHEMA@.auth_throttle('OTP_CONTACT_ISSUE:' || c.account::text || ':' || casefold(v_ident), 'take', 5,
+    interval '15 minutes', interval '15 minutes');
+  if v_until is not null then
+    select x.id, x.expires_at into live from @SCHEMA@.secret x
+    where x.account = c.account and x.kind = 'OTP_CONTACT' and x.deleted_at is null and x.expires_at > clock_timestamp()
+      and casefold(x.meta->>'ident') collate pg_unicode_fast = casefold(v_ident) collate pg_unicode_fast
+    order by x.created_at desc limit 1;
+    if live.id is null then
+      return jsonb_build_object('expiresAt', exp);
+    end if;
+    return jsonb_build_object('code', @SCHEMA@.otp_code(live.id, 6), 'expiresAt', live.expires_at, 'codeExpiresAt', live.expires_at,
+      'resent', true, 'to', contact);
+  end if;
   update @SCHEMA@.secret s set deleted_at = clock_timestamp()
   where s.account = c.account and s.kind = 'OTP_CONTACT' and s.deleted_at is null;
+  code := @SCHEMA@.otp_code(new_id, 6);
   -- ident кода — аккаунт: один и тот же новый контакт могут ждать два аккаунта, занятость выяснит подтверждение
-  insert into @SCHEMA@.secret (account, tenant, kind, ident, material, meta, expires_at)
-  values (c.account, '@SYSTEM@'::uuid, 'OTP_CONTACT', c.account::text, @SCHEMA@.token_hash(code),
+  insert into @SCHEMA@.secret (id, account, tenant, kind, ident, material, meta, expires_at)
+  values (new_id, c.account, '@SYSTEM@'::uuid, 'OTP_CONTACT', c.account::text, @SCHEMA@.token_hash(code),
           jsonb_build_object('attempts', 0, 'max_attempts', 5, 'contact', contact, 'ident', v_ident), exp);
   return jsonb_build_object('code', code, 'expiresAt', exp, 'to', contact);
 end $$;
@@ -1745,7 +1764,7 @@ begin
     'totp_code(bytea, bigint)', 'auth_totp_check(uuid, uuid, text, boolean)', 'auth_password_get(text, text)',
     'auth_login_cred(uuid, interval, text)', 'login_cred(uuid, interval, text)', 'login_identity(text, text, interval, text)',
     'login_keysecret(text, text, interval)', 'login_apikey_for(text, interval)',
-    'code_check(text, text, text)', 'code_new(int)', 'code_issue(text, text, interval, int, int)', 'code_tenants(text, text, text)',
+    'code_check(text, text, text)', 'otp_code(uuid, int)', 'code_issue(text, text, interval, int, int)', 'code_tenants(text, text, text)',
     'login_code(text, text, text, uuid, interval, text)', 'session_required()',
     'auth_totp_on(uuid, uuid)', 'session_whoami()', 'tenant_create(text)', 'tenant_list()', 'tenant_delete()',
     'auth_roles_ok(jsonb)', 'role_grant_denied(uuid, text[], text[], jsonb)', 'role_grant_denied_by(uuid, uuid, jsonb)',

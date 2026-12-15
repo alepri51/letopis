@@ -28,12 +28,13 @@ export interface InviteFrom { account: string; name: string }
 
 /**
  * Что почтальон должен доставить: invite — приглашение (token — ссылка: с ним зовут db.invitation и db.accept), code —
- * код входа (db.requestCode), contact — код смены контакта (me.changeContact).
+ * код входа (db.requestCode), contact — код смены контакта (me.changeContact). resent — повторная отправка того же
+ * действующего кода (запросов сверх частоты выпуска: новый код не выпускается, письмо можно пометить «повторно»).
  */
 export type LetterMessage =
   | { kind: 'invite'; token: string; tenant: string; tenantName: string; roles: string[]; from?: InviteFrom; expiresAt: string }
-  | { kind: 'code'; code: string; expiresAt: string }
-  | { kind: 'contact'; code: string; expiresAt: string };
+  | { kind: 'code'; code: string; expiresAt: string; resent?: true }
+  | { kind: 'contact'; code: string; expiresAt: string; resent?: true };
 
 /** Письмо почтальону: кому (контакт) и что. */
 export interface Letter { to: ContactAddress; message: LetterMessage }
@@ -431,9 +432,12 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
         needPostman();
         return once(async (tx) => {
           const v = (await tx(`select ${S}.contact_change($1, $2) as r`, [ct.kind, ct.address]))[0].r as {
-            code: string; expiresAt: string; to: ContactAddress };
-          // код — только на новый контакт: он доказывает владение именно им
-          await deliver({ to: v.to, message: { kind: 'contact', code: v.code, expiresAt: v.expiresAt } });
+            code?: string; expiresAt: string; to?: ContactAddress; resent?: boolean; codeExpiresAt?: string };
+          // код — только на новый контакт: он доказывает владение именно им. Сверх частоты выпуска — тот же действующий
+          // код ещё раз (resent), а действующего нет — письма нет, ответ тот же
+          if (v.code && v.to) {
+            await deliver({ to: v.to, message: { kind: 'contact', code: v.code, expiresAt: v.codeExpiresAt ?? v.expiresAt, ...(v.resent ? { resent: true as const } : {}) } });
+          }
           return { expiresAt: String(v.expiresAt) };
         });
       }, () => ({ kind: ct?.kind, step: code === undefined ? 'code' : 'confirm' }));
@@ -676,10 +680,12 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
         return ttlGuard(houseOnce(async (tx) => {
           const v = (await tx(`select ${S}.code_issue($1, $2, $3::interval, $4, $5) as r`,
             [ct.kind, ct.address, ttl, o?.digits ?? 6, o?.maxAttempts ?? 5]))[0].r as {
-            code?: string; expiresAt: string; to?: ContactAddress };
+            code?: string; expiresAt: string; to?: ContactAddress; resent?: boolean; codeExpiresAt?: string };
           // контакта нет в доме или аккаунт нигде не прописан — тот же ответ, письма нет: по ответу не узнать, есть ли
-          // такой жилец
-          if (v.code && v.to) await deliver({ to: v.to, message: { kind: 'code', code: v.code, expiresAt: v.expiresAt } });
+          // такой жилец. Сверх частоты выпуска — тот же действующий код ещё раз (resent), действующего нет — письма нет
+          if (v.code && v.to) {
+            await deliver({ to: v.to, message: { kind: 'code', code: v.code, expiresAt: v.codeExpiresAt ?? v.expiresAt, ...(v.resent ? { resent: true as const } : {}) } });
+          }
           return { expiresAt: String(v.expiresAt) };
         }), o?.ttl, 'requestCode');
       }, () => ({ detail: { action: 'requestCode', kind: ct?.kind } }));

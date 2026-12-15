@@ -88,14 +88,29 @@ begin
   end loop;
 end $$;
 
+-- Ключ дома (строка KEY таблицы secret: ставит его сид). Строки нет — внутренняя ошибка, а не null: отметки и коды из
+-- null-ключа были бы пустыми, и сверка с ними молча проходила бы мимо.
+create or replace function @SCHEMA@.house_key() returns bytea
+language plpgsql stable
+set search_path = pg_catalog, @SCHEMA@, pg_temp
+as $$
+declare
+  k bytea;
+begin
+  select s.material into k from @SCHEMA@.secret s where s.id = '@SYSTEM@'::uuid and s.kind = 'KEY';
+  if k is null then
+    perform @SCHEMA@.lt_raise('XX000', 'sql-write.house_key_missing', '{}'::jsonb, 'null'::jsonb);
+  end if;
+  return k;
+end $$;
+
 -- Отметка «шлюз семейства n в этой транзакции пройден» для справки letopis.family_locks: HMAC имени и номера
 -- транзакции ключом дома (KEY). Справку выставит и клиент, но подделать отметку без ключа дома он не может — шлюз
 -- пропускает только своя отметка. volatile: pg_current_xact_id() выдаёт транзакции номер, если его ещё нет.
 create or replace function @SCHEMA@.family_mark(p_name text) returns text
 language sql volatile
 set search_path = pg_catalog, @SCHEMA@, pg_temp
-return (select encode(@PGCRYPTO@.hmac(convert_to(p_name || ':' || pg_current_xact_id()::text, 'UTF8'), s.material, 'sha256'), 'hex')
-        from @SCHEMA@.secret s where s.id = '@SYSTEM@'::uuid and s.kind = 'KEY');
+return encode(@PGCRYPTO@.hmac(convert_to(p_name || ':' || pg_current_xact_id()::text, 'UTF8'), @SCHEMA@.house_key(), 'sha256'), 'hex');
 
 -- p_cls — строка Class класса семейства. Писатели — for key share строки-замка семейства, исключительная — for update:
 -- писатели друг другу не мешают. Строковые блокировки, в отличие от advisory, очереди не держат: for key share проходит
@@ -1675,7 +1690,7 @@ do $$
 declare f text;
 begin
   foreach f in array array[
-    'now_ts()', 'lock_id(text)', 'lock_row(text)', 'lock_try(text)', 'family_name(uuid, jsonb)', 'family_names(uuid, jsonb)', 'family_mark(text)', 'family_rows(uuid, jsonb)', 'family_lock(@SCHEMA@.entity, boolean)', 'class_set(jsonb)', 'class_accepts(jsonb, text, uuid)', 'role_accepts(text, uuid, text, text, uuid)',
+    'now_ts()', 'lock_id(text)', 'lock_row(text)', 'lock_try(text)', 'family_name(uuid, jsonb)', 'family_names(uuid, jsonb)', 'house_key()', 'family_mark(text)', 'family_rows(uuid, jsonb)', 'family_lock(@SCHEMA@.entity, boolean)', 'class_set(jsonb)', 'class_accepts(jsonb, text, uuid)', 'role_accepts(text, uuid, text, text, uuid)',
     'apply_defaults(jsonb, jsonb)', 'links_shape(jsonb, jsonb)', 'targets_bad(jsonb, boolean, jsonb)', 'check_links(jsonb, jsonb, uuid, boolean, jsonb)', 'key_id(jsonb, text, uuid, jsonb, jsonb)',
     'log_version(@SCHEMA@.entity)', 'sys_update(uuid, jsonb, jsonb, jsonpath, text)', 'tombstone(@SCHEMA@.entity)', 'tombstone_by(@SCHEMA@.entity, uuid, text)',
     'incoming_conflicts(uuid, text, uuid)', 'visible_detail(jsonb, uuid)', 'visible_class(jsonb)', 'class_change_safe(jsonb, jsonb)',
