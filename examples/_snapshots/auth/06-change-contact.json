@@ -529,7 +529,7 @@
             "name": "скрипт"
           },
           "material": "‹хэш›",
-          "expires_at": null,
+          "expires_at": "через 365 дн",
           "created_at": "шаг 4",
           "deleted_at": null,
           "$new": true
@@ -734,7 +734,7 @@
             "name": "скрипт"
           },
           "material": "‹хэш›",
-          "expires_at": null,
+          "expires_at": "через 365 дн",
           "created_at": "шаг 4",
           "deleted_at": null,
           "$new": false

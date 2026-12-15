@@ -125,7 +125,7 @@
             "name": "склад"
           },
           "material": "‹хэш›",
-          "expires_at": null,
+          "expires_at": "через 365 дн",
           "created_at": "шаг 2",
           "deleted_at": null,
           "$new": true
@@ -198,7 +198,7 @@
             "name": "склад"
           },
           "material": "‹хэш›",
-          "expires_at": null,
+          "expires_at": "через 365 дн",
           "created_at": "шаг 2",
           "deleted_at": null,
           "$new": false
@@ -231,7 +231,7 @@
             "name": "касса"
           },
           "material": "‹хэш›",
-          "expires_at": null,
+          "expires_at": "через 365 дн",
           "created_at": "шаг 3",
           "deleted_at": null,
           "$new": true
@@ -303,7 +303,7 @@
             "name": "склад"
           },
           "material": "‹хэш›",
-          "expires_at": null,
+          "expires_at": "через 365 дн",
           "created_at": "шаг 2",
           "deleted_at": null,
           "$new": false
@@ -336,7 +336,7 @@
             "name": "касса"
           },
           "material": "‹хэш›",
-          "expires_at": null,
+          "expires_at": "через 365 дн",
           "created_at": "шаг 3",
           "deleted_at": null,
           "$new": false
@@ -449,7 +449,7 @@
             "name": "склад"
           },
           "material": "‹хэш›",
-          "expires_at": null,
+          "expires_at": "через 365 дн",
           "created_at": "шаг 2",
           "deleted_at": null,
           "$new": false
@@ -482,7 +482,7 @@
             "name": "касса"
           },
           "material": "‹хэш›",
-          "expires_at": null,
+          "expires_at": "через 365 дн",
           "created_at": "шаг 3",
           "deleted_at": null,
           "$new": false
@@ -625,7 +625,7 @@
             "name": "склад"
           },
           "material": "‹хэш›",
-          "expires_at": null,
+          "expires_at": "через 365 дн",
           "created_at": "шаг 2",
           "deleted_at": null,
           "$new": false
@@ -658,7 +658,7 @@
             "name": "касса"
           },
           "material": "‹хэш›",
-          "expires_at": null,
+          "expires_at": "через 365 дн",
           "created_at": "шаг 3",
           "deleted_at": null,
           "$new": false
@@ -872,7 +872,7 @@
             "name": "склад"
           },
           "material": "‹хэш›",
-          "expires_at": null,
+          "expires_at": "через 365 дн",
           "created_at": "шаг 2",
           "deleted_at": "шаг 7",
           "$new": true
@@ -905,7 +905,7 @@
             "name": "касса"
           },
           "material": "‹хэш›",
-          "expires_at": null,
+          "expires_at": "через 365 дн",
           "created_at": "шаг 3",
           "deleted_at": null,
           "$new": false
@@ -1142,7 +1142,7 @@
             "name": "склад"
           },
           "material": "‹хэш›",
-          "expires_at": null,
+          "expires_at": "через 365 дн",
           "created_at": "шаг 2",
           "deleted_at": "шаг 7",
           "$new": false
@@ -1175,7 +1175,7 @@
             "name": "касса"
           },
           "material": "‹хэш›",
-          "expires_at": null,
+          "expires_at": "через 365 дн",
           "created_at": "шаг 3",
           "deleted_at": null,
           "$new": false
