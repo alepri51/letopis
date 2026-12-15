@@ -267,8 +267,9 @@ async function bringBack(me: Room, gone: Row[]) {
 - Сессия живёт 7 суток от входа (`ttl` ключа: `db.open({ …, ttl: '8h' })`) и сама не продлевается: продлевает
   `me.refreshSession()` — от текущего момента, но не дольше срока входа и не дальше 30 дней от него (`ttl` больше
   30 дней → `invalid_data`). Ключ API и пара ключ + секрет без `ttl` живут 365 дней. Новый пароль — от 8 знаков. Пять
-  неудач паролем или секретом, десять неверных кодов, шестой код за 15 минут на контакт → `auth_failed`
-  (`sql-access.auth_throttled`, `detail.until`). Корень с погашенной сессией (выписка,
+  попыток паролем без удачи, десять неверных кодов, шестой код за 15 минут на контакт → `auth_failed`
+  (`sql-access.auth_throttled`, `detail.until`); счётчики пароля и кода раздельные (закрыт пароль — предложите код),
+  у пары ключ + секрет запирания нет. Корень с погашенной сессией (выписка,
   `leave()`, `close()`, смена пароля) → `no_session` на первый же вызов, а не пустой ответ.
 - Второй фактор: включён TOTP, а `totp` в ключе нет → `auth_failed` с ключом `api.totp_required` — ключ верен,
   спросите код и повторите `db.open({ …тот же ключ, totp })`. Ключ API и пара «ключ и секрет» TOTP не требуют.
@@ -314,7 +315,8 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) =>
 ```
 - Пропуск → файл с правами только владельца или хранилище секретов, не в репозиторий и не клиенту; он попадает и в
   резервные копии базы зашифрованным паролем мастер-ключа (мастер-ключ без пароля — предупреждение) — утёк →
-  `setup(ADMIN_DSN, HOUSE, { rotate: true })`. Сервер не на этой машине → `sslmode=verify-full` в строке подключения.
+  `setup(ADMIN_DSN, HOUSE, { rotate: true })`. Сервер не на этой машине → `sslmode=verify-full` в строке подключения
+  (свой удостоверяющий центр — `NODE_EXTRA_CA_CERTS`; путь в `sslrootcert` драйвер не читает).
 - Строгие типы цепочек → консьерж с моделями: `connect(pass, { postman, models: MODELS })` или `connect<Models>(pass, { postman })` с
   объявлениями `letopis types` — корни квартир получают строгие шаги; имя во время выполнения — `loose(me)[имя]()`
   (README, «Строгий режим»).
@@ -326,6 +328,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) =>
   `ValidationError` с `err.issues: [{ path, keyword, message }]`.
 - Штатные отказы — ответ пользователю, а не 500: `exists`, `conflict`, `not_deleted`, `target_not_found`,
   `delete_restricted`, `tenant_denied`, `acl_denied`, `auth_failed`, `last_owner`, `no_session`, `postman_failed`,
+  `timeout` и `lock_timeout` (предел времени запроса или ожидания блокировки — «повторите позже»),
   `tenant_required` (не ошибка, а вопрос «в какую квартиру войти» — список в `err.detail.tenants`), `invalid_data` с
   `err.issues`. Ошибки кода (`invalid_query`, `invalid_class`, `no_key`, `no_postman`, `acl_ambiguous`, `write.link_in_data` и другие) → 500, журнал и общая фраза.
 - Пустой ответ без ошибки → «не найдено»: `update()` по несуществующему, чужому или невидимому id, `restore({ expect })`
@@ -847,6 +850,9 @@ npx letopis maintain --dsn "$ADMIN_DSN" --schema myapp          # уборка �
   `--with-history` — строки-версии с `$rev`, `$at`, `$op`. `--agent имя` — пометка версий загрузки.
 - Уборка истёкших сессий, кодов и приглашений: из приложения — `await db.maintain()` (консьерж) →
   `{ skipped, sessions, codes, queue }` (`codes` — одним числом коды и истёкшие приглашения); снаружи — `letopis maintain` с мастер-ключом. У корня квартиры `maintain` нет.
+  Удаляет порциями по 5000 строк, своими транзакциями; предел порции — `db.maintain({ timeout: '30s' })` /
+  `--timeout 30s` (по умолчанию без предела). Запись моделей — тоже без предела роли: `setup({ models, syncTimeout })`,
+  `letopis sync --timeout`.
 
 ### 9. Подписка и кэш
 

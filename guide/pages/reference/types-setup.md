@@ -63,7 +63,7 @@ interface DbCore {
   idOf(cls: string, key: Readonly<Record<string, unknown>>): string;
   refresh(): Promise<void>;
   flushSignals(): Promise<void>;
-  maintain(): Promise<MaintainReport>;
+  maintain(opts?: { timeout?: number | string }): Promise<MaintainReport>;
   watch(opts?: WatchOptions): Subscription;
   readonly cache: { clear(): void; stats(): CacheStats };
   entity(x: ChainRef | Row): Chain;
@@ -106,7 +106,7 @@ interface House<M extends readonly AnyModelLike[] = readonly AnyModelLike[]> {
   tenants(): Promise<{ id: string; name: string }[]>;
   contactOf(account: string): Promise<ContactAddress | null>;
   deleteAccount(account: string): Promise<{ account: string; memberships: number; owned: number }>;
-  maintain(): Promise<MaintainReport>;
+  maintain(opts?: { timeout?: number | string }): Promise<MaintainReport>;
   close(): Promise<void>;
 }
 ```
@@ -358,6 +358,12 @@ interface SetupOptions extends LogOptions {
    * задано — значение по умолчанию; `false` — снять все три. Применяются при каждом setup(); у PGlite их нет.
    */
   timeouts?: false | { statement?: number | string; lock?: number | string; idleInTransaction?: number | string };
+  /**
+   * Предел времени записи моделей `models` (statement_timeout и lock_timeout её транзакции): целое число миллисекунд или
+   * строка `'500ms'`, `'30s'`, `'5min'`, `'1h'`; 0 — без предела. По умолчанию — без предела: пределы роли консьержа
+   * (`timeouts`) на запись моделей не действуют — ужесточение класса проверяет все его строки.
+   */
+  syncTimeout?: number | string;
   /** Без сообщений в консоль. */
   quiet?: boolean;
 }
