@@ -254,12 +254,13 @@ interface Letter { to: ContactAddress; message: LetterMessage }
 ```ts
 /**
  * Что почтальон должен доставить: invite — приглашение (token — ссылка: с ним зовут db.invitation и db.accept), code —
- * код входа (db.requestCode), contact — код смены контакта (me.changeContact).
+ * код входа (db.requestCode), contact — код смены контакта (me.changeContact). resent — повторная отправка того же
+ * действующего кода (запросов сверх частоты выпуска: новый код не выпускается, письмо можно пометить «повторно»).
  */
 type LetterMessage =
   | { kind: 'invite'; token: string; tenant: string; tenantName: string; roles: string[]; from?: InviteFrom; expiresAt: string }
-  | { kind: 'code'; code: string; expiresAt: string }
-  | { kind: 'contact'; code: string; expiresAt: string };
+  | { kind: 'code'; code: string; expiresAt: string; resent?: true }
+  | { kind: 'contact'; code: string; expiresAt: string; resent?: true };
 ```
 
 ## Postman {#type-postman}
