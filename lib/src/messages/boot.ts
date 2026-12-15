@@ -175,6 +175,24 @@ export const boot = {
     code: 'invalid_query',
     ru: 'PGlite: подключение суперпользователем — права и изоляция квартир здесь не проверяются; для проверки прав нужен PostgreSQL 18',
   },
+  // up.ts, setup(): в строке мастер-ключа и в PGPASSWORD нет пароля — пропуск хранится в доме незашифрованным (текст
+  // предупреждения, lmsg)
+  'boot.pass_unsealed': {
+    code: 'invalid_query',
+    ru: 'в строке мастер-ключа нет пароля: пропуск консьержа хранится в доме незашифрованным — копия базы откроет его',
+  },
+  // up.ts, setup(), conciergePass(): пропуск дома зашифрован ключом из другого пароля мастер-ключа (пароль
+  // администратора сменили) — открыть его нельзя
+  'boot.pass_sealed': {
+    code: 'auth_failed',
+    ru: 'дом {schema}: пропуск консьержа зашифрован другим мастер-ключом — тот же пропуск этим не открыть',
+    hint: 'setup() с прежним мастер-ключом отдаст тот же пропуск; новый (прежний перестанет работать) — setup(…, { rotate: true })',
+  },
+  // up.ts, setup({ timeouts }): name — поле (statement, lock, idleInTransaction) или timeouts целиком, value — значение
+  'boot.setup_timeout': {
+    code: 'invalid_data',
+    ru: 'timeouts.{name} = {value}: нужно целое число миллисекунд от 0 или строка вида 500ms, 30s, 5min, 1h',
+  },
   // up.ts, conciergePass(): дома нет или у него нет пропуска (CLI letopis sync)
   'boot.no_pass': {
     code: 'invalid_data',

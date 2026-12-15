@@ -116,9 +116,27 @@ export class LetopisError extends Error {
  * Ошибка по ключу каталога: код — из записи, текст — шаблон с параметрами (params.similar — похожие имена дописываются
  * сами); extra.detail — подробности (`err.detail`), extra.cause — исходная ошибка.
  */
+/**
+ * Исходная ошибка для `err.cause`: у ошибки postgres.js — копия без значений параметров запроса (`parameters`, `args`,
+ * `types`; их postgres.js держит неперечисляемыми, но читаемыми): в параметрах бывают токены, ключи и данные строк, а
+ * ошибку приложение пишет в свой журнал. Код, текст, detail, hint, where, имена таблицы и ограничения и текст запроса —
+ * на месте. Остальное — как есть.
+ */
+export function safeCause(e: unknown): unknown {
+  if (!(e instanceof Error) || !Object.prototype.hasOwnProperty.call(e, 'parameters')) return e;
+  const copy = Object.create(Object.getPrototypeOf(e) as object) as Record<string, unknown>;
+  for (const k of Object.keys(e)) copy[k] = (e as unknown as Record<string, unknown>)[k];
+  Object.defineProperties(copy, {
+    message: { value: e.message, enumerable: false, writable: true, configurable: true },
+    stack: { value: e.stack, enumerable: false, writable: true, configurable: true },
+    query: { value: (e as { query?: unknown }).query, enumerable: false, writable: true, configurable: true },
+  });
+  return copy;
+}
+
 export function lerr(key: MsgKey, params?: Params, extra?: { detail?: unknown; cause?: unknown }): LetopisError {
   const e = new LetopisError(msgOf(key)?.code ?? 'invalid_query', lmsg(key, params), extra?.detail, { key, ...(params ? { params } : {}) });
-  return extra && 'cause' in extra ? Object.assign(e, { cause: extra.cause }) : e;
+  return extra && 'cause' in extra ? Object.assign(e, { cause: safeCause(extra.cause) }) : e;
 }
 
 // ---------------------------------------------------------------------------
@@ -346,7 +364,7 @@ export function fromDbError(e: unknown): unknown {
     const list = issuesFromDb(issues);
     const v = new ValidationError(cls, list, msg);
     // текст — тот, что собрала база по шаблону записи, и первое нарушение
-    return Object.assign(v, { cause: e, ...(text ? { message: `letopis: invalid_data: ${text}${issuesSuffix(list)}` } : {}) });
+    return Object.assign(v, { cause: safeCause(e), ...(text ? { message: `letopis: invalid_data: ${text}${issuesSuffix(list)}` } : {}) });
   }
-  return Object.assign(new LetopisError(name, text, detail, msg), { cause: e });
+  return Object.assign(new LetopisError(name, text, detail, msg), { cause: safeCause(e) });
 }

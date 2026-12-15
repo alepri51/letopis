@@ -99,4 +99,9 @@ export const sqlTime = {
     code: 'acl_denied',
     ru: 'нет права letopis.maintain',
   },
+  // 70-read.sql, find_deep(): глубина обхода вне 1..{max} (deep(max) библиотека проверяет до запроса — это сырой вызов)
+  'sql-time.deep_max': {
+    code: 'invalid_query',
+    ru: 'глубина обхода deep — целое число от 1 до {max}',
+  },
 } satisfies Section<'sql-time'>;

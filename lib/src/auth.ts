@@ -13,6 +13,16 @@ const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, keylen
 const SCRYPT = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const KEYLEN = 32;
 
+/** Длина нового пароля (keys.setPassword, accept): от 8 до 1024 знаков. Длиннее — и при входе отказ без scrypt. */
+export const PASSWORD_MIN = 8;
+export const PASSWORD_MAX = 1024;
+
+/** Новый пароль подходит под требования, иначе invalid_data (access.password_policy). */
+export function passwordOk(password: string): void {
+  const n = [...password].length;
+  if (n < PASSWORD_MIN || n > PASSWORD_MAX) throw lerr('access.password_policy', { min: PASSWORD_MIN, max: PASSWORD_MAX });
+}
+
 /** Хэш пароля scrypt: `scrypt$N$r$p$соль$хэш`. */
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);

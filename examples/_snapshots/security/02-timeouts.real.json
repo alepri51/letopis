@@ -1,0 +1,98 @@
+{
+  "id": "security/02-timeouts",
+  "initial": {
+    "entity": [],
+    "log": [],
+    "secret": []
+  },
+  "steps": [
+    {
+      "result": {
+        "idle_in_transaction_session_timeout": "120000",
+        "lock_timeout": "30000",
+        "statement_timeout": "60000"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "Item"
+      ]
+    },
+    {
+      "result": {
+        "настройки": {
+          "idle_in_transaction_session_timeout": "1000",
+          "lock_timeout": "300",
+          "statement_timeout": "1000"
+        },
+        "pg_sleep(3)": {
+          "итог": "57014",
+          "ms": 1040
+        }
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "итог": "55P03",
+        "ms": 329
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "фиксация": "tx_rolled_back"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "отказ": true,
+        "код": "invalid_query",
+        "быстрее секунды": true
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "timeouts: false": {},
+        "снова по умолчанию": {
+          "idle_in_transaction_session_timeout": "120000",
+          "lock_timeout": "30000",
+          "statement_timeout": "60000"
+        }
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    }
+  ],
+  "output": "Шаг 1. Пределы по умолчанию\n{\n  \"idle_in_transaction_session_timeout\": \"120000\",\n  \"lock_timeout\": \"30000\",\n  \"statement_timeout\": \"60000\"\n}\n\nШаг 2. Свои пределы и долгий запрос\n{\n  \"настройки\": {\n    \"idle_in_transaction_session_timeout\": \"1000\",\n    \"lock_timeout\": \"300\",\n    \"statement_timeout\": \"1000\"\n  },\n  \"pg_sleep(3)\": {\n    \"итог\": \"57014\",\n    \"ms\": 1012\n  }\n}\n\nШаг 3. Ожидание блокировки\n{\n  \"итог\": \"55P03\",\n  \"ms\": 310\n}\n\nШаг 4. Брошенная транзакция\n{\n  \"фиксация\": \"tx_rolled_back\"\n}\n\nШаг 5. Агент MCP — свой предел короче\n{\n  \"отказ\": true,\n  \"код\": \"invalid_query\",\n  \"быстрее секунды\": true\n}\n\nШаг 6. timeouts: false — без пределов\n{\n  \"timeouts: false\": {},\n  \"снова по умолчанию\": {\n    \"idle_in_transaction_session_timeout\": \"120000\",\n    \"lock_timeout\": \"30000\",\n    \"statement_timeout\": \"60000\"\n  }\n}",
+  "exitCode": 0
+}

@@ -4,6 +4,7 @@
  * подключение мастер-ключом. Публичная точка входа пакета — index.ts.
  */
 import postgres from 'postgres';
+import { tlsRisk } from './tls.js';
 import { LetopisError, badArg, checkOptions, fromDbError, lerr, lwarn, noExtraArgs, optionsArg, warnText } from './errors.js';
 import { guarded, instrument, makeLog, maskDsn, nextTx, safeErrorText, sqlText, traceSql, traced, type Log } from './log.js';
 import { Registry } from './registry.js';
@@ -553,6 +554,10 @@ async function open(opts: ConnectOptions, base: Log, info: Record<string, unknow
   if (kv !== undefined && (typeof kv !== 'string' || kv.trim() === '')) {
     throw lerr('api.connect_empty_credential', { name: 'apiKey', value: kv === null ? 'null' : typeof kv === 'string' ? `'${kv}'` : typeof kv });
   }
+  // сервер не на этой машине, а TLS с проверкой сертификата строка подключения не требует — предупреждение (один раз на
+  // сервер и режим)
+  const tls = tlsRisk(opts.dsn);
+  if (tls) lwarn('api.connect_tls', tls, { log: base, once: `tls:${tls.host}:${tls.mode}` });
   // timestamptz — строкой: Date в JS режет микросекунды, а на них держатся asOf и курсоры по времени
   const types = { timestamptz: { to: 1184, from: [1184], serialize: (v: unknown) => (v instanceof Date ? v.toISOString() : v), parse: (v: string) => v } };
   // порог debug — каждый запрос пула даёт событие sql (traceSql); иначе пул как есть

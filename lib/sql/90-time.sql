@@ -296,7 +296,8 @@ begin
   select count(*)::int into o from d;
   -- строки-замки семейств, чьего корня больше нет — удалён класс или его квартира: их заранее заводит запись строки
   -- Class (family_rows), а сами они не уходят — без чистки заведение и удаление классов копило бы их без предела.
-  -- Корень жив — строка Class с этим именем у квартиры семейства (family_name;
+  -- Корень жив — строка Class с этим именем у квартиры семейства или класс квартиры с этим корнем (потомок класса System:
+  -- family_name;
   -- в имени класса двоеточия нет). Занятую строку не трогаем (skip locked), а строку-замок семейства — только вместе
   -- с её шлюзом или без шлюза: исключительная блокировка берёт шлюз первым, и строка-замок, до которой она ещё не
   -- дошла, у неё не пропадёт. Пропавшую строку lock_row и family_lock заводят заново, если класс с этим именем
@@ -309,7 +310,8 @@ begin
       and not exists (
         select 1 from @SCHEMA@.entity c
         where c.class = 'Class'
-          and c.data->>'name' = split_part(substr(l.meta->>'name', length(fam) + 1), ':', 2)
+          and (c.data->>'name' = split_part(substr(l.meta->>'name', length(fam) + 1), ':', 2)
+               or c.data->'resolved'->'ancestors'->>-1 = split_part(substr(l.meta->>'name', length(fam) + 1), ':', 2))
           and c.tenant::text = split_part(substr(l.meta->>'name', length(fam) + 1), ':', 1))
     for update of l skip locked)
   delete from @SCHEMA@.secret x using stale st
@@ -317,6 +319,13 @@ begin
     and (st.n like '%:gate'
          or exists (select 1 from stale g where g.n = st.n || ':gate')
          or not exists (select 1 from @SCHEMA@.secret y where y.id = @SCHEMA@.lock_id(st.n || ':gate')));
+  -- счётчики попыток входа (auth_throttle, 80-auth.sql): окно и запрет прошли — строка больше ничего не держит
+  delete from @SCHEMA@.secret x
+  where x.id in (select l.id from @SCHEMA@.secret l
+                 where l.kind = 'LOCK' and l.account = '@SYSTEM@'::uuid and left(l.meta->>'name', 5) = 'auth:'
+                   and coalesce((l.meta->>'expires')::timestamptz, '-infinity') <= clock_timestamp()
+                   and coalesce((l.meta->>'locked_until')::timestamptz, '-infinity') <= clock_timestamp()
+                 for update skip locked);
   return jsonb_build_object('sessions', s, 'codes', o, 'queue', pg_notification_queue_usage());
 end $$;
 

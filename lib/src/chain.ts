@@ -436,6 +436,9 @@ interface Stat {
  * Свойства цепочки, вызов которых может отказать синхронно (модификаторы и глаголы): ошибка — событие error. Не
  * case-метки: check-docs принимает их за зарезервированные имена.
  */
+/** Предел глубины deep(max): тот же проверяет find_deep() в базе. */
+const DEEP_MAX = 1000;
+
 const GUARDED = new Set(['entity', 'limit', 'offset', 'sort', 'asOf', 'after', 'withDeleted', 'deep', 'exact', 'alias', 'tags',
   'owner', 'create', 'update', 'upsert', 'delete', 'forUpdate', 'restore', 'cache']);
 
@@ -1079,6 +1082,8 @@ export function makeChain(ctx: ChainCtx, steps: Step[], mods: ChainMods, nodes: 
           noExtraArgs('deep(max)', a, 1);
           const max = a[0] === undefined ? 32 : a[0];
           if (!Number.isSafeInteger(max) || (max as number) < 1) throw badArg('deep(max)', a[0], 'api.arg_expect_int1');
+          // обход идёт по узлам, но каждый уровень — отдельный проход по индексу: глубина ограничена
+          if ((max as number) > DEEP_MAX) throw badArg('deep(max)', a[0], 'api.arg_expect_depth_max');
           return withLast({ deepMax: max as number });
         };
       case 'exact':

@@ -11,7 +11,7 @@ import { openDb, roomOf, rootOnce, rootQuery, type ConnectOptions, type Db, type
 import type { StepFn } from './chain.js';
 import type { AnyModelLike, StepsOf } from './typed.js';
 import type { MaintainReport } from './admin.js';
-import { base32Encode, dummyVerify, hashPassword, ttlGuard, ttlOf, verifyHash } from './auth.js';
+import { PASSWORD_MAX, base32Encode, dummyVerify, hashPassword, passwordOk, ttlGuard, ttlOf, verifyHash } from './auth.js';
 import { LetopisError, checkOptions, lerr, noExtraArgs, optionsArg, shown } from './errors.js';
 import { traced, type Log, type LogFields } from './log.js';
 import type { LogEventName, MsgKey } from './messages/index.js';
@@ -87,7 +87,7 @@ export interface KeysApi {
   enrollTotp(a?: { issuer?: string; label?: string }): Promise<{ secret: string; uri: string }>;
   verifyTotp(code: string): Promise<boolean>;
   issueApiKey(a?: { name?: string; ttl?: string | number }): Promise<{ key: string; id: string }>;
-  issueKeySecret(a?: { name?: string }): Promise<{ key: string; secret: string; id: string }>;
+  issueKeySecret(a?: { name?: string; ttl?: string | number }): Promise<{ key: string; secret: string; id: string }>;
   link(a: { kind: string; identifier: string; meta?: Record<string, unknown> }): Promise<string>;
   revoke(id: string, opts?: { keepCurrent?: boolean }): Promise<boolean>;
 }
@@ -362,6 +362,7 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
       setPassword: (a) => cred('keys.setPassword', async () => {
         only('keys.setPassword');
         if (!a || typeof a !== 'object' || !str(a.password)) throw lerr('api.key_form');
+        passwordOk(a.password);
         const hash = await hashPassword(a.password);
         // сверка с паролями других квартир и запись ключа — одна транзакция под замком контакта (key_password_own):
         // две смены пароля одного аккаунта не пройдут обе с одним паролем
@@ -393,7 +394,8 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
       }, (r) => ({ kind: 'APIKEY', id: r.id })),
       issueKeySecret: (a) => cred('keys.issueKeySecret', async () => {
         only('keys.issueKeySecret');
-        const [r] = await run(`select * from ${S}.key_issue_keysecret($1)`, [a?.name ?? null]);
+        const ttl = ttlOf(a?.ttl, 'keys.issueKeySecret');
+        const [r] = await ttlGuard(run(`select * from ${S}.key_issue_keysecret($1, $2::interval)`, [a?.name ?? null, ttl]), a?.ttl, 'keys.issueKeySecret');
         return { key: String(r.key), secret: String(r.secret), id: String(r.id) };
       }, (r) => ({ kind: 'KEYSECRET', id: r.id })),
       link: (a) => cred('keys.link', async () => {
@@ -546,7 +548,9 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
     if ('password' in key) {
       const ct = contactOf(key, KEY_EXTRA);
       if (!ct || !str(key.password) || 'code' in key || (key.tenant !== undefined && !str(key.tenant))) throw lerr('api.key_form');
+      // пароль длиннее предела не бывает верным (passwordOk) — отказ без scrypt, но попытка засчитана
       const rows = await q(`select cred, tenant, hash from ${S}.auth_password_get($1, $2)`, [ct.kind, ct.address]);
+      if ([...key.password].length > PASSWORD_MAX) return null;
       // контакта нет — холостой scrypt: ответ не быстрее, чем на неверный пароль
       if (!rows.length) await dummyVerify(key.password);
       let cred: string | null = null;
@@ -625,6 +629,7 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
       if (o !== undefined && (o === null || typeof o !== 'object' || Array.isArray(o))) throw lerr('api.key_form');
       checkOptions('accept', o, ACCEPT_OPTIONS);
       if (o?.password !== undefined && !str(o.password)) throw lerr('api.key_form');
+      if (o?.password) passwordOk(o.password);
       const ttl = ttlOf(o?.ttl, 'accept') ?? '7 days';
       const tok = String(token ?? '');
       // хэш — до транзакции: scrypt нового пароля не держит замки

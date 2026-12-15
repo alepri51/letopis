@@ -1,0 +1,57 @@
+{
+  "id": "security/06-owner-functions-masks",
+  "initial": {
+    "entity": [],
+    "log": [],
+    "secret": []
+  },
+  "steps": [
+    {
+      "result": {
+        "функций": 58,
+        "без проверки актора": [
+          "acl_pick",
+          "ctx",
+          "login_apikey",
+          "session_required"
+        ]
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "совпало": false,
+        "длина маски": 256,
+        "быстрее секунды": true
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "257 знаков": "invalid_data (sql-access.mask_too_complex)",
+        "9 уровней скобок": "invalid_data (sql-access.mask_too_complex)",
+        "256 знаков": "записана"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "Resource"
+      ]
+    }
+  ],
+  "output": "Шаг 1. Функции владельца, открытые приложению\n{\n  \"функций\": 58,\n  \"без проверки актора\": [\n    \"acl_pick\",\n    \"ctx\",\n    \"login_apikey\",\n    \"session_required\"\n  ]\n}\n\nШаг 2. Маска на пределе длины — быстро\n{\n  \"совпало\": false,\n  \"длина маски\": 256,\n  \"быстрее секунды\": true\n}\n\nШаг 3. Маска длиннее предела — отказ\n{\n  \"257 знаков\": \"invalid_data (sql-access.mask_too_complex)\",\n  \"9 уровней скобок\": \"invalid_data (sql-access.mask_too_complex)\",\n  \"256 знаков\": \"записана\"\n}",
+  "exitCode": 0
+}

@@ -30,6 +30,12 @@ begin
             and x.class = 'member' and x.tenant = p_tenant);
 end $$;
 
+-- sha256 токена сессии из настройки letopis.token: библиотека кладёт туда не токен, а `sha256:<64 hex>` (журнал сервера с
+-- параметрами запросов не хранит токен, которым сессию открыло бы приложение); сырой токен тоже принимается.
+create or replace function @SCHEMA@.token_hash(p_tok text) returns bytea
+language sql immutable parallel safe
+return case when p_tok ~ '^sha256:[0-9a-f]{64}$' then decode(substr(p_tok, 8), 'hex') else sha256(convert_to(p_tok, 'UTF8')) end;
+
 -- Контекст запроса: актор (аккаунт, от имени которого идёт работа), рабочая квартира, автор и агент версии, категории
 -- актора и его метки (roles) в квартире, сессия и консьерж (при работе от имени жильца). Только читает. Нет токена или
 -- сессии — пустой контекст; работа вне своей квартиры, без прописки и запрещённая подмена — ошибка: молча работать в
@@ -55,7 +61,7 @@ begin
   select x.id, x.account, x.tenant into s
   from @SCHEMA@.secret x
   where x.kind = 'SESSION' and x.deleted_at is null
-    and x.material = sha256(convert_to(tok, 'UTF8'))
+    and x.material = @SCHEMA@.token_hash(tok)
     and (x.expires_at is null or x.expires_at > clock_timestamp());
   if s.id is null then
     return;
@@ -143,8 +149,19 @@ begin
   return c.account is not null and c.service is null and coalesce('Service' = any (c.categories), false);
 end $$;
 
+-- Предел жизни сессии по её meta: 30 дней от входа; у сессии ключа API или пары ключ + секрет — срок самого ключа (такую
+-- сессию процесс получает заново по ключу). Продление (session_refresh) за него не выходит.
+create or replace function @SCHEMA@.session_end(p_meta jsonb) returns timestamptz
+language sql stable
+set search_path = pg_catalog, @SCHEMA@, pg_temp
+return case
+  when coalesce(p_meta->'methods', '[]'::jsonb) ?| array['APIKEY', 'KEYSECRET']
+    then coalesce((select k.expires_at from @SCHEMA@.secret k where k.id = (p_meta->>'cred')::uuid), 'infinity'::timestamptz)
+  else coalesce((p_meta->>'login_at')::timestamptz, clock_timestamp()) + interval '30 days' end;
+
 -- Новая сессия: 256 случайных бит, в базе — только sha256 токена. tenant — квартира ключа (у консьержа — System). В
--- meta — время и способы входа (без них не проверить «недавний вход»), кред, которым вошли.
+-- meta — время и способы входа (без них не проверить «недавний вход»), кред, которым вошли. Срок без запросов (ttl) —
+-- не больше 30 дней.
 create or replace function @SCHEMA@.new_session(p_account uuid, p_tenant uuid, p_ttl interval, p_meta jsonb) returns text
 language plpgsql volatile security definer
 set search_path = pg_catalog, @SCHEMA@, pg_temp
@@ -152,6 +169,9 @@ as $$
 declare
   tok text := encode(@PGCRYPTO@.gen_random_bytes(32), 'hex');
 begin
+  if p_ttl > interval '30 days' then
+    perform @SCHEMA@.lt_fail('sql-access.session_ttl_max', jsonb_build_object('max', '30 days'));
+  end if;
   insert into @SCHEMA@.secret (account, tenant, kind, material, meta, expires_at)
   values (p_account, coalesce(p_tenant, '@SYSTEM@'::uuid), 'SESSION', sha256(convert_to(tok, 'UTF8')),
           coalesce(p_meta, '{}'::jsonb) || jsonb_build_object('login_at', clock_timestamp(), 'ttl', coalesce(p_ttl, interval '7 days')::text),
@@ -191,6 +211,8 @@ begin
     jsonb_build_object('methods', jsonb_build_array('APIKEY'), 'cred', k.id));
 end $$;
 
+alter function @SCHEMA@.token_hash(text) owner to @OWNER@;
+alter function @SCHEMA@.session_end(jsonb) owner to @OWNER@;
 alter function @SCHEMA@.tenant_ok(uuid) owner to @OWNER@;
 alter function @SCHEMA@.member_row(uuid, uuid) owner to @OWNER@;
 alter function @SCHEMA@.ctx() owner to @OWNER@;
@@ -199,7 +221,7 @@ alter function @SCHEMA@.ctx_account() owner to @OWNER@;
 alter function @SCHEMA@.ctx_is_service() owner to @OWNER@;
 alter function @SCHEMA@.new_session(uuid, uuid, interval, jsonb) owner to @OWNER@;
 alter function @SCHEMA@.login_apikey(text, interval) owner to @OWNER@;
-revoke all on function @SCHEMA@.tenant_ok(uuid), @SCHEMA@.member_row(uuid, uuid), @SCHEMA@.ctx(), @SCHEMA@.ctx_tenant(),
+revoke all on function @SCHEMA@.token_hash(text), @SCHEMA@.session_end(jsonb), @SCHEMA@.tenant_ok(uuid), @SCHEMA@.member_row(uuid, uuid), @SCHEMA@.ctx(), @SCHEMA@.ctx_tenant(),
   @SCHEMA@.ctx_account(), @SCHEMA@.ctx_is_service(), @SCHEMA@.new_session(uuid, uuid, interval, jsonb),
   @SCHEMA@.login_apikey(text, interval) from public;
 grant execute on function @SCHEMA@.ctx(), @SCHEMA@.ctx_tenant(), @SCHEMA@.ctx_account(),

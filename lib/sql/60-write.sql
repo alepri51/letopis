@@ -55,15 +55,25 @@ begin
 end $$;
 
 -- Блокировки семейства: писатели и загрузчик берут разделяемую блокировку корня семейства, ужесточение
--- описания и удаление класса — исключительную. Имя — квартира корневого класса и имя корня: ужесточение одноимённого
--- класса в другой квартире запись сюда не останавливает; у корня из System (общего для всех квартир) — System.
+-- описания и удаление класса — исключительную. Имя семейства — квартира класса и имя корня: ужесточение одноимённого
+-- класса в другой квартире запись сюда не останавливает. У класса System — System. Класс квартиры, чей корень — класс
+-- System (потомок общей модели), — в семействе своей квартиры: его ужесточение и удаление берут исключительную блокировку
+-- только у себя и не останавливают запись других квартир; писатель его строк берёт ещё и разделяемую блокировку
+-- семейства System — ужесточение общего корня ждёт и его.
 -- p_data — описание класса с resolved.
 create or replace function @SCHEMA@.family_name(p_tenant uuid, p_data jsonb) returns text
+language sql immutable
+return '@SCHEMA_NAME@:family:' || p_tenant::text || ':' || (p_data->'resolved'->'ancestors'->>-1);
+
+-- Все семейства, чьи разделяемые блокировки берёт писатель строки класса: своё, а у класса квартиры с корнем из System —
+-- ещё семейство System (первым — своё).
+create or replace function @SCHEMA@.family_names(p_tenant uuid, p_data jsonb) returns text[]
 language sql stable
 set search_path = pg_catalog, @SCHEMA@, pg_temp
-return '@SCHEMA_NAME@:family:' || (case when p_tenant = '@SYSTEM@'::uuid or p_data->>'name' = p_data->'resolved'->'ancestors'->>-1 then p_tenant
-  else coalesce((@SCHEMA@.class_row(p_data->'resolved'->'ancestors'->>-1, p_tenant)).tenant, p_tenant) end)::text
-  || ':' || (p_data->'resolved'->'ancestors'->>-1);
+return case when p_tenant = '@SYSTEM@'::uuid or p_data->>'name' = p_data->'resolved'->'ancestors'->>-1
+              or (@SCHEMA@.class_row(p_data->'resolved'->'ancestors'->>-1, p_tenant)).tenant is distinct from '@SYSTEM@'::uuid
+            then array[@SCHEMA@.family_name(p_tenant, p_data)]
+            else array[@SCHEMA@.family_name(p_tenant, p_data), @SCHEMA@.family_name('@SYSTEM@'::uuid, p_data)] end;
 
 -- Строки-замки семейства класса — заранее, при записи строки Class и в seed_system: первая запись в семейство их не вставляет.
 create or replace function @SCHEMA@.family_rows(p_tenant uuid, p_data jsonb) returns void
@@ -71,10 +81,21 @@ language plpgsql volatile
 set search_path = pg_catalog, @SCHEMA@, pg_temp
 as $$
 declare
-  n text := @SCHEMA@.family_name(p_tenant, p_data);
+  n text;
 begin
-  perform @SCHEMA@.lock_row(n), @SCHEMA@.lock_row(n || ':gate');
+  foreach n in array @SCHEMA@.family_names(p_tenant, p_data) loop
+    perform @SCHEMA@.lock_row(n), @SCHEMA@.lock_row(n || ':gate');
+  end loop;
 end $$;
+
+-- Отметка «шлюз семейства n в этой транзакции пройден» для справки letopis.family_locks: HMAC имени и номера
+-- транзакции ключом дома (KEY). Справку выставит и клиент, но подделать отметку без ключа дома он не может — шлюз
+-- пропускает только своя отметка.
+create or replace function @SCHEMA@.family_mark(p_name text) returns text
+language sql stable
+set search_path = pg_catalog, @SCHEMA@, pg_temp
+return (select encode(@PGCRYPTO@.hmac(convert_to(p_name || ':' || pg_current_xact_id()::text, 'UTF8'), s.material, 'sha256'), 'hex')
+        from @SCHEMA@.secret s where s.id = '@SYSTEM@'::uuid and s.kind = 'KEY');
 
 -- p_cls — строка Class класса семейства. Писатели — for key share строки-замка семейства, исключительная — for update:
 -- писатели друг другу не мешают. Строковые блокировки, в отличие от advisory, очереди не держат: for key share проходит
@@ -82,18 +103,22 @@ end $$;
 -- вторая строка-замок: исключительная занимает его первым, а писатель проходит шлюз в подтранзакции — ждёт, пока шлюз
 -- занят, и сразу отпускает. Шлюз писатель проходит один раз за транзакцию: тот, кто уже держит строку-замок, у шлюза
 -- ждал бы исключительную, а та — его самого. Справка letopis.family_locks (подтранзакция, откат которой снимает
--- блокировку, откатывает и её) пропускает только шлюз, строку-замок функция берёт всегда — повторно взятая своя
--- блокировка не ждёт: справку выставит и клиент, а без блокировки запись прошла бы мимо ужесточения.
+-- блокировку, откатывает и её) хранит отметки пройденных шлюзов (family_mark): отметку без ключа дома не подделать, а
+-- строку-замок функция берёт всегда — повторно взятая своя блокировка не ждёт.
+-- Исключительная — только своё семейство класса (family_name); разделяемая — все его семейства (family_names).
 create or replace function @SCHEMA@.family_lock(p_cls @SCHEMA@.entity, p_exclusive boolean) returns void
 language plpgsql volatile
 as $$
 declare
-  n text := @SCHEMA@.family_name(p_cls.tenant, p_cls.data);
-  k uuid := @SCHEMA@.lock_id(n);
-  held text := coalesce(current_setting('letopis.family_locks', true), '');
+  n text;
+  k uuid;
+  mark text;
+  held text;
   g uuid;
 begin
   if p_exclusive then
+    n := @SCHEMA@.family_name(p_cls.tenant, p_cls.data);
+    k := @SCHEMA@.lock_id(n);
     g := @SCHEMA@.lock_row(n || ':gate');
     perform 1 from @SCHEMA@.secret s where s.id = g for update;
     perform @SCHEMA@.lock_row(n);
@@ -101,8 +126,18 @@ begin
     if not found then
       perform @SCHEMA@.lt_raise('XX000', 'sql-write.lock_row_not_found', jsonb_build_object('name', n), 'null'::jsonb);
     end if;
-  else
-    if strpos(held, '|' || n || '|') = 0 then
+    mark := @SCHEMA@.family_mark(n);
+    held := coalesce(current_setting('letopis.family_locks', true), '');
+    if strpos(held, '|' || mark || '|') = 0 then
+      perform set_config('letopis.family_locks', held || '|' || mark || '|', true);
+    end if;
+    return;
+  end if;
+  foreach n in array @SCHEMA@.family_names(p_cls.tenant, p_cls.data) loop
+    k := @SCHEMA@.lock_id(n);
+    mark := @SCHEMA@.family_mark(n);
+    held := coalesce(current_setting('letopis.family_locks', true), '');
+    if strpos(held, '|' || mark || '|') = 0 then
       g := @SCHEMA@.lock_row(n || ':gate');
       begin
         perform 1 from @SCHEMA@.secret s where s.id = g for key share;
@@ -119,10 +154,10 @@ begin
         perform @SCHEMA@.lt_raise('XX000', 'sql-write.lock_row_not_found', jsonb_build_object('name', n), 'null'::jsonb);
       end if;
     end if;
-  end if;
-  if strpos(held, '|' || n || '|') = 0 then
-    perform set_config('letopis.family_locks', held || '|' || n || '|', true);
-  end if;
+    if strpos(held, '|' || mark || '|') = 0 then
+      perform set_config('letopis.family_locks', held || '|' || mark || '|', true);
+    end if;
+  end loop;
 end $$;
 
 -- Список классов конца: строка или массив строк → отсортированный jsonb-массив.
@@ -1640,7 +1675,7 @@ do $$
 declare f text;
 begin
   foreach f in array array[
-    'now_ts()', 'lock_id(text)', 'lock_row(text)', 'lock_try(text)', 'family_name(uuid, jsonb)', 'family_rows(uuid, jsonb)', 'family_lock(@SCHEMA@.entity, boolean)', 'class_set(jsonb)', 'class_accepts(jsonb, text, uuid)', 'role_accepts(text, uuid, text, text, uuid)',
+    'now_ts()', 'lock_id(text)', 'lock_row(text)', 'lock_try(text)', 'family_name(uuid, jsonb)', 'family_names(uuid, jsonb)', 'family_mark(text)', 'family_rows(uuid, jsonb)', 'family_lock(@SCHEMA@.entity, boolean)', 'class_set(jsonb)', 'class_accepts(jsonb, text, uuid)', 'role_accepts(text, uuid, text, text, uuid)',
     'apply_defaults(jsonb, jsonb)', 'links_shape(jsonb, jsonb)', 'targets_bad(jsonb, boolean, jsonb)', 'check_links(jsonb, jsonb, uuid, boolean, jsonb)', 'key_id(jsonb, text, uuid, jsonb, jsonb)',
     'log_version(@SCHEMA@.entity)', 'sys_update(uuid, jsonb, jsonb, jsonpath, text)', 'tombstone(@SCHEMA@.entity)', 'tombstone_by(@SCHEMA@.entity, uuid, text)',
     'incoming_conflicts(uuid, text, uuid)', 'visible_detail(jsonb, uuid)', 'visible_class(jsonb)', 'class_change_safe(jsonb, jsonb)',

@@ -235,6 +235,11 @@ export const api = {
     code: 'invalid_query',
     ru: 'целое число от 1',
   },
+  // deep(max) больше предела глубины обхода
+  'api.arg_expect_depth_max': {
+    code: 'invalid_query',
+    ru: 'целое число не больше 1000 — предел глубины обхода',
+  },
   // asOf(t)
   'api.arg_expect_moment': {
     code: 'invalid_query',
@@ -345,6 +350,12 @@ export const api = {
   'api.admin_connection': {
     code: 'bypass_rls',
     ru: 'подключение в обход RLS — права не проверяются, видны данные всех квартир',
+  },
+  // core.ts, openDb: сервер не на этой машине, а строка подключения не требует TLS с проверкой сертификата (sslmode
+  // verify-full или verify-ca); host — сервер, mode — sslmode строки (нет — none). Текст предупреждения (lwarn)
+  'api.connect_tls': {
+    code: 'invalid_query',
+    ru: 'подключение к {host} без проверки TLS (sslmode={mode}): пароль роли, ключи и данные можно перехватить или подменить в сети — задайте sslmode=verify-full и сертификат сервера (sslrootcert)',
   },
   // core.ts, openDb: схемы дома нет
   'api.connect_no_schema': {

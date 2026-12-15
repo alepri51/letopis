@@ -257,7 +257,23 @@ function isMain(): boolean {
   }
 }
 
+/**
+ * Секреты из флагов (--pass, --api-key, --dsn) видны в списке процессов (ps, /proc/<pid>/cmdline), пока команда
+ * работает. Программа читает аргументы и сразу переписывает строку процесса (process.title на Linux занимает память
+ * исходных аргументов) — `letopis <команда>` без значений; надёжнее всего — окружение LETOPIS_PASS, LETOPIS_KEY,
+ * LETOPIS_ADMIN_DSN: тогда секретов в строке процесса нет и в первые миллисекунды.
+ */
+function hideSecretArgs(argv: string[]): void {
+  if (!argv.some((a) => /^--(pass|api-key|dsn)(=|$)/.test(a))) return;
+  try {
+    process.title = `letopis ${argv.find((a) => !a.startsWith('-')) ?? ''}`.trim();
+  } catch {
+    // строку процесса сменить нельзя — секреты остаются в ней; окружение — по документации
+  }
+}
+
 if (isMain()) {
+  hideSecretArgs(process.argv.slice(2));
   main(process.argv.slice(2)).then((code) => process.exit(code), (e) => {
     console.error((e as Error).message);
     const rows = (e as { detail?: { rows?: unknown[] } }).detail?.rows;

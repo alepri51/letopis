@@ -12,6 +12,23 @@ export const sqlAccess = {
     code: 'no_session',
     ru: 'нет действующей сессии',
   },
+  // 80-auth.sql, auth_throttled(): слишком много неудачных попыток (вход паролем на контакт, ключ с секретом, коды на
+  // контакт) или выпусков кода на контакт за окно; seconds — сколько ждать; detail.until — до какого момента закрыто
+  // 50-acl.sql, trg_entity_acl(): маска шаблона ресурса длиннее max знаков или глубже depth вложенных фигурных скобок
+  'sql-access.mask_too_complex': {
+    code: 'invalid_data',
+    ru: 'маска шаблона ресурса — не длиннее {max} знаков и не больше {depth} уровней вложенных фигурных скобок',
+  },
+  'sql-access.auth_throttled': {
+    code: 'auth_failed',
+    ru: 'слишком много попыток: повторить можно через {seconds} с',
+    hint: 'подождать срок из err.detail.until; вход паролем можно заменить входом кодом (db.requestCode) и наоборот',
+  },
+  // 20-context.sql, new_session(): срок сессии больше предела; max — предел
+  'sql-access.session_ttl_max': {
+    code: 'invalid_data',
+    ru: 'срок сессии (ttl) — не больше {max}',
+  },
   // 50-acl.sql, acl_subject() (загрузчик с опцией as): аккаунт не прописан в квартире или она выключена
   'sql-access.no_membership': {
     code: 'tenant_denied',

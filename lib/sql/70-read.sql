@@ -200,7 +200,10 @@ end $$;
 
 -- Рекурсивный обход (deep): потомки любой глубины до p_max по обратным ссылкам строк классов
 -- p_classes. Видимость проверяется на каждом уровне: невидимый узел обрывает своё поддерево.
--- Циклы в данных обход не зацикливают. Для каждой пары (src, id) — наименьшая глубина.
+-- Обход — по узлам, а не по путям: уровень за уровнем, и пара (src, id), уже найденная на меньшей или той же глубине,
+-- дальше не идёт. Поэтому цена обхода растёт с числом узлов и связей, а не с числом путей: «ромбы» (узел с двумя
+-- родителями, у каждого — снова два) не умножают работу. Циклы обход не зацикливают. Для каждой пары (src, id) —
+-- наименьшая глубина. Глубина — не больше 1000 (deep(max) в библиотеке проверяет то же).
 create or replace function @SCHEMA@.find_deep(p_classes text[], p_roles text[], p_src uuid[], p_max int,
   p_at timestamptz default null)
 returns table (src uuid, id uuid, rev int, depth int)
@@ -213,46 +216,61 @@ declare
   c_tenant uuid := (a->>'tenant')::uuid;
   c_account uuid := (a->>'account')::uuid;
   c_plan jsonb := a->'plan';
+  -- фронт уровня и уже найденные пары: параллельные массивы (src, id)
+  f_src uuid[];
+  f_id uuid[];
+  s_src uuid[];
+  s_id uuid[];
+  n_src uuid[];
+  n_id uuid[];
+  n_rev int[];
+  lvl int := 0;
 begin
   if c_account is null or p_src is null then
     return;
   end if;
-  if p_at is null then
-    return query with recursive d(src, id, rev, depth, seen) as (
-        select s.src, e.id, e.rev, 1, array[s.src, e.id]
-        from (select distinct u.x as src from unnest(p_src) u(x)) s
-        cross join lateral (
-          select x.id, x.rev, x.class, x.tenant, x.owner, x.tags, x.data, x.links from @SCHEMA@.entity x where x.ends @> array[s.src] offset 0) e
-        where e.class = any (p_classes)
-          and (p_roles is null or @SCHEMA@.role_has(e.links, p_roles, s.src))
-          and @SCHEMA@.row_visible(e.tenant, e.class, e.id, e.owner, e.tags, e.data, e.links, c_tenant, c_account, c_plan)
-      union all
-        select d.src, e.id, e.rev, d.depth + 1, d.seen || e.id
-        from d
-        cross join lateral (
-          select x.id, x.rev, x.class, x.tenant, x.owner, x.tags, x.data, x.links from @SCHEMA@.entity x where x.ends @> array[d.id] offset 0) e
-        where d.depth < p_max and not (e.id = any (d.seen)) and e.class = any (p_classes)
-          and (p_roles is null or @SCHEMA@.role_has(e.links, p_roles, d.id))
-          and @SCHEMA@.row_visible(e.tenant, e.class, e.id, e.owner, e.tags, e.data, e.links, c_tenant, c_account, c_plan))
-      select distinct on (d.src, d.id) d.src, d.id, d.rev, d.depth from d order by d.src, d.id, d.depth;
-  else
-    -- уровень за уровнем: версии на момент, ссылавшиеся на узел (log_refs_at), а не все версии класса
-    return query with recursive d(src, id, rev, depth, seen) as (
-        select s.src, v.id, v.rev, 1, array[s.src, v.id]
-        from (select distinct u.x as src from unnest(p_src) u(x)) s
-        cross join lateral @SCHEMA@.log_refs_at(p_classes, s.src, p_at) v
-        where v.op <> 'delete'
-          and (p_roles is null or @SCHEMA@.role_has(v.links, p_roles, s.src))
-          and @SCHEMA@.row_visible(v.tenant, v.class, v.id, v.owner, v.tags, v.data, v.links, c_tenant, c_account, c_plan)
-      union all
-        select d.src, v.id, v.rev, d.depth + 1, d.seen || v.id
-        from d
-        cross join lateral @SCHEMA@.log_refs_at(p_classes, d.id, p_at) v
-        where d.depth < p_max and not (v.id = any (d.seen)) and v.op <> 'delete'
-          and (p_roles is null or @SCHEMA@.role_has(v.links, p_roles, d.id))
-          and @SCHEMA@.row_visible(v.tenant, v.class, v.id, v.owner, v.tags, v.data, v.links, c_tenant, c_account, c_plan))
-      select distinct on (d.src, d.id) d.src, d.id, d.rev, d.depth from d order by d.src, d.id, d.depth;
+  if p_max is null or p_max < 1 or p_max > 1000 then
+    perform @SCHEMA@.lt_fail('sql-time.deep_max', jsonb_build_object('max', 1000));
   end if;
+  select array_agg(u.x), array_agg(u.x) into f_src, f_id from (select distinct u.x from unnest(p_src) u(x)) u;
+  -- источник сам себе не потомок: цикл, вернувшийся к нему, обрывается
+  s_src := f_src;
+  s_id := f_id;
+  while lvl < p_max and cardinality(f_src) > 0 loop
+    lvl := lvl + 1;
+    if p_at is null then
+      select array_agg(n.src), array_agg(n.id), array_agg(n.rev) into n_src, n_id, n_rev
+      from (
+        select distinct on (f.src, e.id) f.src, e.id, e.rev
+        from unnest(f_src, f_id) f(src, pid)
+        cross join lateral (
+          select x.id, x.rev, x.class, x.tenant, x.owner, x.tags, x.data, x.links from @SCHEMA@.entity x
+          where x.ends @> array[f.pid] offset 0) e
+        where e.class = any (p_classes)
+          and (p_roles is null or @SCHEMA@.role_has(e.links, p_roles, f.pid))
+          and @SCHEMA@.row_visible(e.tenant, e.class, e.id, e.owner, e.tags, e.data, e.links, c_tenant, c_account, c_plan)
+        order by f.src, e.id) n
+      where not exists (select 1 from unnest(s_src, s_id) s(src, id) where s.src = n.src and s.id = n.id);
+    else
+      -- версии на момент, ссылавшиеся на узел (log_refs_at), а не все версии класса
+      select array_agg(n.src), array_agg(n.id), array_agg(n.rev) into n_src, n_id, n_rev
+      from (
+        select distinct on (f.src, v.id) f.src, v.id, v.rev
+        from unnest(f_src, f_id) f(src, pid)
+        cross join lateral @SCHEMA@.log_refs_at(p_classes, f.pid, p_at) v
+        where v.op <> 'delete'
+          and (p_roles is null or @SCHEMA@.role_has(v.links, p_roles, f.pid))
+          and @SCHEMA@.row_visible(v.tenant, v.class, v.id, v.owner, v.tags, v.data, v.links, c_tenant, c_account, c_plan)
+        order by f.src, v.id) n
+      where not exists (select 1 from unnest(s_src, s_id) s(src, id) where s.src = n.src and s.id = n.id);
+    end if;
+    exit when n_src is null;
+    return query select x.src, x.id, x.rev, lvl from unnest(n_src, n_id, n_rev) x(src, id, rev);
+    s_src := s_src || n_src;
+    s_id := s_id || n_id;
+    f_src := n_src;
+    f_id := n_id;
+  end loop;
 end $$;
 
 do $$
