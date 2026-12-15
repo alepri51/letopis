@@ -1,27 +1,29 @@
 /**
- * Клиентский контекст (план, §2.5, §2.9, этап 2, п. 5; этап 4, п. 9; этап 5): каждая операция
+ * Клиентский контекст: каждая операция
  * библиотеки — транзакция `read committed`, первые операторы которой выставляют `letopis.token` (и при
  * необходимости `letopis.account`, `letopis.tenant`, `letopis.reason`) через set_config(…, true) —
  * настройки живут до конца транзакции, соединение в пуле чужой токен не унесёт.
  *
- * Пропуск прав (`letopis.acl`, этап 5): подписанный базой план прав актора. Без него база считает
+ * Пропуск прав (`letopis.acl`): подписанный базой план прав актора. Без него база считает
  * план на каждый запрос (сотни микросекунд); с ним — проверяет подпись. Пропуск кэшируется на
- * подключение по токену, актору и арендатору; нет пропуска — первая же операция берёт его тем же
+ * подключение по токену, актору и квартире; нет пропуска — первая же операция берёт его тем же
  * конвейером. Устаревший пропуск база не принимает и считает план сама — кэш влияет на скорость,
  * а не на права; библиотека сбрасывает его по сигналам изменений прав и через минуту.
  *
  * Исполнитель (Executor) — общий вход цепочек: операция из пула — отдельная транзакция с повтором
- * при 40P01, 40001 и конфликте журнала (план повторяется целиком); явная транзакция db.begin() —
+ * при 40P01, 40001 и конфликте журнала (план повторяется целиком); явная транзакция me.begin() —
  * одно зарезервированное соединение, повторы — дело приложения. Любая ошибка внутри явной
  * транзакции её ломает: rollback() проходит, commit() откатывает, возвращает соединение и бросает
  * исходную ошибку — при каждом вызове. Обрыв связи во время COMMIT — commit_unknown, без повтора.
  *
- * Сигналы (решение 9 точки А): транзакции библиотеки помечены `letopis.notify = 'deferred'` —
- * триггер не шлёт NOTIFY, а копит готовые нагрузки (по режиму сигналов установки, план 1.1) в
+ * Сигналы: транзакции библиотеки помечены `letopis.notify = 'deferred'` —
+ * триггер не шлёт NOTIFY, а копит готовые нагрузки (по режиму сигналов дома) в
  * `letopis.changed`; после фиксации их забирает нотификатор процесса и раз в интервал (по умолчанию
  * 100 мс) отправляет одной транзакцией без данных: такая фиксация не ждёт диск и не задерживает чужие
  * записи. Неотправленное (ошибка отправки) остаётся в очереди до следующего интервала.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { secretParam } from './token-hash.js';
 import type postgres from 'postgres';
 import { LetopisError, fromDbError, lerr, lmsg } from './errors.js';
 import { NOLOG, type Log } from './log.js';
@@ -35,7 +37,7 @@ export function isTransient(e: unknown): boolean {
   return code === '40P01' || code === '40001';
 }
 
-/** Конфликт пары «id, номер версии» в журнале — параллельные удаление и создание одного id (§2.5). */
+/** Конфликт пары «id, номер версии» в журнале — параллельные удаление и создание одного id. */
 export function isLogConflict(e: unknown): boolean {
   const err = e as { code?: string; constraint_name?: string };
   return err.code === '23505' && err.constraint_name === 'log_id_rev';
@@ -51,7 +53,7 @@ export function isConnectionError(e: unknown): boolean {
 
 /**
  * Откатить транзакцию на зарезервированном соединении после ошибки: после обрыва в него не пишут (postgres.js 3.4
- * уронил бы процесс необработанным TypeError), иначе — rollback, ошибка которого не важна (план 2.0, 7.4 №7).
+ * уронил бы процесс необработанным TypeError), иначе — rollback, ошибка которого не важна.
  */
 export async function rollbackAfter(conn: { unsafe(text: string): Promise<unknown> }, err: unknown): Promise<void> {
   if (isConnectionError(err)) return;
@@ -69,15 +71,36 @@ export function release(conn: { release(): void }, err: unknown): void {
   conn.release();
 }
 
+/**
+ * Предел времени из опции (setup({ timeouts }), maintain({ timeout }), syncModels({ timeout })): целое число
+ * миллисекунд от 0 или строка '500ms', '30s', '5min', '1h'; 0 — без предела. Иное значение — null.
+ */
+export function limitMs(v: unknown): number | null {
+  let ms: number | null = null;
+  if (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0) ms = v;
+  else if (typeof v === 'string') {
+    const m = /^\s*(\d+)\s*(ms|s|min|h)\s*$/.exec(v);
+    if (m) ms = Number(m[1]) * { ms: 1, s: 1000, min: 60_000, h: 3_600_000 }[m[2] as 'ms' | 's' | 'min' | 'h'];
+  }
+  return ms === null || ms > 2_147_483_647 ? null : ms;
+}
+
+/** Значение настройки времени PostgreSQL ('0', '500ms', '30s', '2min', '1h', '1d') в мс; не разобрать — 0. */
+function intervalMs(v: unknown): number {
+  const m = /^(\d+)\s*(ms|s|min|h|d)?$/.exec(String(v ?? '').trim());
+  if (!m) return 0;
+  return Number(m[1]) * ({ ms: 1, s: 1000, min: 60_000, h: 3_600_000, d: 86_400_000 }[(m[2] ?? 'ms') as 'ms'] ?? 0);
+}
+
 const commitUnknown = (cause: unknown): LetopisError =>
   lerr('write.commit_unknown', undefined, { cause });
 
 /**
- * Взаимная блокировка в явной транзакции: повторить нужно весь блок (подсказка, как hintTxRetry 0.21). Хвост —
- * запись write.tx_retry_hint; он называет db.begin(), поэтому второй раз не дописывается.
+ * Взаимная блокировка в явной транзакции: повторить нужно весь блок (подсказка в тексте ошибки). Хвост —
+ * запись write.tx_retry_hint; он называет me.begin(), поэтому второй раз не дописывается.
  */
 function hintTxRetry(e: unknown): unknown {
-  if (isTransient(e) && e instanceof Error && !e.message.includes('db.begin()')) {
+  if (isTransient(e) && e instanceof Error && !e.message.includes('me.begin()')) {
     e.message += lmsg('write.tx_retry_hint');
   }
   return e;
@@ -122,7 +145,7 @@ export class Notifier {
         if (this.log.wants('signal.send')) this.log.emit('signal.send', { rows: payloads.length });
       }, (e: unknown) => {
         // не отправлено (обрыв связи, отказ базы) — обратно в очередь: уйдёт следующим интервалом
-        // (в 1.0.1 такие сигналы терялись, и кэш других процессов устаревал до срока)
+        // (иначе такие сигналы терялись бы, и кэш других процессов устаревал бы до срока)
         for (const c of payloads) this.queue.add(c);
         this.schedule();
         this.onError(e);
@@ -136,7 +159,7 @@ export class Notifier {
   }
 }
 
-/** Кэш подписанных пропусков прав одного подключения: по токену, актору и арендатору. */
+/** Кэш подписанных пропусков прав одного подключения: по токену, актору и квартире. */
 export class AclPasses {
   private map = new Map<string, { pass: string; at: number }>();
 
@@ -163,7 +186,7 @@ export class AclPasses {
     this.map.set(this.key(c), { pass, at: Date.now() });
   }
 
-  /** Права изменились (сигнал строк прав, auth.switch): все пропуска — заново. */
+  /** Права могли измениться (сигнал строк прав, перечитывание после сбоя сигналов): все пропуска — заново. */
   clear(): void {
     this.map.clear();
   }
@@ -173,17 +196,22 @@ export interface TxContext {
   sql: Sql;
   token: string | null;
   notifier: Notifier | null;
-  /** Имперсонация: аккаунт, от имени которого действует сервис (letopis.account, этап 5). */
+  /** Имперсонация: аккаунт, от имени которого действует консьерж (letopis.account, db.as). */
   account?: string;
-  /** Рабочий арендатор (letopis.tenant): собственный или по членству; база проверяет членство. */
+  /** Рабочая квартира консьержа (letopis.tenant: db.in, db.as) или System; база проверяет, что квартира включена. */
   tenant?: string;
   reason?: string;
   /** Кэш пропусков прав подключения (letopis.acl). */
   passes?: AclPasses;
+  /**
+   * Корень квартиры жильца: схема в кавычках. Каждая его транзакция после настроек сверяет сессию (session_required,
+   * 80-auth.sql) — погашенная или истёкшая сессия даёт no_session, а не пустой ответ под RLS.
+   */
+  session?: string;
   /** После успешной операции (продление сессии раз в минуту). */
   after?: () => void;
   /**
-   * Сессия кончилась (no_session): выдать новую и вписать её токен в failed — у подключения по ключу APIKEY ключ
+   * Сессия кончилась (no_session): выдать новую и вписать её токен в failed — у подключения консьержа (ключ APIKEY) ключ
    * обменивается заново. true — операцию можно повторить (один раз). Нет — no_session как есть.
    */
   renew?: (failed: TxContext) => Promise<boolean>;
@@ -194,24 +222,59 @@ export interface TxContext {
   before?: (ctx: TxContext) => Promise<void>;
   /**
    * После фиксации записи: нагрузки из letopis.changed (сигналы записи, session:<тег>) — кэш
-   * результатов сбрасывает свои ответы сразу (§2.12); raw — запись через db.sql.
+   * результатов сбрасывает свои ответы сразу; raw — запись через me.sql.
    */
   onChanged?: (names: string[], raw: boolean) => void;
-  /** Логгер (lib/src/log.ts): повторы (tx.retry), транзакции db.begin() (tx.begin, tx.commit, tx.rollback). */
+  /** Логгер (lib/src/log.ts): повторы (tx.retry), транзакции me.begin() (tx.begin, tx.commit, tx.rollback). */
   log?: Log;
 }
 
 const changedList = (changed: string | null): string[] => (changed ? changed.split(',').filter(Boolean) : []);
 
+/**
+ * Пределы времени транзакций, открытых внутри вызова (statement_timeout и lock_timeout на одну транзакцию, мс; 0 — без
+ * предела): ими инструменты MCP держат запрос агента короче пределов роли консьержа (setup({ timeouts })), а служебные
+ * операции (maintain, syncModels) ставят свой предел вместо предела роли.
+ */
+export const txLimits = new AsyncLocalStorage<{ statementMs: number; lockMs: number }>();
+
+/**
+ * Токен сессии в настройке транзакции — не сам токен, а первый шаг его хэша (`sha256:<hex>`, token-hash.ts): журнал
+ * сервера с log_statement и параметрами запросов не хранит токен, который открыл бы сессию через приложение
+ * (db.resume). Сырой токен база тоже принимает (ctx(), 20-context.sql).
+ */
+const tokenSetting = (token: string | null | undefined): string => (token ? secretParam(token) : '');
+
 /** Служебные настройки транзакции одним оператором (уходит конвейером с первым запросом). */
-const setupSql = (q: Tx, ctx: TxContext, pass: string | null) =>
-  q`select set_config('letopis.token', ${ctx.token ?? ''}, true),
+const setupSql = (q: Tx, ctx: TxContext, pass: string | null) => {
+  const lim = txLimits.getStore();
+  return lim ? setupLimited(q, ctx, pass, lim) : setupPlain(q, ctx, pass);
+};
+
+const setupLimited = (q: Tx, ctx: TxContext, pass: string | null, lim: { statementMs: number; lockMs: number }) =>
+  q`select set_config('letopis.token', ${tokenSetting(ctx.token)}, true),
            set_config('letopis.account', ${ctx.account ?? ''}, true),
            set_config('letopis.tenant', ${ctx.tenant ?? ''}, true),
            set_config('letopis.acl', ${pass ?? ''}, true),
            set_config('letopis.notify', 'deferred', true),
            set_config('letopis.reason', ${ctx.reason ?? ''}, true),
-           set_config('TimeZone', 'UTC', true)`;
+           set_config('TimeZone', 'UTC', true),
+           set_config('statement_timeout', ${String(lim.statementMs)}, true),
+           set_config('lock_timeout', ${String(lim.lockMs)}, true),
+           current_setting('idle_in_transaction_session_timeout') as idle`;
+
+const setupPlain = (q: Tx, ctx: TxContext, pass: string | null) =>
+  q`select set_config('letopis.token', ${tokenSetting(ctx.token)}, true),
+           set_config('letopis.account', ${ctx.account ?? ''}, true),
+           set_config('letopis.tenant', ${ctx.tenant ?? ''}, true),
+           set_config('letopis.acl', ${pass ?? ''}, true),
+           set_config('letopis.notify', 'deferred', true),
+           set_config('letopis.reason', ${ctx.reason ?? ''}, true),
+           set_config('TimeZone', 'UTC', true),
+           current_setting('idle_in_transaction_session_timeout') as idle`;
+
+/** Сессия корня жильца жива — иначе no_session (тем же конвейером, сразу после настроек). */
+const sessionSql = (q: Tx, ctx: TxContext) => q.unsafe(`select ${ctx.session!}.session_required()`);
 
 /** Пропуска нет — взять его в этой же транзакции (им пользуются и её запросы). */
 const passSql = (q: Tx, ctx: TxContext) =>
@@ -235,17 +298,18 @@ export async function runTx<T>(ctx: TxContext, fn: (tx: Tx) => Promise<T>,
     const conn = await ctx.sql.reserve();
     try {
       let changed: string | null = null;
-      // begin, служебный оператор и первый запрос операции уходят конвейером (§2.9); время — в UTC;
+      // begin, служебный оператор и первый запрос операции уходят конвейером; время — в UTC;
       // execute(): запросы postgres.js ленивые — без него первый запрос fn ушёл бы раньше настроек
       const begin = conn.unsafe('begin isolation level read committed').execute();
       const pass = ctx.passes?.get(ctx) ?? null;
       const setup = setupSql(conn as unknown as Tx, ctx, pass).execute();
+      const alive = ctx.session ? sessionSql(conn as unknown as Tx, ctx).execute() : null;
       const fetch = !pass && ctx.passes && ctx.token ? passSql(conn as unknown as Tx, ctx).execute() : null;
-      const [, , got, out] = await Promise.all([begin, setup, fetch, fn(conn as unknown as Tx)]);
+      const [, , , got, out] = await Promise.all([begin, setup, alive, fetch, fn(conn as unknown as Tx)]);
       if (got) ctx.passes!.set(ctx, (got as unknown as { p: string }[])[0]?.p);
       bodyDone = true;
       // чтение letopis.changed и COMMIT — одним конвейером: порядок на соединении сохраняется (чтение
-      // идёт до фиксации), а круг до базы на запись — один (бенч этапа 7: −0,8 мс на запись)
+      // идёт до фиксации), а круг до базы на запись — один (бенч: −0,8 мс на запись)
       if (opts.read) {
         await conn.unsafe('commit');
       } else {
@@ -260,7 +324,7 @@ export async function runTx<T>(ctx: TxContext, fn: (tx: Tx) => Promise<T>,
       failure = e;
       dead = isConnectionError(e);
       if (!dead) await conn.unsafe('rollback').catch(() => {});
-      // обрыв во время COMMIT: транзакция могла зафиксироваться — не повторяем (§2.5)
+      // обрыв во время COMMIT: транзакция могла зафиксироваться — не повторяем
       if (bodyDone && !opts.read && dead) throw commitUnknown(e);
       if (attempt <= retries && (isTransient(e) || isLogConflict(e))) {
         const log = ctx.log ?? NOLOG;
@@ -291,9 +355,9 @@ const isNoSession = (e: unknown): boolean => e instanceof LetopisError && e.code
 
 /** Вход цепочек: где исполнить операцию — отдельной транзакцией из пула или в явной транзакции. */
 export interface Executor {
-  /** Операция одной транзакцией; в явной транзакции — в ней, без повторов. raw — сырой SQL (db.sql). */
+  /** Операция одной транзакцией; в явной транзакции — в ней, без повторов. raw — сырой SQL (me.sql). */
   run<T>(fn: (tx: Tx) => Promise<T>, opts?: { read?: boolean; raw?: boolean }): Promise<T>;
-  /** Внутри db.begin(). */
+  /** Внутри me.begin(). */
   readonly explicit: boolean;
 }
 
@@ -303,8 +367,8 @@ export function poolExecutor(ctx: TxContext): Executor {
 }
 
 /**
- * Явная транзакция db.begin() (этап 4, п. 9): одно зарезервированное соединение, read committed.
- * Ошибка любого запроса ломает транзакцию (правило §2.5): дальше каждый вызов бросает исходную
+ * Явная транзакция me.begin(): одно зарезервированное соединение, read committed.
+ * Ошибка любого запроса ломает транзакцию: дальше каждый вызов бросает исходную
  * ошибку, rollback() проходит, commit() откатывает и бросает её же. Ответ ROLLBACK на COMMIT
  * (PostgreSQL так фиксирует сломанную транзакцию) — тоже ошибка.
  */
@@ -313,13 +377,36 @@ export class ExplicitTx implements Executor {
   private broken: unknown = null;
   private done = false;
   private failure: unknown = null;
-  /** В транзакции был сырой SQL (db.sql): после фиксации — весь кэш. */
+  /** В транзакции был сырой SQL (me.sql): после фиксации — весь кэш. */
   private raw = false;
 
   /** Время открытия — для ms у tx.commit и tx.rollback. */
   private readonly t0 = performance.now();
 
+  /**
+   * Предел простоя транзакции на сервере (idle_in_transaction_session_timeout роли, мс; 0 — нет): сервер закрывает
+   * соединение транзакции, в которой дольше предела не было запросов. Писать в закрытое соединение нельзя — postgres.js
+   * уронил бы процесс записью в сокет null, — поэтому транзакция сама считает простой и после предела отвечает
+   * tx_rolled_back (write.tx_idle_closed), не трогая соединение (dead).
+   */
+  private idleMs = 0;
+  private lastUse = performance.now();
+  private dead = false;
+
   private constructor(private ctx: TxContext, private conn: postgres.ReservedSql<Record<string, unknown>>) {}
+
+  /** Простой дольше предела сервера (с запасом на сеть): соединение транзакции сервер уже закрыл или вот-вот закроет. */
+  private expired(): boolean {
+    if (this.idleMs <= 0) return false;
+    return performance.now() - this.lastUse >= this.idleMs - Math.min(500, this.idleMs / 10);
+  }
+
+  private kill(): LetopisError {
+    this.dead = true;
+    const e = lerr('write.tx_idle_closed', { seconds: this.idleMs / 1000 });
+    this.broken = e;
+    return e;
+  }
 
   private get log(): Log {
     return this.ctx.log ?? NOLOG;
@@ -328,10 +415,12 @@ export class ExplicitTx implements Executor {
   static async open(ctx: TxContext, renewed = false): Promise<ExplicitTx> {
     if (!renewed && ctx.before) await ctx.before(ctx);
     const conn = await ctx.sql.reserve();
+    let idle = 0;
     try {
       await conn.unsafe('begin isolation level read committed');
       const pass = ctx.passes?.get(ctx) ?? null;
-      await setupSql(conn as unknown as Tx, ctx, pass);
+      idle = intervalMs(((await setupSql(conn as unknown as Tx, ctx, pass)) as unknown as { idle?: string }[])[0]?.idle);
+      if (ctx.session) await sessionSql(conn as unknown as Tx, ctx);
       if (!pass && ctx.passes && ctx.token) ctx.passes.set(ctx, ((await passSql(conn as unknown as Tx, ctx)) as unknown as { p: string }[])[0]?.p);
     } catch (e) {
       await rollbackAfter(conn, e);
@@ -343,7 +432,9 @@ export class ExplicitTx implements Executor {
     }
     const log = ctx.log ?? NOLOG;
     if (log.wants('tx.begin')) log.emit('tx.begin', { op: 'begin', detail: { isolation: 'read committed', ...(ctx.reason ? { reason: ctx.reason } : {}) } });
-    return new ExplicitTx(ctx, conn);
+    const tx = new ExplicitTx(ctx, conn);
+    tx.idleMs = idle;
+    return tx;
   }
 
   /** Транзакция ещё открыта (не зафиксирована и не откачена). */
@@ -354,6 +445,7 @@ export class ExplicitTx implements Executor {
   async run<T>(fn: (tx: Tx) => Promise<T>, opts?: { read?: boolean; raw?: boolean }): Promise<T> {
     if (this.done) throw lerr('write.tx_done');
     if (this.broken) throw this.broken;
+    if (this.expired()) throw this.kill();
     if (opts?.raw) this.raw = true;
     try {
       return await fn(this.conn as unknown as Tx);
@@ -361,6 +453,8 @@ export class ExplicitTx implements Executor {
       const err = fromDbError(hintTxRetry(e));
       this.broken = err;
       throw err;
+    } finally {
+      this.lastUse = performance.now();
     }
   }
 
@@ -376,9 +470,11 @@ export class ExplicitTx implements Executor {
       return;
     }
     this.done = true;
+    if (!this.broken && this.expired()) this.kill();
     if (this.broken) {
-      if (!isConnectionError(this.broken)) await this.conn.unsafe('rollback').catch(() => {});
-      release(this.conn, this.broken);
+      // соединение, которое закрыл сервер (простой), не трогаем: ни rollback, ни возврат в пул
+      if (!this.dead && !isConnectionError(this.broken)) await this.conn.unsafe('rollback').catch(() => {});
+      if (!this.dead) release(this.conn, this.broken);
       this.failure = this.broken;
       this.rolledBack('error', this.broken);
       throw this.broken;
@@ -389,7 +485,7 @@ export class ExplicitTx implements Executor {
       const read = this.conn.unsafe(`select current_setting('letopis.changed', true) as changed`);
       const commit = this.conn.unsafe('commit');
       const [rows, res] = (await Promise.all([read, commit]).catch(async (e: unknown) => {
-        // транзакцию уже прервала ошибка, которую код внутри db.begin() поймал и проглотил: чтение получает 25P02,
+        // транзакцию уже прервала ошибка, которую код внутри me.begin() поймал и проглотил: чтение получает 25P02,
         // а COMMIT того же конвейера отвечает ROLLBACK — это tx_rolled_back, а не сырая ошибка PostgreSQL
         const tail = (e as { code?: string }).code === '25P02' ? await commit.catch(() => null) : null;
         if ((tail as unknown as { command?: string } | null)?.command === 'ROLLBACK') return [[], tail] as const;
@@ -407,7 +503,7 @@ export class ExplicitTx implements Executor {
       throw this.failure;
     }
     this.conn.release();
-    // транзакция с записью (write, delete, restore, db.sql, права, креды) — tx.commit уровня info: это и есть
+    // транзакция с записью (write, delete, restore, me.sql, права, креды) — tx.commit уровня info: это и есть
     // доказательство фиксации её событий записи (у них то же поле tx); без записи — debug, как прежде
     const writes = this.log.writes ?? 0;
     const level = writes > 0 ? 'info' : 'debug';
@@ -435,6 +531,10 @@ export class ExplicitTx implements Executor {
     if (this.done) return;
     this.done = true;
     this.rolledBack('explicit');
+    if (this.dead || this.expired()) {
+      this.dead = true;
+      return;
+    }
     try {
       // соединение, оборванное ошибкой, не трогаем: postgres.js уронил бы процесс записью в закрытый сокет
       if (!isConnectionError(this.broken)) await this.conn.unsafe('rollback');

@@ -1,0 +1,761 @@
+{
+  "id": "auth/06-change-contact",
+  "initial": {
+    "entity": [],
+    "log": [],
+    "secret": [
+      {
+        "account": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+        "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+        "kind": "INVITE",
+        "ident": "email:anna@romashka.ru",
+        "meta": {
+          "roles": [
+            "owner"
+          ],
+          "status": "used",
+          "contact": {
+            "kind": "email",
+            "address": "anna@romashka.ru"
+          },
+          "attempts": 0
+        },
+        "material": "e007c164bc5036a2e00cdc5b1512da4d01b3cc11480d0d3183c483408cf7f878",
+        "expires_at": "2026-12-22 12:59:34.043324+00",
+        "created_at": "2026-12-15 12:59:34.04542+00",
+        "deleted_at": "2026-12-15 12:59:34.148805+00"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "result": {
+        "ответ": [
+          "expiresAt"
+        ],
+        "письмо": {
+          "kind": "contact",
+          "code": "‹только в письме›"
+        }
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [
+        {
+          "account": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "INVITE",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "roles": [
+              "owner"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "anna@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "e007c164bc5036a2e00cdc5b1512da4d01b3cc11480d0d3183c483408cf7f878",
+          "expires_at": "2026-12-22 12:59:34.043324+00",
+          "created_at": "2026-12-15 12:59:34.04542+00",
+          "deleted_at": "2026-12-15 12:59:34.148805+00"
+        },
+        {
+          "account": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "OTP_CONTACT",
+          "ident": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "meta": {
+            "ident": "email:anna@example.com",
+            "contact": {
+              "kind": "email",
+              "address": "anna@example.com"
+            },
+            "attempts": 0,
+            "max_attempts": 5
+          },
+          "material": "e6468cdf6018ccd98e26ba7b6a20b2ccbf4f04c20c7b2ab8ac8c0e21fa30757a",
+          "expires_at": "2026-12-15 13:09:34.188428+00",
+          "created_at": "2026-12-15 12:59:34.191212+00",
+          "deleted_at": null
+        }
+      ],
+      "signals": []
+    },
+    {
+      "result": {
+        "неверный код": "auth_failed (api.code_failed)",
+        "контакт": {
+          "kind": "email",
+          "address": "anna@example.com"
+        },
+        "вход с новым адресом": "Ромашка",
+        "вход со старым адресом": "auth_failed (api.auth_failed)"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [
+        {
+          "account": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "INVITE",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "roles": [
+              "owner"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "anna@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "e007c164bc5036a2e00cdc5b1512da4d01b3cc11480d0d3183c483408cf7f878",
+          "expires_at": "2026-12-22 12:59:34.043324+00",
+          "created_at": "2026-12-15 12:59:34.04542+00",
+          "deleted_at": "2026-12-15 12:59:34.148805+00"
+        },
+        {
+          "account": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "OTP_CONTACT",
+          "ident": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "meta": {
+            "ident": "email:anna@example.com",
+            "contact": {
+              "kind": "email",
+              "address": "anna@example.com"
+            },
+            "attempts": 1,
+            "max_attempts": 5
+          },
+          "material": "e6468cdf6018ccd98e26ba7b6a20b2ccbf4f04c20c7b2ab8ac8c0e21fa30757a",
+          "expires_at": "2026-12-15 13:09:34.188428+00",
+          "created_at": "2026-12-15 12:59:34.191212+00",
+          "deleted_at": "2026-12-15 12:59:34.206025+00"
+        },
+        {
+          "account": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "4a8b2156-0e34-4362-bc9c-f13f1a845524",
+            "methods": [
+              "PASSWORD"
+            ],
+            "login_at": "2026-12-15T12:59:34.312391+00:00"
+          },
+          "material": "9edda9122a05dd79c090e3c299e1826442f8b0eab0ba97af08efb1ed17117140",
+          "expires_at": "2026-12-22 12:59:34.3124+00",
+          "created_at": "2026-12-15 12:59:34.312401+00",
+          "deleted_at": null
+        }
+      ],
+      "signals": []
+    },
+    {
+      "result": {
+        "первый шаг": [
+          "expiresAt"
+        ],
+        "с кодом": "exists (sql-access.identifier_taken)"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [
+        {
+          "account": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "INVITE",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "roles": [
+              "owner"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "anna@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "e007c164bc5036a2e00cdc5b1512da4d01b3cc11480d0d3183c483408cf7f878",
+          "expires_at": "2026-12-22 12:59:34.043324+00",
+          "created_at": "2026-12-15 12:59:34.04542+00",
+          "deleted_at": "2026-12-15 12:59:34.148805+00"
+        },
+        {
+          "account": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "OTP_CONTACT",
+          "ident": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "meta": {
+            "ident": "email:anna@example.com",
+            "contact": {
+              "kind": "email",
+              "address": "anna@example.com"
+            },
+            "attempts": 1,
+            "max_attempts": 5
+          },
+          "material": "e6468cdf6018ccd98e26ba7b6a20b2ccbf4f04c20c7b2ab8ac8c0e21fa30757a",
+          "expires_at": "2026-12-15 13:09:34.188428+00",
+          "created_at": "2026-12-15 12:59:34.191212+00",
+          "deleted_at": "2026-12-15 12:59:34.206025+00"
+        },
+        {
+          "account": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "4a8b2156-0e34-4362-bc9c-f13f1a845524",
+            "methods": [
+              "PASSWORD"
+            ],
+            "login_at": "2026-12-15T12:59:34.312391+00:00"
+          },
+          "material": "9edda9122a05dd79c090e3c299e1826442f8b0eab0ba97af08efb1ed17117140",
+          "expires_at": "2026-12-22 12:59:34.3124+00",
+          "created_at": "2026-12-15 12:59:34.312401+00",
+          "deleted_at": null
+        },
+        {
+          "account": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "INVITE",
+          "ident": "email:oleg@romashka.ru",
+          "meta": {
+            "by": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+            "roles": [
+              "staff"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "oleg@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "287eed44d513515cd813a74e612af3094d343cdfed30f9efe05e3ade00128af6",
+          "expires_at": "2026-12-22 12:59:34.420901+00",
+          "created_at": "2026-12-15 12:59:34.423305+00",
+          "deleted_at": "2026-12-15 12:59:34.528667+00"
+        },
+        {
+          "account": "8f346496-f727-5f53-9b14-d102ac96b1f9",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "IDENT",
+          "ident": "email:oleg@romashka.ru",
+          "meta": {
+            "kind": "email",
+            "address": "oleg@romashka.ru"
+          },
+          "material": null,
+          "expires_at": null,
+          "created_at": "2026-12-15 12:59:34.5277+00",
+          "deleted_at": null
+        },
+        {
+          "account": "8f346496-f727-5f53-9b14-d102ac96b1f9",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "PASSWORD",
+          "ident": "email:oleg@romashka.ru",
+          "meta": {},
+          "material": "7363727970742433323736382438243124656f4e2f536d67326d5a38745a79566a666f632b75773d3d2432387867753551793444546f475a4439544a7858564970564e326e51596677353975743159796d36434e413d",
+          "expires_at": null,
+          "created_at": "2026-12-15 12:59:34.528543+00",
+          "deleted_at": null
+        },
+        {
+          "account": "8f346496-f727-5f53-9b14-d102ac96b1f9",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "7e6e2e5a-7b9b-445a-b754-c5a971dcd5ec",
+            "methods": [
+              "INVITE",
+              "FIRST"
+            ],
+            "login_at": "2026-12-15T12:59:34.528769+00:00"
+          },
+          "material": "8c39cedf53021924acca07230b1d911fe5f3b7e26f53f836211e2a3de60e15d5",
+          "expires_at": "2026-12-22 12:59:34.528777+00",
+          "created_at": "2026-12-15 12:59:34.528778+00",
+          "deleted_at": null
+        },
+        {
+          "account": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "OTP_CONTACT",
+          "ident": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "meta": {
+            "ident": "email:oleg@romashka.ru",
+            "contact": {
+              "kind": "email",
+              "address": "oleg@romashka.ru"
+            },
+            "attempts": 0,
+            "max_attempts": 5
+          },
+          "material": "91afdd90136bb08816b3601adf601d93d4628952c4d4e82a967835949dc3811b",
+          "expires_at": "2026-12-15 13:09:34.535958+00",
+          "created_at": "2026-12-15 12:59:34.537118+00",
+          "deleted_at": null
+        }
+      ],
+      "signals": [
+        "member"
+      ]
+    },
+    {
+      "result": {
+        "из сессии ключа API": "acl_denied (sql-access.bind_denied)"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [
+        {
+          "account": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "INVITE",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "roles": [
+              "owner"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "anna@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "e007c164bc5036a2e00cdc5b1512da4d01b3cc11480d0d3183c483408cf7f878",
+          "expires_at": "2026-12-22 12:59:34.043324+00",
+          "created_at": "2026-12-15 12:59:34.04542+00",
+          "deleted_at": "2026-12-15 12:59:34.148805+00"
+        },
+        {
+          "account": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "OTP_CONTACT",
+          "ident": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "meta": {
+            "ident": "email:anna@example.com",
+            "contact": {
+              "kind": "email",
+              "address": "anna@example.com"
+            },
+            "attempts": 1,
+            "max_attempts": 5
+          },
+          "material": "e6468cdf6018ccd98e26ba7b6a20b2ccbf4f04c20c7b2ab8ac8c0e21fa30757a",
+          "expires_at": "2026-12-15 13:09:34.188428+00",
+          "created_at": "2026-12-15 12:59:34.191212+00",
+          "deleted_at": "2026-12-15 12:59:34.206025+00"
+        },
+        {
+          "account": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "4a8b2156-0e34-4362-bc9c-f13f1a845524",
+            "methods": [
+              "PASSWORD"
+            ],
+            "login_at": "2026-12-15T12:59:34.312391+00:00"
+          },
+          "material": "9edda9122a05dd79c090e3c299e1826442f8b0eab0ba97af08efb1ed17117140",
+          "expires_at": "2026-12-22 12:59:34.3124+00",
+          "created_at": "2026-12-15 12:59:34.312401+00",
+          "deleted_at": null
+        },
+        {
+          "account": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "INVITE",
+          "ident": "email:oleg@romashka.ru",
+          "meta": {
+            "by": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+            "roles": [
+              "staff"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "oleg@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "287eed44d513515cd813a74e612af3094d343cdfed30f9efe05e3ade00128af6",
+          "expires_at": "2026-12-22 12:59:34.420901+00",
+          "created_at": "2026-12-15 12:59:34.423305+00",
+          "deleted_at": "2026-12-15 12:59:34.528667+00"
+        },
+        {
+          "account": "8f346496-f727-5f53-9b14-d102ac96b1f9",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "IDENT",
+          "ident": "email:oleg@romashka.ru",
+          "meta": {
+            "kind": "email",
+            "address": "oleg@romashka.ru"
+          },
+          "material": null,
+          "expires_at": null,
+          "created_at": "2026-12-15 12:59:34.5277+00",
+          "deleted_at": null
+        },
+        {
+          "account": "8f346496-f727-5f53-9b14-d102ac96b1f9",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "PASSWORD",
+          "ident": "email:oleg@romashka.ru",
+          "meta": {},
+          "material": "7363727970742433323736382438243124656f4e2f536d67326d5a38745a79566a666f632b75773d3d2432387867753551793444546f475a4439544a7858564970564e326e51596677353975743159796d36434e413d",
+          "expires_at": null,
+          "created_at": "2026-12-15 12:59:34.528543+00",
+          "deleted_at": null
+        },
+        {
+          "account": "8f346496-f727-5f53-9b14-d102ac96b1f9",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "7e6e2e5a-7b9b-445a-b754-c5a971dcd5ec",
+            "methods": [
+              "INVITE",
+              "FIRST"
+            ],
+            "login_at": "2026-12-15T12:59:34.528769+00:00"
+          },
+          "material": "8c39cedf53021924acca07230b1d911fe5f3b7e26f53f836211e2a3de60e15d5",
+          "expires_at": "2026-12-22 12:59:34.528777+00",
+          "created_at": "2026-12-15 12:59:34.528778+00",
+          "deleted_at": null
+        },
+        {
+          "account": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "OTP_CONTACT",
+          "ident": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "meta": {
+            "ident": "email:oleg@romashka.ru",
+            "contact": {
+              "kind": "email",
+              "address": "oleg@romashka.ru"
+            },
+            "attempts": 0,
+            "max_attempts": 5
+          },
+          "material": "91afdd90136bb08816b3601adf601d93d4628952c4d4e82a967835949dc3811b",
+          "expires_at": "2026-12-15 13:09:34.535958+00",
+          "created_at": "2026-12-15 12:59:34.537118+00",
+          "deleted_at": null
+        },
+        {
+          "account": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "APIKEY",
+          "ident": "lts_d6a45042",
+          "meta": {
+            "name": "скрипт"
+          },
+          "material": "5c8e7b075a83743f8f510a2fd1fc27959c02dc1eea1edbf2b735573188e1eb21",
+          "expires_at": "2027-12-15 12:59:34.555334+00",
+          "created_at": "2026-12-15 12:59:34.555336+00",
+          "deleted_at": null
+        },
+        {
+          "account": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "4d642ac2-d558-43a0-a07e-ca48912a3ff1",
+            "methods": [
+              "APIKEY"
+            ],
+            "login_at": "2026-12-15T12:59:34.558366+00:00"
+          },
+          "material": "992af3b1330cdf9e29d56a8c7ac988f8dbcc53b4f360fb9c31aa9b32c72e17c7",
+          "expires_at": "2026-12-22 12:59:34.558373+00",
+          "created_at": "2026-12-15 12:59:34.558374+00",
+          "deleted_at": null
+        }
+      ],
+      "signals": []
+    },
+    {
+      "result": {
+        "имя после accept без name": "",
+        "после changeName": "Лена",
+        "пустое имя": "invalid_data (sql-access.name_args)",
+        "поддержка исправляет имя (db.as)": "Елена",
+        "консьерж в квартире (db.in)": "invalid_query (api.resident_only)"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [
+        {
+          "account": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "INVITE",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "roles": [
+              "owner"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "anna@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "e007c164bc5036a2e00cdc5b1512da4d01b3cc11480d0d3183c483408cf7f878",
+          "expires_at": "2026-12-22 12:59:34.043324+00",
+          "created_at": "2026-12-15 12:59:34.04542+00",
+          "deleted_at": "2026-12-15 12:59:34.148805+00"
+        },
+        {
+          "account": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "OTP_CONTACT",
+          "ident": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "meta": {
+            "ident": "email:anna@example.com",
+            "contact": {
+              "kind": "email",
+              "address": "anna@example.com"
+            },
+            "attempts": 1,
+            "max_attempts": 5
+          },
+          "material": "e6468cdf6018ccd98e26ba7b6a20b2ccbf4f04c20c7b2ab8ac8c0e21fa30757a",
+          "expires_at": "2026-12-15 13:09:34.188428+00",
+          "created_at": "2026-12-15 12:59:34.191212+00",
+          "deleted_at": "2026-12-15 12:59:34.206025+00"
+        },
+        {
+          "account": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "4a8b2156-0e34-4362-bc9c-f13f1a845524",
+            "methods": [
+              "PASSWORD"
+            ],
+            "login_at": "2026-12-15T12:59:34.312391+00:00"
+          },
+          "material": "9edda9122a05dd79c090e3c299e1826442f8b0eab0ba97af08efb1ed17117140",
+          "expires_at": "2026-12-22 12:59:34.3124+00",
+          "created_at": "2026-12-15 12:59:34.312401+00",
+          "deleted_at": null
+        },
+        {
+          "account": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "INVITE",
+          "ident": "email:oleg@romashka.ru",
+          "meta": {
+            "by": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+            "roles": [
+              "staff"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "oleg@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "287eed44d513515cd813a74e612af3094d343cdfed30f9efe05e3ade00128af6",
+          "expires_at": "2026-12-22 12:59:34.420901+00",
+          "created_at": "2026-12-15 12:59:34.423305+00",
+          "deleted_at": "2026-12-15 12:59:34.528667+00"
+        },
+        {
+          "account": "8f346496-f727-5f53-9b14-d102ac96b1f9",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "IDENT",
+          "ident": "email:oleg@romashka.ru",
+          "meta": {
+            "kind": "email",
+            "address": "oleg@romashka.ru"
+          },
+          "material": null,
+          "expires_at": null,
+          "created_at": "2026-12-15 12:59:34.5277+00",
+          "deleted_at": null
+        },
+        {
+          "account": "8f346496-f727-5f53-9b14-d102ac96b1f9",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "PASSWORD",
+          "ident": "email:oleg@romashka.ru",
+          "meta": {},
+          "material": "7363727970742433323736382438243124656f4e2f536d67326d5a38745a79566a666f632b75773d3d2432387867753551793444546f475a4439544a7858564970564e326e51596677353975743159796d36434e413d",
+          "expires_at": null,
+          "created_at": "2026-12-15 12:59:34.528543+00",
+          "deleted_at": null
+        },
+        {
+          "account": "8f346496-f727-5f53-9b14-d102ac96b1f9",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "7e6e2e5a-7b9b-445a-b754-c5a971dcd5ec",
+            "methods": [
+              "INVITE",
+              "FIRST"
+            ],
+            "login_at": "2026-12-15T12:59:34.528769+00:00"
+          },
+          "material": "8c39cedf53021924acca07230b1d911fe5f3b7e26f53f836211e2a3de60e15d5",
+          "expires_at": "2026-12-22 12:59:34.528777+00",
+          "created_at": "2026-12-15 12:59:34.528778+00",
+          "deleted_at": null
+        },
+        {
+          "account": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "OTP_CONTACT",
+          "ident": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "meta": {
+            "ident": "email:oleg@romashka.ru",
+            "contact": {
+              "kind": "email",
+              "address": "oleg@romashka.ru"
+            },
+            "attempts": 0,
+            "max_attempts": 5
+          },
+          "material": "91afdd90136bb08816b3601adf601d93d4628952c4d4e82a967835949dc3811b",
+          "expires_at": "2026-12-15 13:09:34.535958+00",
+          "created_at": "2026-12-15 12:59:34.537118+00",
+          "deleted_at": null
+        },
+        {
+          "account": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "APIKEY",
+          "ident": "lts_d6a45042",
+          "meta": {
+            "name": "скрипт"
+          },
+          "material": "5c8e7b075a83743f8f510a2fd1fc27959c02dc1eea1edbf2b735573188e1eb21",
+          "expires_at": "2027-12-15 12:59:34.555334+00",
+          "created_at": "2026-12-15 12:59:34.555336+00",
+          "deleted_at": null
+        },
+        {
+          "account": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "4d642ac2-d558-43a0-a07e-ca48912a3ff1",
+            "methods": [
+              "APIKEY"
+            ],
+            "login_at": "2026-12-15T12:59:34.558366+00:00"
+          },
+          "material": "992af3b1330cdf9e29d56a8c7ac988f8dbcc53b4f360fb9c31aa9b32c72e17c7",
+          "expires_at": "2026-12-22 12:59:34.558373+00",
+          "created_at": "2026-12-15 12:59:34.558374+00",
+          "deleted_at": null
+        },
+        {
+          "account": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "INVITE",
+          "ident": "email:lena@romashka.ru",
+          "meta": {
+            "by": "1e17ce4b-9015-50ef-9476-9554a7e368a3",
+            "roles": [
+              "staff"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "lena@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "b4b54d898d36bc33cc3ece492bd4f7d3029aece07aea222a828e4709fc610ec8",
+          "expires_at": "2026-12-22 12:59:34.573146+00",
+          "created_at": "2026-12-15 12:59:34.574691+00",
+          "deleted_at": "2026-12-15 12:59:34.581108+00"
+        },
+        {
+          "account": "bd446889-5d4a-589a-8e21-892196a8c19e",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "IDENT",
+          "ident": "email:lena@romashka.ru",
+          "meta": {
+            "kind": "email",
+            "address": "lena@romashka.ru"
+          },
+          "material": null,
+          "expires_at": null,
+          "created_at": "2026-12-15 12:59:34.580303+00",
+          "deleted_at": null
+        },
+        {
+          "account": "bd446889-5d4a-589a-8e21-892196a8c19e",
+          "tenant": "341aaff1-c39d-5dce-894a-aea0c68c104a",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "methods": [
+              "INVITE",
+              "FIRST"
+            ],
+            "login_at": "2026-12-15T12:59:34.581211+00:00"
+          },
+          "material": "f0679f9387282d03d290c1939e9bd565dfd8b5e17681b81dc8619247bfb109ba",
+          "expires_at": "2026-12-22 12:59:34.581218+00",
+          "created_at": "2026-12-15 12:59:34.581219+00",
+          "deleted_at": null
+        }
+      ],
+      "signals": [
+        "Account",
+        "member"
+      ]
+    }
+  ],
+  "output": "Шаг 1. Заявка: код уходит на новый адрес\n{\n  \"ответ\": [\n    \"expiresAt\"\n  ],\n  \"письмо\": {\n    \"kind\": \"contact\",\n    \"code\": \"‹только в письме›\"\n  }\n}\n\nШаг 2. Подтверждение кодом: контакт сменился везде\n{\n  \"неверный код\": \"auth_failed (api.code_failed)\",\n  \"контакт\": {\n    \"kind\": \"email\",\n    \"address\": \"anna@example.com\"\n  },\n  \"вход с новым адресом\": \"Ромашка\",\n  \"вход со старым адресом\": \"auth_failed (api.auth_failed)\"\n}\n\nШаг 3. Занятый контакт не взять\n{\n  \"первый шаг\": [\n    \"expiresAt\"\n  ],\n  \"с кодом\": \"exists (sql-access.identifier_taken)\"\n}\n\nШаг 4. Без недавнего входа — нельзя\n{\n  \"из сессии ключа API\": \"acl_denied (sql-access.bind_denied)\"\n}\n\nШаг 5. Имя аккаунта: changeName\n{\n  \"имя после accept без name\": \"\",\n  \"после changeName\": \"Лена\",\n  \"пустое имя\": \"invalid_data (sql-access.name_args)\",\n  \"поддержка исправляет имя (db.as)\": \"Елена\",\n  \"консьерж в квартире (db.in)\": \"invalid_query (api.resident_only)\"\n}",
+  "exitCode": 0
+}

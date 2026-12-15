@@ -1,0 +1,1392 @@
+{
+  "id": "auth/01-keys",
+  "initial": {
+    "entity": [],
+    "log": [],
+    "secret": [
+      {
+        "account": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+        "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+        "kind": "INVITE",
+        "ident": "email:anna@romashka.ru",
+        "meta": {
+          "roles": [
+            "owner"
+          ],
+          "status": "used",
+          "contact": {
+            "kind": "email",
+            "address": "anna@romashka.ru"
+          },
+          "attempts": 0
+        },
+        "material": "a305bd9d2705b73454260d267212d71cd15b5ef5aa07761e98444b38637663ad",
+        "expires_at": "2026-12-22 16:07:00.350562+00",
+        "created_at": "2026-12-15 16:07:00.352781+00",
+        "deleted_at": "2026-12-15 16:07:00.497184+00"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "result": [
+        {
+          "kind": "PASSWORD",
+          "ident": "email:anna@romashka.ru",
+          "enabled": true,
+          "expiresAt": null
+        }
+      ],
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [
+        {
+          "account": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "INVITE",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "roles": [
+              "owner"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "anna@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "a305bd9d2705b73454260d267212d71cd15b5ef5aa07761e98444b38637663ad",
+          "expires_at": "2026-12-22 16:07:00.350562+00",
+          "created_at": "2026-12-15 16:07:00.352781+00",
+          "deleted_at": "2026-12-15 16:07:00.497184+00"
+        }
+      ],
+      "signals": []
+    },
+    {
+      "result": {
+        "ключ начинается с": "lts_",
+        "квартира": "Ромашка",
+        "тот же аккаунт": true,
+        "из сессии ключа — ещё ключ": "acl_denied"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [
+        {
+          "account": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "INVITE",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "roles": [
+              "owner"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "anna@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "a305bd9d2705b73454260d267212d71cd15b5ef5aa07761e98444b38637663ad",
+          "expires_at": "2026-12-22 16:07:00.350562+00",
+          "created_at": "2026-12-15 16:07:00.352781+00",
+          "deleted_at": "2026-12-15 16:07:00.497184+00"
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "APIKEY",
+          "ident": "lts_4048e1e9",
+          "meta": {
+            "name": "склад"
+          },
+          "material": "2f0c1160a502f5c1f3990c1714dd7088ef4c34278acb023a5c5a2750767f7f13",
+          "expires_at": "2027-12-15 16:07:00.558839+00",
+          "created_at": "2026-12-15 16:07:00.558842+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "0c8a9cb4-6415-4762-b746-28c7f28d97cc",
+            "methods": [
+              "APIKEY"
+            ],
+            "login_at": "2026-12-15T16:07:00.56379+00:00"
+          },
+          "material": "75511e444444c74e11c9193dd0f3678fb45f07053ab882fd4c609cf944adbc18",
+          "expires_at": "2026-12-22 16:07:00.563799+00",
+          "created_at": "2026-12-15 16:07:00.5638+00",
+          "deleted_at": null
+        }
+      ],
+      "signals": []
+    },
+    {
+      "result": {
+        "квартира": "Ромашка",
+        "неверный секрет": "auth_failed"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [
+        {
+          "account": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "INVITE",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "roles": [
+              "owner"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "anna@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "a305bd9d2705b73454260d267212d71cd15b5ef5aa07761e98444b38637663ad",
+          "expires_at": "2026-12-22 16:07:00.350562+00",
+          "created_at": "2026-12-15 16:07:00.352781+00",
+          "deleted_at": "2026-12-15 16:07:00.497184+00"
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "APIKEY",
+          "ident": "lts_4048e1e9",
+          "meta": {
+            "name": "склад"
+          },
+          "material": "2f0c1160a502f5c1f3990c1714dd7088ef4c34278acb023a5c5a2750767f7f13",
+          "expires_at": "2027-12-15 16:07:00.558839+00",
+          "created_at": "2026-12-15 16:07:00.558842+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "0c8a9cb4-6415-4762-b746-28c7f28d97cc",
+            "methods": [
+              "APIKEY"
+            ],
+            "login_at": "2026-12-15T16:07:00.56379+00:00"
+          },
+          "material": "75511e444444c74e11c9193dd0f3678fb45f07053ab882fd4c609cf944adbc18",
+          "expires_at": "2026-12-22 16:07:00.563799+00",
+          "created_at": "2026-12-15 16:07:00.5638+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "KEYSECRET",
+          "ident": "7d7ea55cf29d9377",
+          "meta": {
+            "name": "касса"
+          },
+          "material": "2013a85c598f0e88bb0c8a443d15e99f5ded6d1ea8c45aa7e0c831bd68f8c163",
+          "expires_at": "2027-12-15 16:07:00.589385+00",
+          "created_at": "2026-12-15 16:07:00.589387+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "74e38e25-d51f-4a5c-9856-3d35937a4820",
+            "methods": [
+              "KEYSECRET"
+            ],
+            "login_at": "2026-12-15T16:07:00.592516+00:00"
+          },
+          "material": "a0dfbb62102b8be77478260d45189b4c360e29b606faa54c5e0af3cce9c12dbf",
+          "expires_at": "2026-12-22 16:07:00.592523+00",
+          "created_at": "2026-12-15 16:07:00.592524+00",
+          "deleted_at": null
+        }
+      ],
+      "signals": []
+    },
+    {
+      "result": {
+        "квартира": "Ромашка"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [
+        {
+          "account": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "INVITE",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "roles": [
+              "owner"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "anna@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "a305bd9d2705b73454260d267212d71cd15b5ef5aa07761e98444b38637663ad",
+          "expires_at": "2026-12-22 16:07:00.350562+00",
+          "created_at": "2026-12-15 16:07:00.352781+00",
+          "deleted_at": "2026-12-15 16:07:00.497184+00"
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "APIKEY",
+          "ident": "lts_4048e1e9",
+          "meta": {
+            "name": "склад"
+          },
+          "material": "2f0c1160a502f5c1f3990c1714dd7088ef4c34278acb023a5c5a2750767f7f13",
+          "expires_at": "2027-12-15 16:07:00.558839+00",
+          "created_at": "2026-12-15 16:07:00.558842+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "0c8a9cb4-6415-4762-b746-28c7f28d97cc",
+            "methods": [
+              "APIKEY"
+            ],
+            "login_at": "2026-12-15T16:07:00.56379+00:00"
+          },
+          "material": "75511e444444c74e11c9193dd0f3678fb45f07053ab882fd4c609cf944adbc18",
+          "expires_at": "2026-12-22 16:07:00.563799+00",
+          "created_at": "2026-12-15 16:07:00.5638+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "KEYSECRET",
+          "ident": "7d7ea55cf29d9377",
+          "meta": {
+            "name": "касса"
+          },
+          "material": "2013a85c598f0e88bb0c8a443d15e99f5ded6d1ea8c45aa7e0c831bd68f8c163",
+          "expires_at": "2027-12-15 16:07:00.589385+00",
+          "created_at": "2026-12-15 16:07:00.589387+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "74e38e25-d51f-4a5c-9856-3d35937a4820",
+            "methods": [
+              "KEYSECRET"
+            ],
+            "login_at": "2026-12-15T16:07:00.592516+00:00"
+          },
+          "material": "a0dfbb62102b8be77478260d45189b4c360e29b606faa54c5e0af3cce9c12dbf",
+          "expires_at": "2026-12-22 16:07:00.592523+00",
+          "created_at": "2026-12-15 16:07:00.592524+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "TELEGRAM",
+          "ident": "100500",
+          "meta": {},
+          "material": null,
+          "expires_at": null,
+          "created_at": "2026-12-15 16:07:00.609805+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "069e19d7-9d24-4bcc-a1b5-3eae1c6c23fb",
+            "methods": [
+              "TELEGRAM"
+            ],
+            "login_at": "2026-12-15T16:07:00.61499+00:00"
+          },
+          "material": "b790abeeb42dd05ff53eaef1e61e0d12d9c374191a3a329039bb15f9e7278efd",
+          "expires_at": "2026-12-22 16:07:00.615002+00",
+          "created_at": "2026-12-15 16:07:00.615004+00",
+          "deleted_at": null
+        }
+      ],
+      "signals": []
+    },
+    {
+      "result": {
+        "ответ requestCode": {
+          "expiresAt": "2026-12-15T16:17:00.627081+00:00"
+        },
+        "квартиры по коду": [
+          "Ромашка"
+        ],
+        "вошла в": "Ромашка",
+        "тот же код ещё раз": "auth_failed",
+        "код на незнакомый адрес": {
+          "expiresAt": "2026-12-15T16:17:00.65485+00:00"
+        }
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [
+        {
+          "account": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "INVITE",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "roles": [
+              "owner"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "anna@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "a305bd9d2705b73454260d267212d71cd15b5ef5aa07761e98444b38637663ad",
+          "expires_at": "2026-12-22 16:07:00.350562+00",
+          "created_at": "2026-12-15 16:07:00.352781+00",
+          "deleted_at": "2026-12-15 16:07:00.497184+00"
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "APIKEY",
+          "ident": "lts_4048e1e9",
+          "meta": {
+            "name": "склад"
+          },
+          "material": "2f0c1160a502f5c1f3990c1714dd7088ef4c34278acb023a5c5a2750767f7f13",
+          "expires_at": "2027-12-15 16:07:00.558839+00",
+          "created_at": "2026-12-15 16:07:00.558842+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "0c8a9cb4-6415-4762-b746-28c7f28d97cc",
+            "methods": [
+              "APIKEY"
+            ],
+            "login_at": "2026-12-15T16:07:00.56379+00:00"
+          },
+          "material": "75511e444444c74e11c9193dd0f3678fb45f07053ab882fd4c609cf944adbc18",
+          "expires_at": "2026-12-22 16:07:00.563799+00",
+          "created_at": "2026-12-15 16:07:00.5638+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "KEYSECRET",
+          "ident": "7d7ea55cf29d9377",
+          "meta": {
+            "name": "касса"
+          },
+          "material": "2013a85c598f0e88bb0c8a443d15e99f5ded6d1ea8c45aa7e0c831bd68f8c163",
+          "expires_at": "2027-12-15 16:07:00.589385+00",
+          "created_at": "2026-12-15 16:07:00.589387+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "74e38e25-d51f-4a5c-9856-3d35937a4820",
+            "methods": [
+              "KEYSECRET"
+            ],
+            "login_at": "2026-12-15T16:07:00.592516+00:00"
+          },
+          "material": "a0dfbb62102b8be77478260d45189b4c360e29b606faa54c5e0af3cce9c12dbf",
+          "expires_at": "2026-12-22 16:07:00.592523+00",
+          "created_at": "2026-12-15 16:07:00.592524+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "TELEGRAM",
+          "ident": "100500",
+          "meta": {},
+          "material": null,
+          "expires_at": null,
+          "created_at": "2026-12-15 16:07:00.609805+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "069e19d7-9d24-4bcc-a1b5-3eae1c6c23fb",
+            "methods": [
+              "TELEGRAM"
+            ],
+            "login_at": "2026-12-15T16:07:00.61499+00:00"
+          },
+          "material": "b790abeeb42dd05ff53eaef1e61e0d12d9c374191a3a329039bb15f9e7278efd",
+          "expires_at": "2026-12-22 16:07:00.615002+00",
+          "created_at": "2026-12-15 16:07:00.615004+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "OTP",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "digits": 6,
+            "attempts": 0,
+            "max_attempts": 5
+          },
+          "material": "35db063aad5217f4030330145f0f024c1568b2a25d7c6980dc0fbb2123e13005",
+          "expires_at": "2026-12-15 16:17:00.627081+00",
+          "created_at": "2026-12-15 16:07:00.632536+00",
+          "deleted_at": "2026-12-15 16:07:00.641747+00"
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "methods": [
+              "OTP"
+            ],
+            "login_at": "2026-12-15T16:07:00.641947+00:00"
+          },
+          "material": "f412cfe5b64c44b62bd481ec90d9f615de693e6542d8aa0ab89bf761f81d4e9c",
+          "expires_at": "2026-12-22 16:07:00.641955+00",
+          "created_at": "2026-12-15 16:07:00.641956+00",
+          "deleted_at": null
+        }
+      ],
+      "signals": []
+    },
+    {
+      "result": {
+        "ссылка для QR": true,
+        "verifyTotp": true,
+        "пароль без кода": "auth_failed (api.totp_required)",
+        "код из письма без кода TOTP": "auth_failed (api.totp_required)",
+        "Telegram без кода": "auth_failed (api.totp_required)",
+        "ключ API без кода": "Ромашка",
+        "пароль и неверный код": "auth_failed (api.auth_failed)",
+        "пароль и код": "Ромашка"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [
+        {
+          "account": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "INVITE",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "roles": [
+              "owner"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "anna@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "a305bd9d2705b73454260d267212d71cd15b5ef5aa07761e98444b38637663ad",
+          "expires_at": "2026-12-22 16:07:00.350562+00",
+          "created_at": "2026-12-15 16:07:00.352781+00",
+          "deleted_at": "2026-12-15 16:07:00.497184+00"
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "APIKEY",
+          "ident": "lts_4048e1e9",
+          "meta": {
+            "name": "склад"
+          },
+          "material": "2f0c1160a502f5c1f3990c1714dd7088ef4c34278acb023a5c5a2750767f7f13",
+          "expires_at": "2027-12-15 16:07:00.558839+00",
+          "created_at": "2026-12-15 16:07:00.558842+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "0c8a9cb4-6415-4762-b746-28c7f28d97cc",
+            "methods": [
+              "APIKEY"
+            ],
+            "login_at": "2026-12-15T16:07:00.56379+00:00"
+          },
+          "material": "75511e444444c74e11c9193dd0f3678fb45f07053ab882fd4c609cf944adbc18",
+          "expires_at": "2026-12-22 16:07:00.563799+00",
+          "created_at": "2026-12-15 16:07:00.5638+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "KEYSECRET",
+          "ident": "7d7ea55cf29d9377",
+          "meta": {
+            "name": "касса"
+          },
+          "material": "2013a85c598f0e88bb0c8a443d15e99f5ded6d1ea8c45aa7e0c831bd68f8c163",
+          "expires_at": "2027-12-15 16:07:00.589385+00",
+          "created_at": "2026-12-15 16:07:00.589387+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "74e38e25-d51f-4a5c-9856-3d35937a4820",
+            "methods": [
+              "KEYSECRET"
+            ],
+            "login_at": "2026-12-15T16:07:00.592516+00:00"
+          },
+          "material": "a0dfbb62102b8be77478260d45189b4c360e29b606faa54c5e0af3cce9c12dbf",
+          "expires_at": "2026-12-22 16:07:00.592523+00",
+          "created_at": "2026-12-15 16:07:00.592524+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "TELEGRAM",
+          "ident": "100500",
+          "meta": {},
+          "material": null,
+          "expires_at": null,
+          "created_at": "2026-12-15 16:07:00.609805+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "069e19d7-9d24-4bcc-a1b5-3eae1c6c23fb",
+            "methods": [
+              "TELEGRAM"
+            ],
+            "login_at": "2026-12-15T16:07:00.61499+00:00"
+          },
+          "material": "b790abeeb42dd05ff53eaef1e61e0d12d9c374191a3a329039bb15f9e7278efd",
+          "expires_at": "2026-12-22 16:07:00.615002+00",
+          "created_at": "2026-12-15 16:07:00.615004+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "OTP",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "digits": 6,
+            "attempts": 0,
+            "max_attempts": 5
+          },
+          "material": "35db063aad5217f4030330145f0f024c1568b2a25d7c6980dc0fbb2123e13005",
+          "expires_at": "2026-12-15 16:17:00.627081+00",
+          "created_at": "2026-12-15 16:07:00.632536+00",
+          "deleted_at": "2026-12-15 16:07:00.641747+00"
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "methods": [
+              "OTP"
+            ],
+            "login_at": "2026-12-15T16:07:00.641947+00:00"
+          },
+          "material": "f412cfe5b64c44b62bd481ec90d9f615de693e6542d8aa0ab89bf761f81d4e9c",
+          "expires_at": "2026-12-22 16:07:00.641955+00",
+          "created_at": "2026-12-15 16:07:00.641956+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "TOTP",
+          "ident": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "meta": {
+            "confirmed": true,
+            "last_step": 59911695
+          },
+          "material": "c3127b4b9119e5e78bcfae9e61e62f17b456cbc4",
+          "expires_at": null,
+          "created_at": "2026-12-15 16:07:00.666055+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "OTP",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "digits": 6,
+            "attempts": 0,
+            "max_attempts": 5
+          },
+          "material": "5c5b91aaa5e455d994db788b844f08f5d2252ef2e0e2b002d4210b3672cdd620",
+          "expires_at": "2026-12-15 16:17:00.672004+00",
+          "created_at": "2026-12-15 16:07:00.674196+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "0c8a9cb4-6415-4762-b746-28c7f28d97cc",
+            "methods": [
+              "APIKEY"
+            ],
+            "login_at": "2026-12-15T16:07:00.804414+00:00"
+          },
+          "material": "de30bde31f2e64b6c8ba3186dd153abbad34d99e1b40134b82a120dbcb6780f8",
+          "expires_at": "2026-12-22 16:07:00.804424+00",
+          "created_at": "2026-12-15 16:07:00.804426+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "54bbb998-b3f7-4450-a68b-d1c0e1853608",
+            "methods": [
+              "PASSWORD",
+              "TOTP"
+            ],
+            "login_at": "2026-12-15T16:07:01.157379+00:00"
+          },
+          "material": "48a5adfef8accc37f0e777976b8060bb6db9f3dab7e56fcbf0fd43bd9c1eddc1",
+          "expires_at": "2026-12-22 16:07:01.15739+00",
+          "created_at": "2026-12-15 16:07:01.157392+00",
+          "deleted_at": null
+        }
+      ],
+      "signals": []
+    },
+    {
+      "result": {
+        "ключи": [
+          "PASSWORD",
+          "APIKEY «склад»",
+          "KEYSECRET «касса»",
+          "TELEGRAM",
+          "TOTP"
+        ],
+        "отозван": true,
+        "вход отозванным ключом": "auth_failed",
+        "его сессия": "auth_failed"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [
+        {
+          "account": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "INVITE",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "roles": [
+              "owner"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "anna@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "a305bd9d2705b73454260d267212d71cd15b5ef5aa07761e98444b38637663ad",
+          "expires_at": "2026-12-22 16:07:00.350562+00",
+          "created_at": "2026-12-15 16:07:00.352781+00",
+          "deleted_at": "2026-12-15 16:07:00.497184+00"
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "APIKEY",
+          "ident": "lts_4048e1e9",
+          "meta": {
+            "name": "склад"
+          },
+          "material": "2f0c1160a502f5c1f3990c1714dd7088ef4c34278acb023a5c5a2750767f7f13",
+          "expires_at": "2027-12-15 16:07:00.558839+00",
+          "created_at": "2026-12-15 16:07:00.558842+00",
+          "deleted_at": "2026-12-15 16:07:01.185657+00"
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "0c8a9cb4-6415-4762-b746-28c7f28d97cc",
+            "methods": [
+              "APIKEY"
+            ],
+            "login_at": "2026-12-15T16:07:00.56379+00:00"
+          },
+          "material": "75511e444444c74e11c9193dd0f3678fb45f07053ab882fd4c609cf944adbc18",
+          "expires_at": "2026-12-22 16:07:00.563799+00",
+          "created_at": "2026-12-15 16:07:00.5638+00",
+          "deleted_at": "2026-12-15 16:07:01.186061+00"
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "KEYSECRET",
+          "ident": "7d7ea55cf29d9377",
+          "meta": {
+            "name": "касса"
+          },
+          "material": "2013a85c598f0e88bb0c8a443d15e99f5ded6d1ea8c45aa7e0c831bd68f8c163",
+          "expires_at": "2027-12-15 16:07:00.589385+00",
+          "created_at": "2026-12-15 16:07:00.589387+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "74e38e25-d51f-4a5c-9856-3d35937a4820",
+            "methods": [
+              "KEYSECRET"
+            ],
+            "login_at": "2026-12-15T16:07:00.592516+00:00"
+          },
+          "material": "a0dfbb62102b8be77478260d45189b4c360e29b606faa54c5e0af3cce9c12dbf",
+          "expires_at": "2026-12-22 16:07:00.592523+00",
+          "created_at": "2026-12-15 16:07:00.592524+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "TELEGRAM",
+          "ident": "100500",
+          "meta": {},
+          "material": null,
+          "expires_at": null,
+          "created_at": "2026-12-15 16:07:00.609805+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "069e19d7-9d24-4bcc-a1b5-3eae1c6c23fb",
+            "methods": [
+              "TELEGRAM"
+            ],
+            "login_at": "2026-12-15T16:07:00.61499+00:00"
+          },
+          "material": "b790abeeb42dd05ff53eaef1e61e0d12d9c374191a3a329039bb15f9e7278efd",
+          "expires_at": "2026-12-22 16:07:00.615002+00",
+          "created_at": "2026-12-15 16:07:00.615004+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "OTP",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "digits": 6,
+            "attempts": 0,
+            "max_attempts": 5
+          },
+          "material": "35db063aad5217f4030330145f0f024c1568b2a25d7c6980dc0fbb2123e13005",
+          "expires_at": "2026-12-15 16:17:00.627081+00",
+          "created_at": "2026-12-15 16:07:00.632536+00",
+          "deleted_at": "2026-12-15 16:07:00.641747+00"
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "methods": [
+              "OTP"
+            ],
+            "login_at": "2026-12-15T16:07:00.641947+00:00"
+          },
+          "material": "f412cfe5b64c44b62bd481ec90d9f615de693e6542d8aa0ab89bf761f81d4e9c",
+          "expires_at": "2026-12-22 16:07:00.641955+00",
+          "created_at": "2026-12-15 16:07:00.641956+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "TOTP",
+          "ident": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "meta": {
+            "confirmed": true,
+            "last_step": 59911695
+          },
+          "material": "c3127b4b9119e5e78bcfae9e61e62f17b456cbc4",
+          "expires_at": null,
+          "created_at": "2026-12-15 16:07:00.666055+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "OTP",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "digits": 6,
+            "attempts": 0,
+            "max_attempts": 5
+          },
+          "material": "5c5b91aaa5e455d994db788b844f08f5d2252ef2e0e2b002d4210b3672cdd620",
+          "expires_at": "2026-12-15 16:17:00.672004+00",
+          "created_at": "2026-12-15 16:07:00.674196+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "0c8a9cb4-6415-4762-b746-28c7f28d97cc",
+            "methods": [
+              "APIKEY"
+            ],
+            "login_at": "2026-12-15T16:07:00.804414+00:00"
+          },
+          "material": "de30bde31f2e64b6c8ba3186dd153abbad34d99e1b40134b82a120dbcb6780f8",
+          "expires_at": "2026-12-22 16:07:00.804424+00",
+          "created_at": "2026-12-15 16:07:00.804426+00",
+          "deleted_at": "2026-12-15 16:07:01.186098+00"
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "54bbb998-b3f7-4450-a68b-d1c0e1853608",
+            "methods": [
+              "PASSWORD",
+              "TOTP"
+            ],
+            "login_at": "2026-12-15T16:07:01.157379+00:00"
+          },
+          "material": "48a5adfef8accc37f0e777976b8060bb6db9f3dab7e56fcbf0fd43bd9c1eddc1",
+          "expires_at": "2026-12-22 16:07:01.15739+00",
+          "created_at": "2026-12-15 16:07:01.157392+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "0c8a9cb4-6415-4762-b746-28c7f28d97cc",
+            "methods": [
+              "APIKEY"
+            ],
+            "login_at": "2026-12-15T16:07:01.174803+00:00"
+          },
+          "material": "a1e80a9ae06e3519caa013101e90dce9baa72cabf369a654276d02a7c7f95e1f",
+          "expires_at": "2026-12-22 16:07:01.174811+00",
+          "created_at": "2026-12-15 16:07:01.174812+00",
+          "deleted_at": "2026-12-15 16:07:01.186111+00"
+        }
+      ],
+      "signals": [
+        "session:75511e444444c74e",
+        "session:a1e80a9ae06e3519",
+        "session:de30bde31f2e64b6"
+      ]
+    },
+    {
+      "result": {
+        "по ссылке": {
+          "квартира": "Лютик",
+          "кто зовёт": "Борис",
+          "аккаунт уже есть": true
+        },
+        "тот же пароль": "invalid_data (api.password_reused)",
+        "другой пароль": "Лютик",
+        "тот же аккаунт": true,
+        "пароль «Лютика» открывает": "Лютик",
+        "Борис привязывает Telegram Анны": "exists"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [
+        {
+          "account": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "INVITE",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "roles": [
+              "owner"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "anna@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "a305bd9d2705b73454260d267212d71cd15b5ef5aa07761e98444b38637663ad",
+          "expires_at": "2026-12-22 16:07:00.350562+00",
+          "created_at": "2026-12-15 16:07:00.352781+00",
+          "deleted_at": "2026-12-15 16:07:00.497184+00"
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "APIKEY",
+          "ident": "lts_4048e1e9",
+          "meta": {
+            "name": "склад"
+          },
+          "material": "2f0c1160a502f5c1f3990c1714dd7088ef4c34278acb023a5c5a2750767f7f13",
+          "expires_at": "2027-12-15 16:07:00.558839+00",
+          "created_at": "2026-12-15 16:07:00.558842+00",
+          "deleted_at": "2026-12-15 16:07:01.185657+00"
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "0c8a9cb4-6415-4762-b746-28c7f28d97cc",
+            "methods": [
+              "APIKEY"
+            ],
+            "login_at": "2026-12-15T16:07:00.56379+00:00"
+          },
+          "material": "75511e444444c74e11c9193dd0f3678fb45f07053ab882fd4c609cf944adbc18",
+          "expires_at": "2026-12-22 16:07:00.563799+00",
+          "created_at": "2026-12-15 16:07:00.5638+00",
+          "deleted_at": "2026-12-15 16:07:01.186061+00"
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "KEYSECRET",
+          "ident": "7d7ea55cf29d9377",
+          "meta": {
+            "name": "касса"
+          },
+          "material": "2013a85c598f0e88bb0c8a443d15e99f5ded6d1ea8c45aa7e0c831bd68f8c163",
+          "expires_at": "2027-12-15 16:07:00.589385+00",
+          "created_at": "2026-12-15 16:07:00.589387+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "74e38e25-d51f-4a5c-9856-3d35937a4820",
+            "methods": [
+              "KEYSECRET"
+            ],
+            "login_at": "2026-12-15T16:07:00.592516+00:00"
+          },
+          "material": "a0dfbb62102b8be77478260d45189b4c360e29b606faa54c5e0af3cce9c12dbf",
+          "expires_at": "2026-12-22 16:07:00.592523+00",
+          "created_at": "2026-12-15 16:07:00.592524+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "TELEGRAM",
+          "ident": "100500",
+          "meta": {},
+          "material": null,
+          "expires_at": null,
+          "created_at": "2026-12-15 16:07:00.609805+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "069e19d7-9d24-4bcc-a1b5-3eae1c6c23fb",
+            "methods": [
+              "TELEGRAM"
+            ],
+            "login_at": "2026-12-15T16:07:00.61499+00:00"
+          },
+          "material": "b790abeeb42dd05ff53eaef1e61e0d12d9c374191a3a329039bb15f9e7278efd",
+          "expires_at": "2026-12-22 16:07:00.615002+00",
+          "created_at": "2026-12-15 16:07:00.615004+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "OTP",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "digits": 6,
+            "attempts": 0,
+            "max_attempts": 5
+          },
+          "material": "35db063aad5217f4030330145f0f024c1568b2a25d7c6980dc0fbb2123e13005",
+          "expires_at": "2026-12-15 16:17:00.627081+00",
+          "created_at": "2026-12-15 16:07:00.632536+00",
+          "deleted_at": "2026-12-15 16:07:00.641747+00"
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "methods": [
+              "OTP"
+            ],
+            "login_at": "2026-12-15T16:07:00.641947+00:00"
+          },
+          "material": "f412cfe5b64c44b62bd481ec90d9f615de693e6542d8aa0ab89bf761f81d4e9c",
+          "expires_at": "2026-12-22 16:07:00.641955+00",
+          "created_at": "2026-12-15 16:07:00.641956+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "TOTP",
+          "ident": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "meta": {
+            "confirmed": true,
+            "last_step": 59911695
+          },
+          "material": "c3127b4b9119e5e78bcfae9e61e62f17b456cbc4",
+          "expires_at": null,
+          "created_at": "2026-12-15 16:07:00.666055+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "OTP",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "digits": 6,
+            "attempts": 0,
+            "max_attempts": 5
+          },
+          "material": "5c5b91aaa5e455d994db788b844f08f5d2252ef2e0e2b002d4210b3672cdd620",
+          "expires_at": "2026-12-15 16:17:00.672004+00",
+          "created_at": "2026-12-15 16:07:00.674196+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "0c8a9cb4-6415-4762-b746-28c7f28d97cc",
+            "methods": [
+              "APIKEY"
+            ],
+            "login_at": "2026-12-15T16:07:00.804414+00:00"
+          },
+          "material": "de30bde31f2e64b6c8ba3186dd153abbad34d99e1b40134b82a120dbcb6780f8",
+          "expires_at": "2026-12-22 16:07:00.804424+00",
+          "created_at": "2026-12-15 16:07:00.804426+00",
+          "deleted_at": "2026-12-15 16:07:01.186098+00"
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "54bbb998-b3f7-4450-a68b-d1c0e1853608",
+            "methods": [
+              "PASSWORD",
+              "TOTP"
+            ],
+            "login_at": "2026-12-15T16:07:01.157379+00:00"
+          },
+          "material": "48a5adfef8accc37f0e777976b8060bb6db9f3dab7e56fcbf0fd43bd9c1eddc1",
+          "expires_at": "2026-12-22 16:07:01.15739+00",
+          "created_at": "2026-12-15 16:07:01.157392+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "9dc1cfc8-be2b-5788-a42b-58d1f33f6ad4",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "0c8a9cb4-6415-4762-b746-28c7f28d97cc",
+            "methods": [
+              "APIKEY"
+            ],
+            "login_at": "2026-12-15T16:07:01.174803+00:00"
+          },
+          "material": "a1e80a9ae06e3519caa013101e90dce9baa72cabf369a654276d02a7c7f95e1f",
+          "expires_at": "2026-12-22 16:07:01.174811+00",
+          "created_at": "2026-12-15 16:07:01.174812+00",
+          "deleted_at": "2026-12-15 16:07:01.186111+00"
+        },
+        {
+          "account": "dc9fed1f-e0b5-5a6a-a250-63de20e8c0b3",
+          "tenant": "dc9fed1f-e0b5-5a6a-a250-63de20e8c0b3",
+          "kind": "INVITE",
+          "ident": "email:boris@lutik.ru",
+          "meta": {
+            "roles": [
+              "owner"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "boris@lutik.ru"
+            },
+            "attempts": 0
+          },
+          "material": "dce8ee6405cc4eec00537fbe1b47c2addf932e532f6ca790136645c8786c2e06",
+          "expires_at": "2026-12-22 16:07:01.223756+00",
+          "created_at": "2026-12-15 16:07:01.224634+00",
+          "deleted_at": "2026-12-15 16:07:01.346117+00"
+        },
+        {
+          "account": "2bf33946-2ed4-5c1c-bc9c-3cf54dae6929",
+          "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "kind": "IDENT",
+          "ident": "email:boris@lutik.ru",
+          "meta": {
+            "kind": "email",
+            "address": "boris@lutik.ru"
+          },
+          "material": null,
+          "expires_at": null,
+          "created_at": "2026-12-15 16:07:01.345186+00",
+          "deleted_at": null
+        },
+        {
+          "account": "2bf33946-2ed4-5c1c-bc9c-3cf54dae6929",
+          "tenant": "dc9fed1f-e0b5-5a6a-a250-63de20e8c0b3",
+          "kind": "PASSWORD",
+          "ident": "email:boris@lutik.ru",
+          "meta": {},
+          "material": "7363727970742433323736382438243124646146656d36504b527363772b6279746166367037773d3d24697539477853623557557055652b5a456c7a675049613839764b4457754e71386d4436456365784d7542413d",
+          "expires_at": null,
+          "created_at": "2026-12-15 16:07:01.345952+00",
+          "deleted_at": null
+        },
+        {
+          "account": "2bf33946-2ed4-5c1c-bc9c-3cf54dae6929",
+          "tenant": "dc9fed1f-e0b5-5a6a-a250-63de20e8c0b3",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "793b6aa0-32c0-4ac2-8d3f-635c7dca14bc",
+            "methods": [
+              "INVITE",
+              "FIRST"
+            ],
+            "login_at": "2026-12-15T16:07:01.346229+00:00"
+          },
+          "material": "014bb0e4ca9d00546e9ef86c64686ab16ee893d1214be8f4aa17bb4d3c570665",
+          "expires_at": "2026-12-22 16:07:01.346237+00",
+          "created_at": "2026-12-15 16:07:01.346238+00",
+          "deleted_at": null
+        },
+        {
+          "account": "dc9fed1f-e0b5-5a6a-a250-63de20e8c0b3",
+          "tenant": "dc9fed1f-e0b5-5a6a-a250-63de20e8c0b3",
+          "kind": "INVITE",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "by": "2bf33946-2ed4-5c1c-bc9c-3cf54dae6929",
+            "roles": [
+              "staff"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "anna@romashka.ru"
+            },
+            "attempts": 1
+          },
+          "material": "b9466f47ae1de94677de7d5a14dd1151f2d84731d225d97035a48fbe076fc6d6",
+          "expires_at": "2026-12-22 16:07:01.355081+00",
+          "created_at": "2026-12-15 16:07:01.35861+00",
+          "deleted_at": "2026-12-15 16:07:01.795743+00"
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "dc9fed1f-e0b5-5a6a-a250-63de20e8c0b3",
+          "kind": "PASSWORD",
+          "ident": "email:anna@romashka.ru",
+          "meta": {},
+          "material": "73637279707424333237363824382431247471713336785434414c52773049446a7166625262773d3d244667336566734a395167572f2f3336584a45693758705269704978746f5657545553334c5838317a7630733d",
+          "expires_at": null,
+          "created_at": "2026-12-15 16:07:01.79555+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "dc9fed1f-e0b5-5a6a-a250-63de20e8c0b3",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "2be092f1-674f-4d2e-923a-35b7f47c8000",
+            "methods": [
+              "INVITE"
+            ],
+            "login_at": "2026-12-15T16:07:01.795865+00:00"
+          },
+          "material": "da2d6d88fa3df84551d963bc5b16382c2ac2fa6a0ce22e12af982dcfa709c45e",
+          "expires_at": "2026-12-22 16:07:01.795873+00",
+          "created_at": "2026-12-15 16:07:01.795874+00",
+          "deleted_at": null
+        },
+        {
+          "account": "7f287e64-8b23-59ae-9ea3-6a4f47d3209f",
+          "tenant": "dc9fed1f-e0b5-5a6a-a250-63de20e8c0b3",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "2be092f1-674f-4d2e-923a-35b7f47c8000",
+            "methods": [
+              "PASSWORD"
+            ],
+            "login_at": "2026-12-15T16:07:02.012082+00:00"
+          },
+          "material": "38d7c77080096042bcad5abf1890825c38cc00fd565c26a56a8719a8bddf1d9c",
+          "expires_at": "2026-12-22 16:07:02.012093+00",
+          "created_at": "2026-12-15 16:07:02.012094+00",
+          "deleted_at": null
+        }
+      ],
+      "signals": [
+        "member"
+      ]
+    }
+  ],
+  "output": "Шаг 1. Первый ключ Анны — пароль\n[\n  {\n    \"kind\": \"PASSWORD\",\n    \"ident\": \"email:anna@romashka.ru\",\n    \"enabled\": true,\n    \"expiresAt\": null\n  }\n]\n\nШаг 2. Ключ API — для программы\n{\n  \"ключ начинается с\": \"lts_\",\n  \"квартира\": \"Ромашка\",\n  \"тот же аккаунт\": true,\n  \"из сессии ключа — ещё ключ\": \"acl_denied\"\n}\n\nШаг 3. Ключ и секрет — для интеграции\n{\n  \"квартира\": \"Ромашка\",\n  \"неверный секрет\": \"auth_failed\"\n}\n\nШаг 4. Внешний вход: Telegram\n{\n  \"квартира\": \"Ромашка\"\n}\n\nШаг 5. Вход кодом: requestCode, tenantsOf и open\n{\n  \"ответ requestCode\": {\n    \"expiresAt\": \"2026-12-15T16:17:03.765657+00:00\"\n  },\n  \"квартиры по коду\": [\n    \"Ромашка\"\n  ],\n  \"вошла в\": \"Ромашка\",\n  \"тот же код ещё раз\": \"auth_failed\",\n  \"код на незнакомый адрес\": {\n    \"expiresAt\": \"2026-12-15T16:17:03.786335+00:00\"\n  }\n}\n\nШаг 6. Второй фактор: TOTP\n{\n  \"ссылка для QR\": true,\n  \"verifyTotp\": true,\n  \"пароль без кода\": \"auth_failed (api.totp_required)\",\n  \"код из письма без кода TOTP\": \"auth_failed (api.totp_required)\",\n  \"Telegram без кода\": \"auth_failed (api.totp_required)\",\n  \"ключ API без кода\": \"Ромашка\",\n  \"пароль и неверный код\": \"auth_failed (api.auth_failed)\",\n  \"пароль и код\": \"Ромашка\"\n}\n\nШаг 7. Список ключей и отзыв\n{\n  \"ключи\": [\n    \"PASSWORD\",\n    \"APIKEY «склад»\",\n    \"KEYSECRET «касса»\",\n    \"TELEGRAM\",\n    \"TOTP\"\n  ],\n  \"отозван\": true,\n  \"вход отозванным ключом\": \"auth_failed\",\n  \"его сессия\": \"auth_failed\"\n}\n\nШаг 8. Вторая квартира — свой пароль\n{\n  \"по ссылке\": {\n    \"квартира\": \"Лютик\",\n    \"кто зовёт\": \"Борис\",\n    \"аккаунт уже есть\": true\n  },\n  \"тот же пароль\": \"invalid_data (api.password_reused)\",\n  \"другой пароль\": \"Лютик\",\n  \"тот же аккаунт\": true,\n  \"пароль «Лютика» открывает\": \"Лютик\",\n  \"Борис привязывает Telegram Анны\": \"exists\"\n}",
+  "exitCode": 0
+}
