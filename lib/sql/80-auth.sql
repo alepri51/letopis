@@ -3,11 +3,11 @@
 --   IDENT (контакт аккаунта — он же имя для входа: `<вид>:<адрес>`, один аккаунт на контакт во всём доме; квартира —
 --   System; ключом не является),
 --   PASSWORD (пароль квартиры: имя для входа — контакт аккаунта; хэш scrypt считает и проверяет консьерж в Node),
---   APIKEY (lts_…, в базе sha256), KEYSECRET (пара ключ + секрет, в базе sha256 секрета),
+--   APIKEY (lts_…, в базе хэш token_hash), KEYSECRET (пара ключ + секрет, в базе хэш секрета),
 --   OTP (одноразовый код входа на контакт: sha256, срок, счётчик попыток; квартира — System), OTP_CONTACT (код смены
 --   контакта), TOTP (RFC 6238, HMAC-SHA1 из pgcrypto),
 --   внешний вход (GOOGLE, TELEGRAM, …: связка без материала, токен провайдера проверяет консьерж),
---   INVITE (приглашение в квартиру: sha256 токена, контакт, роли, кто позвал), SESSION.
+--   INVITE (приглашение в квартиру: хэш токена, контакт, роли, кто позвал), SESSION.
 -- Токены приглашений и коды функции отдают консьержу (библиотеке), а он — только почтальону приложения.
 -- Пароль, ключ API, ключ с секретом и внешний вход открывают ровно одну квартиру (secret.tenant); код входа доказывает
 -- контакт, квартиру выбирает вход. Одинаковые пароли аккаунта в разных квартирах запрещает консьерж (scrypt в Node).
@@ -476,7 +476,7 @@ end $$;
 -- Вход по паре ключ + секрет. { account, tenant, token } или null. p_secret — секрет или его хэш `sha256:<64 hex>`
 -- (token_hash; библиотека передаёт хэш). Счётчика неудач на ключ нет: секрет — 192 случайных бита, перебором его не
 -- подобрать, а запирание ключа после неудач дало бы любому, кто знает имя ключа (оно не секрет), закрыть вход его
--- владельцу. Каждая попытка — один поиск по уникальному индексу и сравнение sha256, без блокировок и записей.
+-- владельцу. Каждая попытка — один поиск по уникальному индексу и сравнение хэша, без блокировок и записей.
 create or replace function @SCHEMA@.login_keysecret(p_key text, p_secret text, p_ttl interval default interval '7 days') returns jsonb
 language plpgsql volatile security definer
 set search_path = pg_catalog, @SCHEMA@, pg_temp
@@ -519,10 +519,10 @@ begin
     return null;
   end if;
   select s.account, s.tenant into k from @SCHEMA@.secret s
-  where s.kind = 'SESSION' and s.material = sha256(convert_to(tok, 'UTF8'));
+  where s.kind = 'SESSION' and s.material = @SCHEMA@.token_hash(tok);
   if k.tenant = '@SYSTEM@'::uuid then
     -- ключ консьержа жильцом не открывается
-    update @SCHEMA@.secret set deleted_at = clock_timestamp() where kind = 'SESSION' and material = sha256(convert_to(tok, 'UTF8'));
+    update @SCHEMA@.secret set deleted_at = clock_timestamp() where kind = 'SESSION' and material = @SCHEMA@.token_hash(tok);
     return null;
   end if;
   return jsonb_build_object('account', k.account, 'tenant', k.tenant, 'token', tok);
@@ -623,7 +623,7 @@ begin
   where s.kind = 'OTP' and s.tenant = '@SYSTEM@'::uuid and s.deleted_at is null
     and casefold(s.ident) collate pg_unicode_fast = casefold(v_ident) collate pg_unicode_fast;
   insert into @SCHEMA@.secret (account, tenant, kind, ident, material, meta, expires_at)
-  values (acc, '@SYSTEM@'::uuid, 'OTP', v_ident, sha256(convert_to(code, 'UTF8')),
+  values (acc, '@SYSTEM@'::uuid, 'OTP', v_ident, @SCHEMA@.token_hash(code),
           jsonb_build_object('attempts', 0, 'max_attempts', p_max_attempts), exp);
   return jsonb_build_object('code', code, 'expiresAt', exp, 'to', jsonb_build_object('kind', p_kind, 'address', btrim(p_address)));
 end $$;
@@ -839,7 +839,7 @@ begin
 end $$;
 
 -- ========================= приглашения =========================
--- Приглашение — строка INVITE квартиры: ident — контакт, material — sha256 токена (сам токен знает только почтальон),
+-- Приглашение — строка INVITE квартиры: ident — контакт, material — хэш токена (token_hash; сам токен знает только почтальон),
 -- meta { contact, roles, by — кто позвал (у консьержа нет), attempts, status, reason }. Погашенное приглашение
 -- (deleted_at; status: used — принято, revoked — отменено, заменено новым, звавший потерял право или исчерпаны
 -- попытки) хранится до своего срока: его статус видит тот, у кого ссылка (invite_view); затем его убирает maintain().
@@ -964,7 +964,7 @@ begin
   where s.kind = 'INVITE' and s.tenant = c.tenant and s.deleted_at is null
     and casefold(s.ident) collate pg_unicode_fast = casefold(v_ident) collate pg_unicode_fast;
   insert into @SCHEMA@.secret (account, tenant, kind, ident, material, meta, expires_at)
-  values (c.tenant, c.tenant, 'INVITE', v_ident, sha256(convert_to(token, 'UTF8')),
+  values (c.tenant, c.tenant, 'INVITE', v_ident, @SCHEMA@.token_hash(token),
           jsonb_strip_nulls(jsonb_build_object('contact', contact, 'roles', v_roles, 'by', case when svc then null else c.account end,
                                                'attempts', 0)), exp)
   returning id into iid;
@@ -1427,7 +1427,7 @@ begin
     k := 'lts_' || encode(@PGCRYPTO@.gen_random_bytes(24), 'hex');
     begin
       insert into @SCHEMA@.secret as x (account, tenant, kind, ident, material, meta, expires_at)
-      values (c.account, c.tenant, 'APIKEY', left(k, 12), sha256(convert_to(k, 'UTF8')),
+      values (c.account, c.tenant, 'APIKEY', left(k, 12), @SCHEMA@.token_hash(k),
               jsonb_strip_nulls(jsonb_build_object('name', p_name)), clock_timestamp() + coalesce(p_ttl, interval '365 days'))
       returning x.id into cid;
       key := k;
@@ -1457,7 +1457,7 @@ declare
 begin
   select * into c from @SCHEMA@.auth_self(true);
   insert into @SCHEMA@.secret as x (account, tenant, kind, ident, material, meta, expires_at)
-  values (c.account, c.tenant, 'KEYSECRET', k, sha256(convert_to(s, 'UTF8')), jsonb_strip_nulls(jsonb_build_object('name', p_name)),
+  values (c.account, c.tenant, 'KEYSECRET', k, @SCHEMA@.token_hash(s), jsonb_strip_nulls(jsonb_build_object('name', p_name)),
           clock_timestamp() + coalesce(p_ttl, interval '365 days'))
   returning x.id into id;
   key := k;
@@ -1588,7 +1588,7 @@ begin
   where s.account = c.account and s.kind = 'OTP_CONTACT' and s.deleted_at is null;
   -- ident кода — аккаунт: один и тот же новый контакт могут ждать два аккаунта, занятость выяснит подтверждение
   insert into @SCHEMA@.secret (account, tenant, kind, ident, material, meta, expires_at)
-  values (c.account, '@SYSTEM@'::uuid, 'OTP_CONTACT', c.account::text, sha256(convert_to(code, 'UTF8')),
+  values (c.account, '@SYSTEM@'::uuid, 'OTP_CONTACT', c.account::text, @SCHEMA@.token_hash(code),
           jsonb_build_object('attempts', 0, 'max_attempts', 5, 'contact', contact, 'ident', v_ident), exp);
   return jsonb_build_object('code', code, 'expiresAt', exp, 'to', contact);
 end $$;

@@ -1,4 +1,4 @@
-// Вход: копия базы (строка CONCIERGE таблицы secret) — зашифрованная и записанная открытым текстом; setup() другим
+// Вход: копия базы (строка CONCIERGE таблицы secret; хранимые хэши ключа API, секрета пары и токена сессии) — зашифрованная и записанная открытым текстом; setup() другим
 // мастер-ключом (другая роль администратора со своим паролем); журнал сервера с параметрами запросов (настройка
 // letopis.token транзакции); ошибка базы при входе ключом API и ошибка базы без своего кода letopis, у которых в
 // параметрах запроса был секрет; строка подключения к серверу в сети без проверки сертификата.
@@ -6,12 +6,15 @@
 // повторный setup() тем же мастер-ключом отдаёт тот же пропуск, rotate — новый, и он работает (пароль роли уходит на
 // сервер проверочным значением SCRAM); пропуск, записанный открытым текстом, следующий setup() шифрует, сам пропуск не
 // меняется; setup() другим мастер-ключом без rotate — auth_failed (boot.pass_sealed), пропуск в доме прежний; в
-// letopis.token — sha256 токена, а не токен; ни в тексте, ни в detail, ни в cause ошибки нет значения ключа API или
+// letopis.token — хэш токена (первый шаг, sha256 с меткой домена), а не токен; хранимое значение material (его прочитал
+// владелец, как прочитал бы его любой с копией базы), поданное на вход прямым вызовом функций базы ролью консьержа, —
+// отказ для ключа API, пары ключ + секрет и токена сессии, а первый шаг хэша (так передаёт библиотека) входит; ни в тексте, ни в detail, ни в cause ошибки нет значения ключа API или
 // параметра запроса, у cause нет parameters; connect() к хосту в сети без sslmode=verify-full предупреждает, с
 // verify-full и с sslrootcert=system — нет. Строку процесса `letopis mcp` пример не проверяет (самостоятельной
 // программе нужен собранный пакет): проверено отдельным запуском 15.12.2026.
 // Дата: 15.12.2026. Источник: разбор безопасности 15.12.2026.
 import { createHash } from 'node:crypto';
+import postgres from 'postgres';
 import { setup } from 'letopis';
 import { hub } from 'letopis/model';
 import { z } from 'zod';
@@ -20,6 +23,9 @@ import { example } from '../_shared/example.ts';
 const Note = hub('Note', { text: z.string() });
 
 let current: string;
+
+/** Первый шаг хэша секрета — sha256 с меткой домена (так значение передаёт библиотека). */
+const h1 = (v: string) => createHash('sha256').update(`letopis:secret:${v}`, 'utf8').digest('hex');
 
 /** Строка CONCIERGE дома: начало и есть ли в ней части пропуска. */
 async function stored(admin: import('postgres').Sql, schema: string, pass: string) {
@@ -94,7 +100,51 @@ export default example({
       run: async ({ me }) => {
         const [r] = await me.sql`select current_setting('letopis.token') as t`;
         const t = String(r.t);
-        return { 'сам токен': t === me.token, 'sha256 токена': t === `sha256:${createHash('sha256').update(me.token!).digest('hex')}` };
+        return { 'сам токен': t === me.token, 'хэш токена (первый шаг)': t === `sha256:${h1(me.token!)}` };
+      },
+    },
+    {
+      title: 'Хранимый хэш на вход не подать',
+      text:
+        'В `secret.material` лежит второй шаг хэша: sha256 от того, что передаёт библиотека. Здесь хранимые значения ' +
+        'ключа API, секрета пары и токена сессии прочитал владелец — как прочитал бы их любой с копией базы — и подал ' +
+        'прямо в функции входа ролью консьержа, в форме `sha256:<hex>`, которую база принимает от библиотеки. Отказ: база ' +
+        'считает поданное первым шагом и сверяет его sha256 с хранимым. Первый шаг (так передаёт библиотека) входит. ' +
+        'Отказ функции базы библиотека отдаёт как `auth_failed`.',
+      run: async ({ me, admin, schema }) => {
+        const S = `"${schema}"`;
+        const { key } = await me.keys.issueApiKey({ name: 'копия' });
+        const pair = await me.keys.issueKeySecret({ name: 'копия-пара' });
+        const material = async (where: string, args: string[]) =>
+          String((await admin.unsafe(`select encode(material, 'hex') as m from ${S}.secret where ${where}`, args))[0]!.m);
+        const apiStored = await material(`kind = 'APIKEY' and deleted_at is null and ident = left($1, 12)`, [key]);
+        const pairStored = await material(`kind = 'KEYSECRET' and deleted_at is null and ident = $1`, [pair.key]);
+        const sessStored = await material(`kind = 'SESSION' and material = ${S}.token_hash($1)`, [me.token!]);
+        const u = new URL(current);
+        const concierge = u.searchParams.get('letopis_key')!;
+        for (const p of ['letopis_schema', 'letopis_key', 'letopis_bypass']) u.searchParams.delete(p);
+        const raw = postgres(u.toString(), { max: 1, onnotice: () => {} });
+        const verdict = (ok: boolean) => (ok ? 'вошла' : 'отказ');
+        try {
+          const apikey = async (form: string) =>
+            verdict((await raw.unsafe(`select ${S}.login_apikey($1) as t`, [`sha256:${form}:${key.slice(0, 12)}`]))[0]!.t !== null);
+          const keysecret = (form: string) => raw.begin(async (tx) => {
+            const [{ t }] = await tx.unsafe(`select ${S}.login_apikey($1) as t`, [concierge]);
+            await tx.unsafe(`select set_config('letopis.token', $1, true)`, [t]);
+            return verdict((await tx.unsafe(`select ${S}.login_keysecret($1, $2) as r`, [pair.key, `sha256:${form}`]))[0]!.r !== null);
+          });
+          const session = (form: string) => raw.begin(async (tx) => {
+            await tx.unsafe(`select set_config('letopis.token', $1, true)`, [`sha256:${form}`]);
+            return verdict((await tx.unsafe(`select (${S}.ctx()).account as a`))[0]!.a === me.account);
+          });
+          return {
+            'ключ API': { 'хранимое': await apikey(apiStored), 'первый шаг': await apikey(h1(key)) },
+            'пара ключ + секрет': { 'хранимое': await keysecret(pairStored), 'первый шаг': await keysecret(h1(pair.secret)) },
+            'токен сессии': { 'хранимое': await session(sessStored), 'первый шаг': await session(h1(me.token!)) },
+          };
+        } finally {
+          await raw.end();
+        }
       },
     },
     {

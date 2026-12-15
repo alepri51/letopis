@@ -2,10 +2,11 @@
  * Ключи на стороне Node: хэш пароля scrypt (база хранит готовый хэш, сверка — здесь, у консьержа), base32 и коды TOTP,
  * сроки ttl. Вход, приглашения и ключи жильца — house.ts; остальное хранят и проверяют функции базы (80-auth.sql).
  */
-import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { lerr } from './errors.js';
 import { shortIntervalMs } from './admin.js';
+import { secretParam } from './token-hash.js';
 
 const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, keylen: number,
   opts: { N: number; r: number; p: number; maxmem: number }) => Promise<Buffer>;
@@ -26,12 +27,12 @@ export function passwordTooLong(password: string): boolean {
 }
 
 /**
- * Секрет для параметра запроса — не сам секрет, а `sha256:<64 hex>` (база сверяет sha256 и принимает хэш, token_hash в
- * 20-context.sql): журнал сервера с параметрами запросов (log_statement, auto_explain, pg_stat_statements с параметрами)
- * не хранит токены приглашений, коды, секреты пар и ключи API. Код входа из 6–10 цифр хэш не прячет (его перебирают
- * по хэшу за секунды), но код одноразовый, живёт минуты и ограничен попытками.
+ * Секрет для параметра запроса — не сам секрет, а `sha256:<64 hex>` первого шага хэша (token-hash.ts; база доводит его до
+ * хранимого вторым шагом, token_hash в 20-context.sql): журнал сервера с параметрами запросов (log_statement,
+ * auto_explain, pg_stat_statements с параметрами) не хранит токены приглашений, коды, секреты пар и ключи API. Код входа
+ * из 6–10 цифр хэш не прячет (его перебирают по хэшу за секунды), но код одноразовый, живёт минуты и ограничен попытками.
  */
-export const secretParam = (v: string): string => `sha256:${createHash('sha256').update(v, 'utf8').digest('hex')}`;
+export { secretParam };
 
 /** Ключ API для login_apikey: хэш и первые 12 знаков (префикс — не секрет: его показывает список ключей). */
 export const apiKeyParam = (key: string): string => `${secretParam(key)}:${[...key].slice(0, 12).join('')}`;

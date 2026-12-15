@@ -197,7 +197,7 @@ begin
       '{"name": "concierge", "categories": ["Service"], "enabled": true, "kind": "service"}');
   end if;
   insert into @SCHEMA@.secret (account, kind, ident, material)
-  values (svc, 'APIKEY', left(p_key, 12), sha256(convert_to(p_key, 'UTF8')));
+  values (svc, 'APIKEY', left(p_key, 12), @SCHEMA@.token_hash(p_key));
   return svc;
 end $$;
 alter function @SCHEMA@.bootstrap_service(text) owner to @OWNER@;
@@ -222,7 +222,7 @@ begin
   if p_key is not null then
     update @SCHEMA@.secret s set deleted_at = clock_timestamp()
     where s.account = svc and s.kind in ('APIKEY', 'SESSION') and s.deleted_at is null
-      and s.material is distinct from sha256(convert_to(p_key, 'UTF8'));
+      and s.material is distinct from @SCHEMA@.token_hash(p_key);
   end if;
   delete from @SCHEMA@.secret s where s.kind = 'CONCIERGE';
   insert into @SCHEMA@.secret (account, kind, material) values ('@SYSTEM@'::uuid, 'CONCIERGE', convert_to(p_pass, 'UTF8'));

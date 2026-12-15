@@ -57,7 +57,7 @@ export default example({
         const tooLong = await why(db.open({ email: 'anna@romashka.ru', password: 'Ромашка-Весна-2026', ttl: '31 days' }));
         const old = await db.open({ email: 'anna@romashka.ru', password: 'Ромашка-Весна-2026' });
         await admin.unsafe(`update "${schema}".secret set meta = meta || jsonb_build_object('login_at', now() - interval '31 days')
-          where kind = 'SESSION' and material = sha256(convert_to($1, 'UTF8'))`, [old.token]);
+          where kind = 'SESSION' and material = "${schema}".token_hash($1)`, [old.token]);
         const refreshed = await old.refreshSession();
         return { 'ttl 31 день': tooLong, 'продление после 30 дней': Date.parse(refreshed) <= Date.now() ? 'не продлена' : 'продлена', 'дальше': await why(old.Account(old.account).first()) };
       },

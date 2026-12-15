@@ -18,7 +18,7 @@
  *   - срок (по умолчанию 60 с) — предохранитель; ответы истёкшей сессии не используются.
  * Внутри me.begin() и в me.sql кэш не работает.
  */
-import { createHash } from 'node:crypto';
+import { storedHashHex } from './token-hash.js';
 import { ACL_CLASS_NAMES } from './types.js';
 import { Signals, type Signal } from './signals.js';
 
@@ -75,9 +75,8 @@ interface Entry {
   sessionExpires: number | null;
 }
 
-/** Начало sha256 токена — так база называет сессию в сигнале session:<16 hex>. */
-export const sessionTag = (token: string | null): string =>
-  token ? createHash('sha256').update(token, 'utf8').digest('hex').slice(0, 16) : '';
+/** Начало хранимого хэша токена (token-hash.ts) — так база называет сессию в сигнале session:<16 hex>. */
+export const sessionTag = (token: string | null): string => (token ? storedHashHex(token).slice(0, 16) : '');
 
 export class ResultCache {
   private map = new Map<string, Entry>();

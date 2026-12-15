@@ -23,7 +23,7 @@
  * записи. Неотправленное (ошибка отправки) остаётся в очереди до следующего интервала.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { createHash } from 'node:crypto';
+import { secretParam } from './token-hash.js';
 import type postgres from 'postgres';
 import { LetopisError, fromDbError, lerr, lmsg } from './errors.js';
 import { NOLOG, type Log } from './log.js';
@@ -239,12 +239,11 @@ const changedList = (changed: string | null): string[] => (changed ? changed.spl
 export const txLimits = new AsyncLocalStorage<{ statementMs: number; lockMs: number }>();
 
 /**
- * Токен сессии в настройке транзакции — не сам токен, а его sha256 (`sha256:<hex>`): журнал сервера с log_statement
- * и параметрами запросов не хранит токен, который открыл бы сессию через приложение (db.resume). Сырой токен база
- * тоже принимает (ctx(), 20-context.sql).
+ * Токен сессии в настройке транзакции — не сам токен, а первый шаг его хэша (`sha256:<hex>`, token-hash.ts): журнал
+ * сервера с log_statement и параметрами запросов не хранит токен, который открыл бы сессию через приложение
+ * (db.resume). Сырой токен база тоже принимает (ctx(), 20-context.sql).
  */
-const tokenSetting = (token: string | null | undefined): string =>
-  (token ? `sha256:${createHash('sha256').update(token, 'utf8').digest('hex')}` : '');
+const tokenSetting = (token: string | null | undefined): string => (token ? secretParam(token) : '');
 
 /** Служебные настройки транзакции одним оператором (уходит конвейером с первым запросом). */
 const setupSql = (q: Tx, ctx: TxContext, pass: string | null) => {
