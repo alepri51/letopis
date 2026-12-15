@@ -543,6 +543,7 @@
           "kind": "OTP",
           "ident": "email:anna@romashka.ru",
           "meta": {
+            "digits": 6,
             "attempts": 0,
             "max_attempts": 5
           },
@@ -719,6 +720,7 @@
           "kind": "OTP",
           "ident": "email:anna@romashka.ru",
           "meta": {
+            "digits": 6,
             "attempts": 0,
             "max_attempts": 5
           },
@@ -767,6 +769,7 @@
           "kind": "OTP",
           "ident": "email:anna@romashka.ru",
           "meta": {
+            "digits": 6,
             "attempts": 0,
             "max_attempts": 5
           },
@@ -966,6 +969,7 @@
           "kind": "OTP",
           "ident": "email:anna@romashka.ru",
           "meta": {
+            "digits": 6,
             "attempts": 0,
             "max_attempts": 5
           },
@@ -1014,6 +1018,7 @@
           "kind": "OTP",
           "ident": "email:anna@romashka.ru",
           "meta": {
+            "digits": 6,
             "attempts": 0,
             "max_attempts": 5
           },
@@ -1236,6 +1241,7 @@
           "kind": "OTP",
           "ident": "email:anna@romashka.ru",
           "meta": {
+            "digits": 6,
             "attempts": 0,
             "max_attempts": 5
           },
@@ -1284,6 +1290,7 @@
           "kind": "OTP",
           "ident": "email:anna@romashka.ru",
           "meta": {
+            "digits": 6,
             "attempts": 0,
             "max_attempts": 5
           },
