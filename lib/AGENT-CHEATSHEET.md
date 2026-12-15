@@ -982,6 +982,10 @@ await db.close()                                   // консьерж закр�
   удалении `demolish` печатает в stdout строку `letopis.demolish: v2.myapp`; без неё —
   `demolish(ADMIN_DSN, HOUSE, { quiet: true })`. `setup` тоже печатает шаги в stdout (`letopis.setup: …`) — глушит
   `{ quiet: true }`.
+- Копия дома: `pg_dump -Fc -n '"v2.myapp"'` (клиент PostgreSQL 18) + строки ролей дома из `pg_dumpall --roles-only`;
+  восстановление в чистой базе: `create extension pgcrypto` → роли → `pg_restore`. Пропуск в копии лежит открытым
+  текстом и помнит имя прежней базы → после восстановления `setup(ADMIN_DSN, HOUSE, { rotate: true })`. Подробно —
+  README, «Резервная копия и восстановление».
 
 ## Грабли
 
