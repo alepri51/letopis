@@ -232,7 +232,7 @@ interface KeysApi {
   enrollTotp(a?: { issuer?: string; label?: string }): Promise<{ secret: string; uri: string }>;
   verifyTotp(code: string): Promise<boolean>;
   issueApiKey(a?: { name?: string; ttl?: string | number }): Promise<{ key: string; id: string }>;
-  issueKeySecret(a?: { name?: string }): Promise<{ key: string; secret: string; id: string }>;
+  issueKeySecret(a?: { name?: string; ttl?: string | number }): Promise<{ key: string; secret: string; id: string }>;
   link(a: { kind: string; identifier: string; meta?: Record<string, unknown> }): Promise<string>;
   revoke(id: string, opts?: { keepCurrent?: boolean }): Promise<boolean>;
 }
@@ -351,6 +351,13 @@ interface SetupOptions extends LogOptions {
   rotate?: boolean;
   /** Сколько ждать базу, мс (по умолчанию 60 000). */
   waitTimeoutMs?: number;
+  /**
+   * Пределы времени роли консьержа (настройки роли PostgreSQL, действуют с нового соединения): оператор —
+   * `statement` (по умолчанию 60 с), ожидание блокировки — `lock` (30 с), транзакция без запросов — `idleInTransaction`
+   * (2 мин). Значение — миллисекунды числом или строка `'500ms'`, `'30s'`, `'5min'`, `'1h'`; 0 — без предела. Поле не
+   * задано — значение по умолчанию; `false` — снять все три. Применяются при каждом setup(); у PGlite их нет.
+   */
+  timeouts?: false | { statement?: number | string; lock?: number | string; idleInTransaction?: number | string };
   /** Без сообщений в консоль. */
   quiet?: boolean;
 }

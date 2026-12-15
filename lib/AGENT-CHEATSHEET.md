@@ -265,7 +265,10 @@ async function bringBack(me: Room, gone: Row[]) {
 - Корень жильца в конце запроса не закрывают: `me.close()` — это выход, сессия гаснет. Выход везде в квартире —
   `me.closeAll()`.
 - Сессия живёт 7 суток от входа (`ttl` ключа: `db.open({ …, ttl: '8h' })`) и сама не продлевается: продлевает
-  `me.refreshSession()` — от текущего момента, но не дольше срока входа. Корень с погашенной сессией (выписка,
+  `me.refreshSession()` — от текущего момента, но не дольше срока входа и не дальше 30 дней от него (`ttl` больше
+  30 дней → `invalid_data`). Ключ API и пара ключ + секрет без `ttl` живут 365 дней. Новый пароль — от 8 знаков. Пять
+  неудач паролем или секретом, десять неверных кодов, шестой код за 15 минут на контакт → `auth_failed`
+  (`sql-access.auth_throttled`, `detail.until`). Корень с погашенной сессией (выписка,
   `leave()`, `close()`, смена пароля) → `no_session` на первый же вызов, а не пустой ответ.
 - Второй фактор: включён TOTP, а `totp` в ключе нет → `auth_failed` с ключом `api.totp_required` — ключ верен,
   спросите код и повторите `db.open({ …тот же ключ, totp })`. Ключ API и пара «ключ и секрет» TOTP не требуют.
@@ -310,7 +313,8 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) =>
 // `<li data-id="${esc(row.id)}">${esc(String(row.data.code))}</li>`; обработчик — на список, не onclick из данных
 ```
 - Пропуск → файл с правами только владельца или хранилище секретов, не в репозиторий и не клиенту; он попадает и в
-  резервные копии базы — утёк вместе с копией → `setup(ADMIN_DSN, HOUSE, { rotate: true })`.
+  резервные копии базы зашифрованным паролем мастер-ключа (мастер-ключ без пароля — предупреждение) — утёк →
+  `setup(ADMIN_DSN, HOUSE, { rotate: true })`. Сервер не на этой машине → `sslmode=verify-full` в строке подключения.
 - Строгие типы цепочек → консьерж с моделями: `connect(pass, { postman, models: MODELS })` или `connect<Models>(pass, { postman })` с
   объявлениями `letopis types` — корни квартир получают строгие шаги; имя во время выполнения — `loose(me)[имя]()`
   (README, «Строгий режим»).
@@ -936,7 +940,7 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
 
 const { key } = await u2.keys.issueApiKey({ name: 'агент' })        // ключ API жильца: только сам, после недавнего входа
 const agent = await db.open({ apiKey: key })                        // корень жильца: права и квартира — его
-const server = await createMcpServer(agent, { write: true })        // без write — только чтение
+const server = await createMcpServer(agent, { write: true })        // без write — только чтение; timeoutMs — предел вызова (10 с)
 
 const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()   // клиент в том же процессе
 await server.connect(serverSide)

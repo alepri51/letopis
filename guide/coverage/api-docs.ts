@@ -967,13 +967,13 @@ const docs: Record<string, ApiDoc> = {
       '`auth.credential`.',
     params: {
       a: 'Что записать.',
-      'a.password': 'Пароль; в базе — только его хэш (scrypt).',
+      'a.password': 'Пароль от 8 до 1024 знаков; в базе — только его хэш (scrypt).',
       'a.keepCurrent': { text: 'Оставить текущую сессию; `false` — погасить и её.', default: '`true`' },
     },
     returns: 'id ключа.',
     errors: {
       acl_denied: 'вход был давно, не интерактивным или без TOTP при подтверждённом TOTP (`sql-access.bind_denied`).',
-      invalid_data: 'пароль уже открывает другую квартиру этого аккаунта (`api.password_reused`); пустой пароль (`api.key_form`).',
+      invalid_data: 'пароль уже открывает другую квартиру этого аккаунта (`api.password_reused`); пустой пароль (`api.key_form`); короче 8 или длиннее 1024 знаков (`access.password_policy`).',
       invalid_query: 'у консьержа в квартире (`api.resident_only`).',
     },
   },
@@ -1008,7 +1008,7 @@ const docs: Record<string, ApiDoc> = {
     params: {
       a: { text: 'Имя и срок.', default: '`{}`' },
       'a.name': { text: 'Имя ключа — для себя.', default: 'нет' },
-      'a.ttl': { text: 'Срок ключа: секунды числом или строка (`\'90 days\'`).', default: 'бессрочно' },
+      'a.ttl': { text: 'Срок ключа: секунды числом или строка (`\'90 days\'`).', default: '365 дней' },
     },
     returns: '`{ key, id }`: ключ `lts_…` (52 знака) и id ключа.',
     errors: {
@@ -1019,14 +1019,17 @@ const docs: Record<string, ApiDoc> = {
   },
   'keys.issueKeySecret': {
     summary: 'Выдаёт пару «ключ и секрет» — для интеграций, которые хранят их раздельно: `db.open({ key, secret })`.',
-    details: 'Секрет показывается один раз, в базе — только хэш. Вход такой парой не интерактивный.',
+    details: 'Секрет показывается один раз, в базе — только хэш. Вход такой парой не интерактивный; истёкшая пара не ' +
+      'входит. Пять неверных секретов за 15 минут закрывают вход этой парой на 15 минут (`sql-access.auth_throttled`).',
     params: {
-      a: { text: 'Имя пары.', default: '`{}`' },
+      a: { text: 'Имя и срок.', default: '`{}`' },
       'a.name': { text: 'Имя — для себя.', default: 'нет' },
+      'a.ttl': { text: 'Срок пары: секунды числом или строка (`\'90 days\'`).', default: '365 дней' },
     },
     returns: '`{ key, secret, id }`: ключ (16 шестнадцатеричных знаков), секрет и id ключа.',
     errors: {
       acl_denied: 'вход был давно или не интерактивным (`sql-access.bind_denied`).',
+      invalid_data: 'неверный `ttl` (`access.bad_ttl`).',
       invalid_query: 'у консьержа в квартире (`api.resident_only`).',
     },
   },
@@ -1634,6 +1637,12 @@ const docs: Record<string, ApiDoc> = {
     details: '`setup()` ждёт, только пока сервер недоступен или запускается, и пробует подключиться раз в полсекунды. Не ' +
       'дождался — ошибка «база … не готова за N с».',
     default: '`60000` (60 с)',
+  },
+  'setup.timeouts': {
+    details: 'Пределы ставятся роли консьержа (`alter role … set`) при каждом `setup()` и действуют с нового соединения. ' +
+      'Превышение — ошибка PostgreSQL `57014` (запрос отменён) или `55P03` (блокировка не получена); транзакцию ' +
+      '`me.begin()`, закрытую сервером за простой, фиксация отказывает `tx_rolled_back`.',
+    default: '`{ statement: 60000, lock: 30000, idleInTransaction: 120000 }` (60 с, 30 с, 2 мин)',
   },
   'setup.quiet': {
     details: 'Без неё `setup()` печатает ход наката (`console.log`) и предупреждения (`console.warn`). Предупреждения в любом ' +
@@ -2466,6 +2475,11 @@ const docs: Record<string, ApiDoc> = {
       'Строка, которая сама больше предела, приходит на странице одна.',
     default: '`50000`',
   },
+  'mcpopt.timeoutMs': {
+    details: 'Целое от 100 до 300 000; иное значение — отказ `invalid_data` при создании сервера. Вызов дольше предела — ' +
+      'ответ `isError`; ожидание блокировки — не дольше половины предела.',
+    default: '`10000` (10 с)',
+  },
   'mcpopt.allowAclWrite': {
     default: '`false`',
   },
@@ -2498,8 +2512,8 @@ const docs: Record<string, ApiDoc> = {
       'значений — колонка MCP в таблице [операторов фильтров](./filters#операторы-фильтров). ' +
       'ИЛИ — `{ $or: [фильтр, …] }`: единственный ключ фильтра, не больше 64 условий. Каждый элемент `steps` — объект ' +
       '`{ step, id?, ids?, filter? }`, где `step` — роль, класс или алиас следующего шага; шагов не больше 16. У старта и у ' +
-      'каждого шага задаётся что-то одно из `id`, `ids` и `filter`; без них шаг берёт все объекты. Пределы `maxRows` и ' +
-      '`maxBytes` не ограничивают время запроса — для этого задайте `statement_timeout` роли базы.',
+      'каждого шага задаётся что-то одно из `id`, `ids` и `filter`; без них шаг берёт все объекты. Время ' +
+      'вызова ограничивает опция сервера `timeoutMs` (по умолчанию 10 с).',
     signature: 'letopis_query({ class, id?, ids?, filter?, steps?, asOf?, withDeleted?, sort?, limit?, cursor?, terminal?, field? })',
     params: {
       class: { text: 'Стартовый шаг: класс, алиас или роль.', type: 'string', default: 'обязательный' },

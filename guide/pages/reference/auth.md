@@ -384,7 +384,7 @@ setPassword(a: { password: string; keepCurrent?: boolean }): Promise<string>
 | Параметр | Тип | По умолчанию | Описание |
 |---|---|---|---|
 | `a` | `{ password: string; keepCurrent?: boolean }` | обязательный | Что записать. |
-| `a.password` | `string` | обязательный | Пароль; в базе — только его хэш (scrypt). |
+| `a.password` | `string` | обязательный | Пароль от 8 до 1024 знаков; в базе — только его хэш (scrypt). |
 | `a.keepCurrent` | `boolean` | `true` | Оставить текущую сессию; `false` — погасить и её. |
 
 **Возвращает:** `Promise<string>` — id ключа.
@@ -392,7 +392,7 @@ setPassword(a: { password: string; keepCurrent?: boolean }): Promise<string>
 **Ошибки** ([все коды](../errors/)):
 
 - `acl_denied` — вход был давно, не интерактивным или без TOTP при подтверждённом TOTP (`sql-access.bind_denied`).
-- `invalid_data` — пароль уже открывает другую квартиру этого аккаунта (`api.password_reused`); пустой пароль (`api.key_form`).
+- `invalid_data` — пароль уже открывает другую квартиру этого аккаунта (`api.password_reused`); пустой пароль (`api.key_form`); короче 8 или длиннее 1024 знаков (`access.password_policy`).
 - `invalid_query` — у консьержа в квартире (`api.resident_only`).
 
 **Примеры:** [Сессии: токен и resume, срок, выход, смена пароля, выход везде](../auth/#сессии)
@@ -470,7 +470,7 @@ issueApiKey(a?: { name?: string; ttl?: string | number }): Promise<{ key: string
 |---|---|---|---|
 | `a` | `{ name?: string; ttl?: string \| number }` | `{}` | Имя и срок. |
 | `a.name` | `string` | нет | Имя ключа — для себя. |
-| `a.ttl` | `string \| number` | бессрочно | Срок ключа: секунды числом или строка (`'90 days'`). |
+| `a.ttl` | `string \| number` | 365 дней | Срок ключа: секунды числом или строка (`'90 days'`). |
 
 **Возвращает:** `Promise<{ key: string; id: string }>` — `{ key, id }`: ключ `lts_…` (52 знака) и id ключа.
 
@@ -485,27 +485,29 @@ issueApiKey(a?: { name?: string; ttl?: string | number }): Promise<{ key: string
 ### me.keys.issueKeySecret() {#keys-issuekeysecret}
 
 ```ts
-issueKeySecret(a?: { name?: string }): Promise<{ key: string; secret: string; id: string }>
+issueKeySecret(a?: { name?: string; ttl?: string | number }): Promise<{ key: string; secret: string; id: string }>
 ```
 
 **Откуда:** `me.keys` — у корня квартиры жильца: `db.open(ключ)`, `db.resume(токен)`, `db.accept(token)`; у консьержа в квартире (`db.in()`, `db.as()`) — отказ `invalid_query`; `db` — консьерж из `connect(pass, { postman })` (`import { connect } from 'letopis'`).
 
 Выдаёт пару «ключ и секрет» — для интеграций, которые хранят их раздельно: `db.open({ key, secret })`.
 
-Секрет показывается один раз, в базе — только хэш. Вход такой парой не интерактивный.
+Секрет показывается один раз, в базе — только хэш. Вход такой парой не интерактивный; истёкшая пара не входит. Пять неверных секретов за 15 минут закрывают вход этой парой на 15 минут (`sql-access.auth_throttled`).
 
 **Параметры**
 
 | Параметр | Тип | По умолчанию | Описание |
 |---|---|---|---|
-| `a` | `{ name?: string }` | `{}` | Имя пары. |
+| `a` | `{ name?: string; ttl?: string \| number }` | `{}` | Имя и срок. |
 | `a.name` | `string` | нет | Имя — для себя. |
+| `a.ttl` | `string \| number` | 365 дней | Срок пары: секунды числом или строка (`'90 days'`). |
 
 **Возвращает:** `Promise<{ key: string; secret: string; id: string }>` — `{ key, secret, id }`: ключ (16 шестнадцатеричных знаков), секрет и id ключа.
 
 **Ошибки** ([все коды](../errors/)):
 
 - `acl_denied` — вход был давно или не интерактивным (`sql-access.bind_denied`).
+- `invalid_data` — неверный `ttl` (`access.bad_ttl`).
 - `invalid_query` — у консьержа в квартире (`api.resident_only`).
 
 **Примеры:** [Ключи жильца: пароль и TOTP, ключ API, ключ и секрет, внешний вход, код](../auth/#пример-все-ключи-жильца)
