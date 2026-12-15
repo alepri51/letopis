@@ -1,0 +1,653 @@
+{
+  "task": "alepri51/letopis#29",
+  "date": "2026-12-15",
+  "lots": 100000,
+  "consumerLots": 600000,
+  "settings": {
+    "data_checksums": "on",
+    "effective_cache_size": "6GB",
+    "jit": "on",
+    "max_parallel_workers_per_gather": "2",
+    "max_wal_size": "4GB",
+    "random_page_cost": "4",
+    "server_version": "18.7 (Debian 18.7-1.pgdg12+5)",
+    "shared_buffers": "2GB",
+    "synchronous_commit": "on",
+    "wal_level": "replica",
+    "work_mem": "32MB"
+  },
+  "criteria": {
+    "1": {
+      "title": "Карточка лота (3 запроса подряд: Lot→Building→Complex→Toponym, Lot→Building→Parcel→Toponym, Lot→Address)",
+      "limitMs": 50,
+      "n": 500,
+      "p50": 28.83,
+      "p95": 66.64,
+      "p99": 108.78,
+      "max": 167.89,
+      "mean": 34.2,
+      "load1": 27,
+      "sample": {
+        "lot": {
+          "area": 64.9,
+          "price": 19295000,
+          "rooms": 2,
+          "number": "1",
+          "status": "active"
+        },
+        "building": "Корпус 1",
+        "complex": "ЖК «Солнечный двор» 0",
+        "toponym": "г. Ручьи-1517",
+        "parcel": "77:00:0000000:6188",
+        "address": "г. Ручьи-1517, ул. Лесная, д. 1"
+      },
+      "onePathsQuery": {
+        "n": 300,
+        "p50": 9.81,
+        "p95": 16.12,
+        "p99": 19.54,
+        "max": 23.52,
+        "mean": 10.51,
+        "load1": 27
+      },
+      "parallel": {
+        "n": 500,
+        "p50": 27.23,
+        "p95": 88.87,
+        "p99": 159.77,
+        "max": 384.27,
+        "mean": 36.45,
+        "load1": 44.7
+      }
+    },
+    "2": {
+      "title": "Таблица ЖК (12 500 лотов, status = active), sort по цене / по площади, limit 10 000",
+      "limitMs": 1000,
+      "byPrice": {
+        "n": 30,
+        "p50": 1900.44,
+        "p95": 3040.28,
+        "p99": 3518.26,
+        "max": 3518.26,
+        "mean": 1977.33,
+        "load1": 189.8,
+        "sample": {
+          "rows": 10000
+        }
+      },
+      "byArea": {
+        "n": 30,
+        "p50": 1237.06,
+        "p95": 1964.1,
+        "p99": 2100.59,
+        "max": 2100.59,
+        "mean": 1262.66,
+        "load1": 138.1,
+        "sample": {
+          "rows": 10000
+        }
+      },
+      "p95": 3040.28,
+      "p50": 1900.44,
+      "p99": 3518.26
+    },
+    "4": {
+      "title": "versions() лота: обычные (5–15 версий) и со 100 версиями",
+      "limitMs": 50,
+      "normal": {
+        "n": 300,
+        "p50": 5.77,
+        "p95": 17.19,
+        "p99": 37.53,
+        "max": 44.83,
+        "mean": 7.3,
+        "load1": 105.1,
+        "sample": {
+          "versions": 9,
+          "prices": [
+            18709000,
+            18887000,
+            19295000
+          ]
+        }
+      },
+      "long100": {
+        "n": 300,
+        "p50": 8.14,
+        "p95": 22.71,
+        "p99": 47.54,
+        "max": 51.71,
+        "mean": 10.61,
+        "load1": 105.1,
+        "sample": {
+          "versions": 100,
+          "prices": [
+            18630000,
+            18417000,
+            18764000
+          ]
+        }
+      },
+      "p50": 8.14,
+      "p95": 22.71,
+      "p99": 47.54
+    },
+    "6": {
+      "title": "15 читателей (смесь: карточка 60 %, versions 20 %, лоты строения 20 %) без импорта 30 с и во время импорта 100000 строк",
+      "limitRatio": 2,
+      "baseline": {
+        "n": 2451,
+        "p50": 167.05,
+        "p95": 445.7,
+        "p99": 570.17,
+        "max": 913.59,
+        "mean": 184.11
+      },
+      "underImport": {
+        "n": 18805,
+        "p50": 211.6,
+        "p95": 548.25,
+        "p99": 796.16,
+        "max": 2065.57,
+        "mean": 232.34
+      },
+      "import": {
+        "ms": 291136,
+        "updated": 100000,
+        "skipped": 0
+      },
+      "ratioP95": 1.23,
+      "p50": 211.6,
+      "p95": 548.25,
+      "p99": 796.16
+    },
+    "7": {
+      "title": "Поиск ilike без индекса (limit 20): точный фрагмент и частое слово — ЖК и адрес",
+      "limitMs": 200,
+      "complexUnique": {
+        "n": 100,
+        "p50": 10.93,
+        "p95": 29.02,
+        "p99": 46.5,
+        "max": 46.5,
+        "mean": 13.15,
+        "load1": 105.1,
+        "sample": {
+          "rows": 1
+        }
+      },
+      "complexWord": {
+        "n": 100,
+        "p50": 6.75,
+        "p95": 30.16,
+        "p99": 80.88,
+        "max": 80.88,
+        "mean": 10.77,
+        "load1": 110.4,
+        "sample": {
+          "rows": 20
+        }
+      },
+      "addressUnique": {
+        "n": 100,
+        "p50": 173.88,
+        "p95": 306.42,
+        "p99": 386.8,
+        "max": 386.8,
+        "mean": 185.55,
+        "load1": 104.5,
+        "sample": {
+          "rows": 20
+        }
+      },
+      "addressWord": {
+        "n": 100,
+        "p50": 6.61,
+        "p95": 17.24,
+        "p99": 63.23,
+        "max": 63.23,
+        "mean": 8.77,
+        "load1": 105.1,
+        "sample": {
+          "rows": 20
+        }
+      },
+      "p50": 173.88,
+      "p95": 306.42,
+      "p99": 386.8
+    },
+    "8": {
+      "title": "Кандидаты: лоты строения; лоты малого ЖК (60); строения ЖК",
+      "limitMs": 20,
+      "byBuilding": {
+        "n": 300,
+        "p50": 5.01,
+        "p95": 15.73,
+        "p99": 36.09,
+        "max": 77.21,
+        "mean": 7,
+        "load1": 105.1,
+        "sample": {
+          "rows": 7
+        }
+      },
+      "byComplex60": {
+        "n": 300,
+        "p50": 10.16,
+        "p95": 22.66,
+        "p99": 39.46,
+        "max": 62.74,
+        "mean": 11.78,
+        "load1": 100.2,
+        "sample": {
+          "rows": 60
+        }
+      },
+      "buildingsOfComplex": {
+        "n": 300,
+        "p50": 4.39,
+        "p95": 11.63,
+        "p99": 30.09,
+        "max": 37.59,
+        "mean": 5.83,
+        "load1": 100.2,
+        "sample": {
+          "rows": 10
+        }
+      },
+      "p50": 10.16,
+      "p95": 22.66,
+      "p99": 39.46
+    },
+    "9": {
+      "title": "Путь значения: versions() лота → версия, где цена стала нынешней (rev, at, author, agent, reason)",
+      "limitMs": 100,
+      "after5b": {
+        "n": 300,
+        "p50": 8.4,
+        "p95": 46.89,
+        "p99": 98.91,
+        "max": 151.22,
+        "mean": 12.89,
+        "load1": 152.6,
+        "sample": {
+          "rev": 13,
+          "of": 13,
+          "at": "2026-12-15T12:27:54.771245+00:00",
+          "op": "update",
+          "author": "d98504da-9395-5bfe-af9c-2d80b75fbba4",
+          "agent": null,
+          "reason": "прайс-лист П-100, строка 0"
+        }
+      },
+      "long100": {
+        "n": 300,
+        "p50": 12.86,
+        "p95": 67.92,
+        "p99": 122.87,
+        "max": 216.65,
+        "mean": 21.45,
+        "load1": 155,
+        "sample": {
+          "rev": 103,
+          "of": 103,
+          "at": "2026-12-15T12:18:54.29079+00:00",
+          "op": "update",
+          "author": "d98504da-9395-5bfe-af9c-2d80b75fbba4",
+          "agent": null,
+          "reason": "прайс-лист П-29, строка 810"
+        }
+      },
+      "delisted": {
+        "n": 300,
+        "p50": 4.88,
+        "p95": 20.98,
+        "p99": 64.99,
+        "max": 78.55,
+        "mean": 7.44,
+        "load1": 155.4,
+        "sample": {
+          "rev": 17,
+          "of": 17,
+          "at": "2026-12-15T12:18:13.547491+00:00",
+          "op": "update",
+          "author": "d98504da-9395-5bfe-af9c-2d80b75fbba4",
+          "agent": null,
+          "reason": "прайс-лист П-23, строка 736"
+        }
+      },
+      "p50": 12.86,
+      "p95": 67.92,
+      "p99": 122.87
+    },
+    "3a": {
+      "title": "Срез asOf по лотам ЖК (5 000 лотов): Complex→Building→Lot().asOf(дата).rows()",
+      "limitMs": 2000,
+      "n": 20,
+      "p50": 2084.75,
+      "p95": 2731.66,
+      "p99": 2731.66,
+      "max": 2731.66,
+      "mean": 2050.82,
+      "load1": 118.6,
+      "sample": {
+        "rows": 4998
+      }
+    },
+    "3b": {
+      "title": "Срез asOf по всем лотам (100000): Lot().asOf(дата).rows(); и агрегат sum('data.price')",
+      "limitMs": null,
+      "n": 5,
+      "p50": 11907.42,
+      "p95": 13523,
+      "p99": 13523,
+      "max": 13523,
+      "mean": 11728.83,
+      "load1": 95.7,
+      "sample": {
+        "rows": 99947
+      },
+      "sumAsOf": {
+        "n": 5,
+        "p50": 7189.1,
+        "p95": 8530.7,
+        "p99": 8530.7,
+        "max": 8530.7,
+        "mean": 7080.68,
+        "load1": 104.1,
+        "sample": {
+          "sum": 2339743615000
+        }
+      }
+    },
+    "5a": {
+      "title": "Импорт 100000 обновлений цен загрузчиком (existing: 'update', одна транзакция) и читатель тех же лотов",
+      "limitMs": 60000,
+      "limitReadMs": 1000,
+      "ms": 140572.9,
+      "updated": 100000,
+      "walMb": 448,
+      "reader": {
+        "n": 26447,
+        "p50": 2.39,
+        "p95": 15.6,
+        "p99": 41.64,
+        "max": 1287.81,
+        "mean": 5.35
+      }
+    },
+    "5b": {
+      "title": "Запись 200/с открытым циклом 10 мин (в #29 — 30 мин): Lot(id).update({ price }, { reason }) от жильца",
+      "limitMs": 100,
+      "minutes": 10,
+      "writes": 119999,
+      "errors": 0,
+      "achievedPerSec": 128.8,
+      "maxInflight": 43351,
+      "n": 119999,
+      "p50": 179519.54,
+      "p95": 313980.64,
+      "p99": 327809.95,
+      "max": 331586.76,
+      "mean": 175584.09,
+      "service": {
+        "n": 119999,
+        "p50": 179495.37,
+        "p95": 313959.05,
+        "p99": 327768.64,
+        "max": 331575.41,
+        "mean": 175544.5
+      },
+      "single": {
+        "n": 300,
+        "p50": 14.15,
+        "p95": 36.07,
+        "p99": 53.24,
+        "max": 64.49,
+        "mean": 16.97,
+        "load1": 59
+      },
+      "closed8": {
+        "n": 7298,
+        "p50": 57.88,
+        "p95": 135.62,
+        "p99": 198.07,
+        "max": 332.39,
+        "mean": 65.8,
+        "perSec": 121.6
+      },
+      "byMinute": [
+        {
+          "n": 12000,
+          "p50": 21131.3,
+          "p95": 47388.9
+        },
+        {
+          "n": 12000,
+          "p50": 65705.5,
+          "p95": 80162.2
+        },
+        {
+          "n": 12000,
+          "p50": 92714.1,
+          "p95": 114074.2
+        },
+        {
+          "n": 12000,
+          "p50": 133085.3,
+          "p95": 145778.3
+        },
+        {
+          "n": 12000,
+          "p50": 162523.5,
+          "p95": 177744.7
+        },
+        {
+          "n": 12000,
+          "p50": 197890.3,
+          "p95": 203404.3
+        },
+        {
+          "n": 12000,
+          "p50": 223187.1,
+          "p95": 243778.7
+        },
+        {
+          "n": 12000,
+          "p50": 258249.7,
+          "p95": 267981
+        },
+        {
+          "n": 12000,
+          "p50": 287037.6,
+          "p95": 299953.9
+        },
+        {
+          "n": 11999,
+          "p50": 313980.6,
+          "p95": 329348.2
+        }
+      ],
+      "topWaits": [
+        {
+          "wait": "client backend CPU:-",
+          "avgActive": 6.96
+        },
+        {
+          "wait": "client backend LWLock:WALWrite",
+          "avgActive": 1.6
+        },
+        {
+          "wait": "client backend LWLock:BufferContent",
+          "avgActive": 0.49
+        },
+        {
+          "wait": "client backend IO:WalSync",
+          "avgActive": 0.42
+        },
+        {
+          "wait": "client backend Client:ClientRead",
+          "avgActive": 0.15
+        },
+        {
+          "wait": "client backend LWLock:WALInsert",
+          "avgActive": 0.04
+        },
+        {
+          "wait": "autovacuum worker CPU:-",
+          "avgActive": 0.03
+        },
+        {
+          "wait": "client backend LWLock:ProcArray",
+          "avgActive": 0.02
+        },
+        {
+          "wait": "client backend IPC:ProcarrayGroupUpdate",
+          "avgActive": 0.02
+        },
+        {
+          "wait": "autovacuum worker Timeout:VacuumDelay",
+          "avgActive": 0.01
+        },
+        {
+          "wait": "client backend IO:WalWrite",
+          "avgActive": 0.01
+        },
+        {
+          "wait": "client backend Timeout:SpinDelay",
+          "avgActive": 0.01
+        }
+      ],
+      "entityBefore": {
+        "dead": 6805,
+        "live": 167846,
+        "av": 3
+      },
+      "entityAfter": {
+        "dead": 11265,
+        "live": 167848,
+        "av": 6
+      },
+      "multixacts": 129767,
+      "walMb": 847.1
+    }
+  },
+  "host": {
+    "cpus": 12,
+    "loadavgStart": [
+      43.3,
+      74.4,
+      75
+    ],
+    "loadavgEnd": [
+      155.4,
+      128.1,
+      112.9
+    ]
+  },
+  "counts": {
+    "lots": 100000,
+    "buildings": 16665,
+    "parcels": 16665,
+    "addresses": 29980,
+    "toponyms": 3333,
+    "complexes": 1130,
+    "entities": 167773,
+    "lotVersions": 1902425,
+    "longLots": 10021,
+    "delistedLots": 5038,
+    "links": 281105
+  },
+  "load": {
+    "rows": 1970198,
+    "ms": 213993.1,
+    "rowsPerSec": 9207,
+    "walMb": 1196.7,
+    "entityMb": 93.6,
+    "logMb": 1049.7,
+    "secretMb": 0.2,
+    "schemaMb": 1143.5,
+    "entityRows": 167849,
+    "logRows": 1970274,
+    "walDirMb": 1216,
+    "bytesPerLot": 11990
+  },
+  "final": {
+    "entityMb": 155,
+    "logMb": 1268.8,
+    "secretMb": 0.2,
+    "schemaMb": 1424,
+    "entityRows": 167849,
+    "logRows": 2297871,
+    "walDirMb": 1216
+  },
+  "freeGbStart": 20.9,
+  "freeGbEnd": 16.1,
+  "jitOff": {
+    "1": {
+      "n": 300,
+      "p50": 16.29,
+      "p95": 57.96,
+      "p99": 135.35,
+      "max": 155.88,
+      "mean": 23.32,
+      "load1": 163.2
+    },
+    "2price": {
+      "n": 20,
+      "p50": 1054.99,
+      "p95": 1525.05,
+      "p99": 1525.05,
+      "max": 1525.05,
+      "mean": 1137.75,
+      "load1": 271.2
+    },
+    "2area": {
+      "n": 20,
+      "p50": 1160.42,
+      "p95": 1503.34,
+      "p99": 1503.34,
+      "max": 1503.34,
+      "mean": 1103.93,
+      "load1": 389.9
+    },
+    "3a": {
+      "n": 10,
+      "p50": 2887.07,
+      "p95": 3740.69,
+      "p99": 3740.69,
+      "max": 3740.69,
+      "mean": 2887.68,
+      "load1": 354.8
+    },
+    "3b": {
+      "n": 3,
+      "p50": 13042.13,
+      "p95": 13090.43,
+      "p99": 13090.43,
+      "max": 13090.43,
+      "mean": 12505.74,
+      "load1": 202.6
+    },
+    "3bSum": {
+      "n": 3,
+      "p50": 8401.67,
+      "p95": 10051.34,
+      "p99": 10051.34,
+      "max": 10051.34,
+      "mean": 8835.33,
+      "load1": 161.2
+    },
+    "7addressUnique": {
+      "n": 50,
+      "p50": 216.27,
+      "p95": 365.07,
+      "p99": 462.77,
+      "max": 462.77,
+      "mean": 230.83,
+      "load1": 152.7
+    }
+  },
+  "node": "v22.24.0",
+  "at": "2026-12-15T12:34:04.564Z"
+}
