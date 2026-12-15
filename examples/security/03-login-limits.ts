@@ -1,5 +1,6 @@
 // Вход: неверные пароли на контакт (свой и несуществующий) — по одному и 12 одновременно через три подключения
-// консьержа; неверные коды входа с повторным выпуском кода; частые запросы кода на один контакт; неверные секреты пары
+// консьержа; неверные коды входа с повторным выпуском кода; вход кодом из письма при включённом TOTP — сначала с неверным
+// кодом приложения, затем с верным; частые запросы кода на один контакт; неверные секреты пары
 // ключ + секрет; короткий новый пароль; срок сессии больше 30 дней и сессия, начатая больше 30 дней назад; ключи без
 // срока.
 // Ожидаемое: пятая попытка паролем за 15 минут закрывает вход паролем на контакт на 15 минут: следующая, даже с верным
@@ -8,10 +9,13 @@
 // sql-access.auth_throttled; закрытый вход паролем не закрывает вход кодом, закрытый вход кодом — вход паролем; десять
 // неверных кодов за час на контакт закрывают вход кодом, повторный выпуск кода счёт не сбрасывает; шестой код за
 // 15 минут на один контакт — отказ; неверные секреты пары вход не закрывают: верный секрет после шести неверных входит;
-// пароль короче 8 знаков — invalid_data (access.password_policy); ttl сессии больше 30 дней — invalid_data; продление не
+// код из письма без кода приложения — auth_failed (api.totp_required), с неверным кодом приложения — auth_failed, а код
+// письма при этом жив: тот же код письма с верным кодом приложения входит (код приложения уходит в базу как есть, его
+// сверяет сама база по секрету TOTP); пароль короче 8 знаков — invalid_data (access.password_policy); ttl сессии больше 30 дней — invalid_data; продление не
 // выходит за 30 дней от входа; ключ API и пара ключ + секрет без ttl живут 365 дней.
 // Дата: 15.12.2026. Источник: разбор безопасности 15.12.2026; раздельные счётчики пароля и кода — решение владельца
 // 15.12.2026.
+import { totpCode } from 'letopis';
 import { example } from '../_shared/example.ts';
 import { inviteAndAccept, lastLetter } from '../_shared/postman.ts';
 
@@ -30,7 +34,7 @@ export default example({
     'чаще пяти за 15 минут; пара ключ + секрет не запирается. Новый пароль — от 8 знаков; сессия живёт не дольше 30 дней ' +
     'от входа; ключи по умолчанию — 365 дней.',
   tables: [],
-  covers: ['house.open', 'house.requestCode', 'keys.setPassword', 'keys.issueApiKey', 'keys.issueKeySecret', 'db.refreshSession', 'error.auth_failed'],
+  covers: ['house.open', 'house.requestCode', 'keys.enrollTotp', 'keys.verifyTotp', 'keys.setPassword', 'keys.issueApiKey', 'keys.issueKeySecret', 'db.refreshSession', 'error.auth_failed'],
   steps: [
     {
       title: 'Новый пароль — от 8 знаков',
@@ -124,6 +128,28 @@ export default example({
           'последний неверный': tries.at(-1),
           'верный код': await why(db.open({ email: 'boris@romashka.ru', code })),
           'вход паролем': await why(db.open({ email: 'boris@romashka.ru', password: 'Борис-2026!' })),
+        };
+      },
+    },
+    {
+      title: 'Код из письма и неверный код приложения',
+      text:
+        'У Глеба включён второй фактор (TOTP — код из приложения-аутентификатора). Вход кодом из письма с неверным кодом ' +
+        'приложения — отказ, но код письма не сгорает: тот же код письма с верным кодом приложения входит. Код приложения ' +
+        'база сверяет сама по секрету TOTP. Верный код здесь — следующего 30-секундного шага: код текущего уже принят при ' +
+        'включении фактора.',
+      run: async ({ db, me }) => {
+        await inviteAndAccept(db, me, { email: 'gleb@romashka.ru' }, ['owner'], { password: 'Глеб-Пароль-2026', name: 'Глеб' });
+        const gleb = await db.open({ email: 'gleb@romashka.ru', password: 'Глеб-Пароль-2026' });
+        const { secret } = await gleb.keys.enrollTotp({ issuer: 'Ромашка' });
+        const enabled = await gleb.keys.verifyTotp(totpCode(secret));
+        await db.requestCode({ email: 'gleb@romashka.ru' });
+        const code = lastLetter('gleb@romashka.ru', 'code').code;
+        return {
+          'фактор включён': enabled,
+          'без кода приложения': await why(db.open({ email: 'gleb@romashka.ru', code })),
+          'неверный код приложения': await why(db.open({ email: 'gleb@romashka.ru', code, totp: '000000' })),
+          'верный код приложения': await why(db.open({ email: 'gleb@romashka.ru', code, totp: totpCode(secret, Date.now() + 30_000) })),
         };
       },
     },

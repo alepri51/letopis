@@ -82,12 +82,15 @@ try {
   check(/^otpauth:\/\/totp\//.test(enroll.data?.url ?? ''), 'агент подключает TOTP: секрет и адрес otpauth:// для QR (me.keys.enrollTotp)');
   check((await call(agent0.cookie, '/api/security/totp/verify', { code: '000000' })).status === 422, 'неверный код TOTP — фактор не включён');
   check((await call(agent0.cookie, '/api/security/totp/verify', { code: totpCode(enroll.data.secret) })).status === 200, 'верный код TOTP — фактор включён');
-  const enabledStep = Math.floor(Date.now() / 30_000);
   const step1 = await call('', '/api/login', { login: DEMO.agent.login, password: DEMO.agent.password });
   check(step1.status === 200 && step1.data?.needTotp === true && !step1.cookie.startsWith('sid='),
     'вход агента теперь просит код TOTP: пароль верен, а ключ без кода не открывается (api.totp_required)', step1.data);
   // код следующего 30-секундного шага: текущий уже потрачен на включение фактора
-  const next = totpCode(enroll.data.secret, Date.now() + 30_000);
+  // шаг этого кода запоминается тут же: вход паролем выше идёт заметное время, и граница шага между ним и этой строкой
+  // сдвигает код на шаг вперёд — дальнейшие коды берутся только после него
+  const nextAt = Date.now() + 30_000;
+  const nextStep = Math.floor(nextAt / 30_000);
+  const next = totpCode(enroll.data.secret, nextAt);
   const agentLogin = await call('', '/api/login', { login: DEMO.agent.login, password: DEMO.agent.password, code: next });
   const agent = agentLogin.cookie;
   check(agentLogin.status === 200 && agentLogin.data?.role === 'agent' && agentLogin.data.totp === true, 'агент вошёл с паролем и кодом TOTP');
@@ -321,9 +324,9 @@ try {
 
   // 10. вход кодом из письма при двух компаниях и включённом втором факторе, затем отключение фактора — только с
   // действующим кодом;
-  // дальше вход снова без кода. Потрачены коды шага включения и следующего (вход по паролю), а нужны ещё два — шагов
-  // после них: оба попадают в окно ±1, когда часы дойдут до второго шага после включения
-  while (Math.floor(Date.now() / 30_000) < enabledStep + 2) await new Promise((r) => setTimeout(r, 500));
+  // дальше вход снова без кода. Потрачены коды шага включения и шага next (вход по паролю), а нужны ещё два — шагов
+  // после next: оба попадают в окно ±1, когда часы дойдут до шага после next
+  while (Math.floor(Date.now() / 30_000) < nextStep + 1) await new Promise((r) => setTimeout(r, 500));
   const [totpA, totpB] = [totpCode(enroll.data.secret), totpCode(enroll.data.secret, Date.now() + 30_000)];
   await call('', '/api/otp/send', { login: DEMO.agent.login });
   const agentCode = /Ваш код: (\d{6})/.exec((await mailTo(DEMO.agent.login, 'Код входа'))?.text ?? '')?.[1];
