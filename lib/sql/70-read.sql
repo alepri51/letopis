@@ -201,9 +201,12 @@ end $$;
 -- Рекурсивный обход (deep): потомки любой глубины до p_max по обратным ссылкам строк классов
 -- p_classes. Видимость проверяется на каждом уровне: невидимый узел обрывает своё поддерево.
 -- Обход — по узлам, а не по путям: уровень за уровнем, и пара (src, id), уже найденная на меньшей или той же глубине,
--- дальше не идёт. Поэтому цена обхода растёт с числом узлов и связей, а не с числом путей: «ромбы» (узел с двумя
--- родителями, у каждого — снова два) не умножают работу. Циклы обход не зацикливают. Для каждой пары (src, id) —
+-- дальше не идёт. Поэтому цена обхода растёт с числом узлов и связей, а не с числом путей: узлы с несколькими
+-- родителями на каждом уровне не умножают работу. Циклы обход не зацикливают. Для каждой пары (src, id) —
 -- наименьшая глубина. Глубина — не больше 1000 (deep(max) в библиотеке проверяет то же).
+-- Найденные пары — набор-объект jsonb (ключ `src:id`): проверка «уже найдена» — двоичный поиск по ключам, а не просмотр
+-- списка, поэтому широкий граф (десятки тысяч узлов на уровне) обходится за время, близкое к линейному. Временную
+-- таблицу функция завести не может: она stable (чтение под снимком запроса).
 create or replace function @SCHEMA@.find_deep(p_classes text[], p_roles text[], p_src uuid[], p_max int,
   p_at timestamptz default null)
 returns table (src uuid, id uuid, rev int, depth int)
@@ -216,11 +219,10 @@ declare
   c_tenant uuid := (a->>'tenant')::uuid;
   c_account uuid := (a->>'account')::uuid;
   c_plan jsonb := a->'plan';
-  -- фронт уровня и уже найденные пары: параллельные массивы (src, id)
+  -- фронт уровня — параллельные массивы (src, id); уже найденные пары — набор jsonb { "src:id": true }
   f_src uuid[];
   f_id uuid[];
-  s_src uuid[];
-  s_id uuid[];
+  seen jsonb;
   n_src uuid[];
   n_id uuid[];
   n_rev int[];
@@ -234,8 +236,7 @@ begin
   end if;
   select array_agg(u.x), array_agg(u.x) into f_src, f_id from (select distinct u.x from unnest(p_src) u(x)) u;
   -- источник сам себе не потомок: цикл, вернувшийся к нему, обрывается
-  s_src := f_src;
-  s_id := f_id;
+  select jsonb_object_agg(x::text || ':' || x::text, true) into seen from unnest(f_src) x;
   while lvl < p_max and cardinality(f_src) > 0 loop
     lvl := lvl + 1;
     if p_at is null then
@@ -250,7 +251,7 @@ begin
           and (p_roles is null or @SCHEMA@.role_has(e.links, p_roles, f.pid))
           and @SCHEMA@.row_visible(e.tenant, e.class, e.id, e.owner, e.tags, e.data, e.links, c_tenant, c_account, c_plan)
         order by f.src, e.id) n
-      where not exists (select 1 from unnest(s_src, s_id) s(src, id) where s.src = n.src and s.id = n.id);
+      where not seen ? (n.src::text || ':' || n.id::text);
     else
       -- версии на момент, ссылавшиеся на узел (log_refs_at), а не все версии класса
       select array_agg(n.src), array_agg(n.id), array_agg(n.rev) into n_src, n_id, n_rev
@@ -262,12 +263,11 @@ begin
           and (p_roles is null or @SCHEMA@.role_has(v.links, p_roles, f.pid))
           and @SCHEMA@.row_visible(v.tenant, v.class, v.id, v.owner, v.tags, v.data, v.links, c_tenant, c_account, c_plan)
         order by f.src, v.id) n
-      where not exists (select 1 from unnest(s_src, s_id) s(src, id) where s.src = n.src and s.id = n.id);
+      where not seen ? (n.src::text || ':' || n.id::text);
     end if;
     exit when n_src is null;
     return query select x.src, x.id, x.rev, lvl from unnest(n_src, n_id, n_rev) x(src, id, rev);
-    s_src := s_src || n_src;
-    s_id := s_id || n_id;
+    seen := seen || (select jsonb_object_agg(x.src::text || ':' || x.id::text, true) from unnest(n_src, n_id) x(src, id));
     f_src := n_src;
     f_id := n_id;
   end loop;

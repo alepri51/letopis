@@ -71,6 +71,20 @@ export function release(conn: { release(): void }, err: unknown): void {
   conn.release();
 }
 
+/**
+ * Предел времени из опции (setup({ timeouts }), maintain({ timeout }), syncModels({ timeout })): целое число
+ * миллисекунд от 0 или строка '500ms', '30s', '5min', '1h'; 0 — без предела. Иное значение — null.
+ */
+export function limitMs(v: unknown): number | null {
+  let ms: number | null = null;
+  if (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0) ms = v;
+  else if (typeof v === 'string') {
+    const m = /^\s*(\d+)\s*(ms|s|min|h)\s*$/.exec(v);
+    if (m) ms = Number(m[1]) * { ms: 1, s: 1000, min: 60_000, h: 3_600_000 }[m[2] as 'ms' | 's' | 'min' | 'h'];
+  }
+  return ms === null || ms > 2_147_483_647 ? null : ms;
+}
+
 /** Значение настройки времени PostgreSQL ('0', '500ms', '30s', '2min', '1h', '1d') в мс; не разобрать — 0. */
 function intervalMs(v: unknown): number {
   const m = /^(\d+)\s*(ms|s|min|h|d)?$/.exec(String(v ?? '').trim());
@@ -218,8 +232,9 @@ export interface TxContext {
 const changedList = (changed: string | null): string[] => (changed ? changed.split(',').filter(Boolean) : []);
 
 /**
- * Пределы времени транзакций, открытых внутри вызова (statement_timeout и lock_timeout на одну транзакцию, мс): ими
- * инструменты MCP держат запрос агента короче пределов роли консьержа (setup({ timeouts })).
+ * Пределы времени транзакций, открытых внутри вызова (statement_timeout и lock_timeout на одну транзакцию, мс; 0 — без
+ * предела): ими инструменты MCP держат запрос агента короче пределов роли консьержа (setup({ timeouts })), а служебные
+ * операции (maintain, syncModels) ставят свой предел вместо предела роли.
  */
 export const txLimits = new AsyncLocalStorage<{ statementMs: number; lockMs: number }>();
 

@@ -19,6 +19,7 @@ import { makeLog, maskDsn, traceSql, traced, type Log } from './log.js';
 import { startPglite, type PgliteOptions, type PgliteServer } from './pglite.js';
 import { checkOptions, lerr, lmsg, type MsgKey } from './errors.js';
 import { tlsRisk } from './tls.js';
+import { limitMs } from './tx.js';
 import { sqlCatalog } from './messages/index.js';
 import { SIGNAL_MODES, type SignalMode } from './signals.js';
 
@@ -535,6 +536,12 @@ export interface SetupOptions extends LogOptions {
    * задано — значение по умолчанию; `false` — снять все три. Применяются при каждом setup(); у PGlite их нет.
    */
   timeouts?: false | { statement?: number | string; lock?: number | string; idleInTransaction?: number | string };
+  /**
+   * Предел времени записи моделей `models` (statement_timeout и lock_timeout её транзакции): целое число миллисекунд или
+   * строка `'500ms'`, `'30s'`, `'5min'`, `'1h'`; 0 — без предела. По умолчанию — без предела: пределы роли консьержа
+   * (`timeouts`) на запись моделей не действуют — ужесточение класса проверяет все его строки.
+   */
+  syncTimeout?: number | string;
   /** Без сообщений в консоль. */
   quiet?: boolean;
 }
@@ -557,7 +564,7 @@ export interface SetupResult {
 const DEMOLISH_OPTIONS = { quiet: true } as const;
 const SETUP_OPTIONS = {
   models: true, seeds: true, pglite: true, signals: true, defaultRule: true, rotate: true, waitTimeoutMs: true, quiet: true,
-  timeouts: true, log: true, logLevel: true, redact: true,
+  timeouts: true, syncTimeout: true, log: true, logLevel: true, redact: true,
 } satisfies Record<keyof SetupOptions, true>;
 const TIMEOUT_FIELDS = { statement: true, lock: true, idleInTransaction: true } as const;
 
@@ -578,13 +585,8 @@ function timeoutsOf(t: SetupOptions['timeouts']): Record<string, string | null> 
   const out: Record<string, string | null> = {};
   for (const k of Object.keys(names) as (keyof typeof names)[]) {
     const v = t?.[k] ?? DEFAULT_TIMEOUTS[k];
-    let ms: number | null = null;
-    if (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0) ms = v;
-    else if (typeof v === 'string') {
-      const m = /^\s*(\d+)\s*(ms|s|min|h)\s*$/.exec(v);
-      if (m) ms = Number(m[1]) * { ms: 1, s: 1000, min: 60_000, h: 3_600_000 }[m[2] as 'ms' | 's' | 'min' | 'h'];
-    }
-    if (ms === null || ms > 2_147_483_647) throw lerr('boot.setup_timeout', { name: k, value: JSON.stringify(v) ?? String(v) });
+    const ms = limitMs(v);
+    if (ms === null) throw lerr('boot.setup_timeout', { name: k, value: JSON.stringify(v) ?? String(v) });
     out[names[k]] = String(ms);
   }
   return out;
@@ -639,7 +641,9 @@ function unsealPass(stored: string, secret: string | null, schema: string): stri
   if (!secret) return null;
   const [salt, iv, tag, ct] = stored.slice(SEALED.length).split(':').map((x) => Buffer.from(x, 'base64'));
   try {
-    const d = createDecipheriv('aes-256-gcm', sealKey(secret, salt, schema), iv);
+    // метка подлинности — ровно 16 байт: короткую метку GCM без authTagLength принял бы (подделка дешевле)
+    if (!salt || !iv || !ct || !tag || tag.length !== 16) return null;
+    const d = createDecipheriv('aes-256-gcm', sealKey(secret, salt, schema), iv, { authTagLength: 16 });
     d.setAAD(Buffer.from(schema, 'utf8'));
     d.setAuthTag(tag);
     return Buffer.concat([d.update(ct), d.final()]).toString('utf8');
@@ -748,6 +752,9 @@ async function refuseHouseElsewhere(adminDsn: string, schema: string, app: strin
 async function setupCore(adminDsn: string, schema: string, role: string, app: string, opts: SetupOptions, lg: Log): Promise<SetupResult> {
   // пределы времени — до наката: неверное значение отказывает раньше любых изменений
   const timeouts = timeoutsOf(opts.timeouts);
+  if (opts.syncTimeout !== undefined && limitMs(opts.syncTimeout) === null) {
+    throw lerr('api.limit_value', { where: 'setup', name: 'syncTimeout', value: JSON.stringify(opts.syncTimeout) ?? String(opts.syncTimeout) });
+  }
   if (!opts.pglite) await refuseHouseElsewhere(adminDsn, schema, app);
   const r = await build({
     ...(opts.pglite ? { pglite: opts.pglite } : { dsn: adminDsn }), schema, app,
@@ -810,7 +817,7 @@ async function setupCore(adminDsn: string, schema: string, role: string, app: st
       const house = await connect(pass!, { listen: false, cache: false, ...(r.pglite ? { max: 1 } : {}) });
       try {
         const sys = await house.in(SYSTEM_ID);
-        models = await syncModels(sys as never, opts.models, { apply: true });
+        models = await syncModels(sys as never, opts.models, { apply: true, timeout: opts.syncTimeout ?? 0 });
       } finally {
         await house.close();
       }

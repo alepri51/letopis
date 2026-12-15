@@ -63,6 +63,7 @@
           "key": "sql-access.auth_throttled",
           "до": "есть"
         },
+        "Анна, вход кодом": "вошла",
         "несуществующий, 6 попыток": [
           "auth_failed (api.auth_failed)",
           "auth_failed (api.auth_failed)",
@@ -70,7 +71,8 @@
           "auth_failed (api.auth_failed)",
           "auth_failed (api.auth_failed)",
           "auth_failed (sql-access.auth_throttled)"
-        ]
+        ],
+        "строк счётчика у несуществующего": 1
       },
       "error": null,
       "entity": [],
@@ -78,23 +80,42 @@
       "log": [],
       "secret": [],
       "signals": []
+    },
+    {
+      "result": {
+        "дошли до сверки (api.auth_failed)": 5,
+        "отказ счётчиком (sql-access.auth_throttled)": 7
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "member"
+      ]
     },
     {
       "result": {
         "неверных": 10,
         "последний неверный": "auth_failed (api.code_failed)",
-        "верный код": "auth_failed (sql-access.auth_throttled)"
+        "верный код": "auth_failed (sql-access.auth_throttled)",
+        "вход паролем": "вошла"
       },
       "error": null,
       "entity": [],
       "removed": [],
       "log": [],
       "secret": [],
-      "signals": []
+      "signals": [
+        "member"
+      ]
     },
     {
       "result": {
-        "Анна, запросы 4–6": [
+        "Анна, запросы 2–6": [
+          "выдан",
+          "выдан",
           "выдан",
           "выдан",
           "auth_failed (sql-access.auth_throttled)"
@@ -122,20 +143,19 @@
           "auth_failed (api.auth_failed)",
           "auth_failed (api.auth_failed)",
           "auth_failed (api.auth_failed)",
+          "auth_failed (api.auth_failed)",
           "auth_failed (api.auth_failed)"
         ],
-        "верный шестым": "auth_failed (sql-access.auth_throttled)"
+        "верный седьмым": "вошла"
       },
       "error": null,
       "entity": [],
       "removed": [],
       "log": [],
       "secret": [],
-      "signals": [
-        "member"
-      ]
+      "signals": []
     }
   ],
-  "output": "Шаг 1. Новый пароль — от 8 знаков\n{\n  \"кратко\": \"invalid_data (access.password_policy)\",\n  \"Ромашка-Весна-2026\": \"задан\"\n}\n\nШаг 2. Сроки ключей по умолчанию — 365 дней\n[\n  {\n    \"kind\": \"APIKEY\",\n    \"дней\": 365\n  },\n  {\n    \"kind\": \"KEYSECRET\",\n    \"дней\": 365\n  }\n]\n\nШаг 3. Срок сессии — не больше 30 дней\n{\n  \"ttl 31 день\": \"invalid_data (sql-access.session_ttl_max)\",\n  \"продление после 30 дней\": \"не продлена\",\n  \"дальше\": \"no_session (sql-access.no_session)\"\n}\n\nШаг 4. Перебор пароля\n{\n  \"Анна, 5 неверных\": [\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\"\n  ],\n  \"Анна, верный шестым\": {\n    \"code\": \"auth_failed\",\n    \"key\": \"sql-access.auth_throttled\",\n    \"до\": \"есть\"\n  },\n  \"несуществующий, 6 попыток\": [\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (sql-access.auth_throttled)\"\n  ]\n}\n\nШаг 5. Перебор кода с повторным выпуском\n{\n  \"неверных\": 10,\n  \"последний неверный\": \"auth_failed (api.code_failed)\",\n  \"верный код\": \"auth_failed (sql-access.auth_throttled)\"\n}\n\nШаг 6. Частота кодов на контакт\n{\n  \"Анна, запросы 4–6\": [\n    \"выдан\",\n    \"выдан\",\n    \"auth_failed (sql-access.auth_throttled)\"\n  ],\n  \"несуществующий, 6 запросов\": [\n    \"выдан\",\n    \"выдан\",\n    \"выдан\",\n    \"выдан\",\n    \"выдан\",\n    \"auth_failed (sql-access.auth_throttled)\"\n  ]\n}\n\nШаг 7. Перебор секрета пары ключ + секрет\n{\n  \"неверных\": [\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\"\n  ],\n  \"верный шестым\": \"auth_failed (sql-access.auth_throttled)\"\n}",
+  "output": "Шаг 1. Новый пароль — от 8 знаков\n{\n  \"кратко\": \"invalid_data (access.password_policy)\",\n  \"Ромашка-Весна-2026\": \"задан\"\n}\n\nШаг 2. Сроки ключей по умолчанию — 365 дней\n[\n  {\n    \"kind\": \"APIKEY\",\n    \"дней\": 365\n  },\n  {\n    \"kind\": \"KEYSECRET\",\n    \"дней\": 365\n  }\n]\n\nШаг 3. Срок сессии — не больше 30 дней\n{\n  \"ttl 31 день\": \"invalid_data (sql-access.session_ttl_max)\",\n  \"продление после 30 дней\": \"не продлена\",\n  \"дальше\": \"no_session (sql-access.no_session)\"\n}\n\nШаг 4. Неверные пароли подряд\n{\n  \"Анна, 5 неверных\": [\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\"\n  ],\n  \"Анна, верный шестым\": {\n    \"code\": \"auth_failed\",\n    \"key\": \"sql-access.auth_throttled\",\n    \"до\": \"есть\"\n  },\n  \"Анна, вход кодом\": \"вошла\",\n  \"несуществующий, 6 попыток\": [\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (sql-access.auth_throttled)\"\n  ],\n  \"строк счётчика у несуществующего\": 1\n}\n\nШаг 5. Неверные пароли одновременно\n{\n  \"дошли до сверки (api.auth_failed)\": 5,\n  \"отказ счётчиком (sql-access.auth_throttled)\": 7\n}\n\nШаг 6. Неверные коды с повторным выпуском\n{\n  \"неверных\": 10,\n  \"последний неверный\": \"auth_failed (api.code_failed)\",\n  \"верный код\": \"auth_failed (sql-access.auth_throttled)\",\n  \"вход паролем\": \"вошла\"\n}\n\nШаг 7. Частота кодов на контакт\n{\n  \"Анна, запросы 2–6\": [\n    \"выдан\",\n    \"выдан\",\n    \"выдан\",\n    \"выдан\",\n    \"auth_failed (sql-access.auth_throttled)\"\n  ],\n  \"несуществующий, 6 запросов\": [\n    \"выдан\",\n    \"выдан\",\n    \"выдан\",\n    \"выдан\",\n    \"выдан\",\n    \"auth_failed (sql-access.auth_throttled)\"\n  ]\n}\n\nШаг 8. Неверные секреты пары ключ + секрет\n{\n  \"неверных\": [\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\"\n  ],\n  \"верный седьмым\": \"вошла\"\n}",
   "exitCode": 0
 }

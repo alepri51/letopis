@@ -90,9 +90,9 @@ end $$;
 
 -- Отметка «шлюз семейства n в этой транзакции пройден» для справки letopis.family_locks: HMAC имени и номера
 -- транзакции ключом дома (KEY). Справку выставит и клиент, но подделать отметку без ключа дома он не может — шлюз
--- пропускает только своя отметка.
+-- пропускает только своя отметка. volatile: pg_current_xact_id() выдаёт транзакции номер, если его ещё нет.
 create or replace function @SCHEMA@.family_mark(p_name text) returns text
-language sql stable
+language sql volatile
 set search_path = pg_catalog, @SCHEMA@, pg_temp
 return (select encode(@PGCRYPTO@.hmac(convert_to(p_name || ':' || pg_current_xact_id()::text, 'UTF8'), s.material, 'sha256'), 'hex')
         from @SCHEMA@.secret s where s.id = '@SYSTEM@'::uuid and s.kind = 'KEY');

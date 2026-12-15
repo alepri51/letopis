@@ -68,6 +68,25 @@ export const api = {
     ru: 'база не приняла значение: оно не того типа, что поле или параметр запроса (ответ PostgreSQL: {text})',
     hint: 'передавайте id строкой uuid, числа — числами, даты — строками ISO 8601; проверьте значения фильтра, курсора, опций и параметров me.sql и повторите запрос',
   },
+  // errors.ts, fromDbError: оператор отменён пределом времени (SQLSTATE 57014: statement_timeout роли, setup({ timeouts }),
+  // timeoutMs агента MCP, timeout служебной операции или отмена запроса администратором)
+  'api.db_timeout': {
+    code: 'timeout',
+    ru: 'запрос отменён: он шёл дольше предела времени оператора (statement_timeout) или его отменили',
+    hint: 'сузьте запрос (фильтр по индексу, limit, страницы курсором) или поднимите предел: setup({ timeouts: { statement } }), у агента MCP — timeoutMs; транзакция откачена, её можно повторить',
+  },
+  // errors.ts, fromDbError: не дождались блокировки (SQLSTATE 55P03: lock_timeout роли, setup({ timeouts }), предел агента
+  // MCP, NOWAIT)
+  'api.db_lock_timeout': {
+    code: 'lock_timeout',
+    ru: 'запрос не дождался блокировки: строку или таблицу держит другая транзакция дольше предела ожидания (lock_timeout)',
+    hint: 'повторите позже — транзакция откачена; часто встречается — найдите долгую транзакцию, которая держит строки (pg_stat_activity), или поднимите предел setup({ timeouts: { lock } })',
+  },
+  // admin.ts maintain, sync.ts syncModels, up.ts setup({ syncTimeout }): неверный предел времени служебной операции
+  'api.limit_value': {
+    code: 'invalid_data',
+    ru: '{where}: {name} = {value} — нужно целое число миллисекунд от 0 или строка вида 500ms, 30s, 5min, 1h (0 — без предела)',
+  },
   // errors.ts, ValidationError: первое нарушение в тексте ошибки — путь и сообщение; текст не для ошибки (lmsg)
   'api.validation_issue': {
     code: 'invalid_data',
@@ -355,7 +374,7 @@ export const api = {
   // verify-full или verify-ca); host — сервер, mode — sslmode строки (нет — none). Текст предупреждения (lwarn)
   'api.connect_tls': {
     code: 'invalid_query',
-    ru: 'подключение к {host} без проверки TLS (sslmode={mode}): пароль роли, ключи и данные можно перехватить или подменить в сети — задайте sslmode=verify-full и сертификат сервера (sslrootcert)',
+    ru: 'подключение к {host} без проверки TLS (sslmode={mode}): пароль роли, ключи и данные можно перехватить или подменить в сети — задайте в строке подключения sslmode=verify-full (сертификат сервера проверяется по хранилищу удостоверяющих центров Node.js; свой центр — переменная окружения NODE_EXTRA_CA_CERTS) или sslrootcert=system',
   },
   // core.ts, openDb: схемы дома нет
   'api.connect_no_schema': {

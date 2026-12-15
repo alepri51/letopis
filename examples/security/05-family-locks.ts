@@ -1,9 +1,10 @@
 // Вход: owner квартиры «Ромашка» заводит свой класс MyDoc — потомка общей модели дома Doc — и ужесточает его в открытой
-// транзакции; в это время квартира «Лютик» пишет строки Doc. Затем писатель «Ромашки» подделывает справку
-// letopis.family_locks (имя семейства), чтобы пройти шлюз семейства мимо ждущего ужесточения.
+// транзакции; в это время квартира «Лютик» пишет строки Doc. Затем писатель «Ромашки» сам выставляет справку
+// letopis.family_locks с именем семейства (без отметки, подписанной ключом дома), пока ужесточение ждёт шлюз.
 // Ожидаемое: ужесточение класса квартиры блокирует только своё семейство — запись «Лютика» в Doc проходит сразу, а
-// запись MyDoc в «Ромашке» ждёт; поддельная справка шлюз не открывает — писатель ждёт, пока ужесточение не закончится.
-// Дата: 15.12.2026. Источник: закрытый разбор безопасности П3б.
+// запись MyDoc в «Ромашке» ждёт; выставленная вручную справка шлюз не открывает — писатель ждёт, пока ужесточение не
+// закончится.
+// Дата: 15.12.2026. Источник: разбор безопасности 15.12.2026.
 import { syncModels } from 'letopis';
 import { hub } from 'letopis/model';
 import { z } from 'zod';
@@ -61,7 +62,7 @@ export default example({
       },
     },
     {
-      title: 'Поддельная справка не открывает шлюз',
+      title: 'Справка без подписанной отметки не открывает шлюз',
       text:
         'Писатель держит строку семейства; ужесточение заняло шлюз и ждёт его. Второй писатель выставляет справку ' +
         '`letopis.family_locks` с именем семейства — шлюз по ней не пропускает: в справке только отметки, которые ' +
@@ -79,23 +80,23 @@ export default example({
         await within(tighten, 500);
         const w2 = await romashka.begin();
         await w2.sql`select set_config('letopis.family_locks', ${`|${n}|`}, true)`;
-        const forged = w2.MyDoc().create({ title: 'вторая' }).rows();
-        const forgedNow = await within(forged, 1000);
+        const manual = w2.MyDoc().create({ title: 'вторая' }).rows();
+        const manualNow = await within(manual, 1000);
         await w1.rollback();
         const tightened = await within(tighten, 5000);
         await tx.rollback();
-        const after = await within(forged, 5000);
+        const after = await within(manual, 5000);
         await w2.rollback();
         return {
           'в справке — имена семейств': String(marks).includes(':family:'),
-          'писатель с поддельной справкой': forgedNow,
+          'писатель со своей справкой': manualNow,
           'ужесточение': tightened,
           'писатель после отката': after,
         };
       },
       expect: {
         check: (r) => {
-          if (r['писатель с поддельной справкой'] !== 'ждёт') throw new Error(JSON.stringify(r));
+          if (r['писатель со своей справкой'] !== 'ждёт') throw new Error(JSON.stringify(r));
         },
       },
     },

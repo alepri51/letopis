@@ -264,16 +264,26 @@ end $$;
 -- ========================= обслуживание =========================
 
 -- Обслуживание: истёкшие и погашенные сессии, одноразовые коды, истёкшие приглашения, строки-замки удалённых семейств,
--- заполнение очереди сигналов. Вызывает администраторское подключение (мастер-ключ, admin_role) или актор сессии с
--- правом letopis.maintain по правилам System (сид даёт его консьержу: db.maintain()). Один исполнитель: обслуживание идёт одной транзакцией под строкой-замком;
--- занята — null.
-create or replace function @SCHEMA@.maintain() returns jsonb
+-- отжившие счётчики попыток входа, заполнение очереди сигналов. Вызывает администраторское подключение (мастер-ключ,
+-- admin_role) или актор сессии с правом letopis.maintain по правилам System (сид даёт его консьержу: db.maintain()).
+-- Один исполнитель: вызов идёт одной транзакцией под строкой-замком; занята — null.
+-- Удаления — порциями: вызов удаляет не больше p_batch строк одного вида за раз (сессии, коды и приглашения,
+-- строки-замки, счётчики — по очереди) и, удалив полную порцию, сразу отвечает more: true — следующие виды и остаток
+-- достанутся следующему вызову (библиотека зовёт снова, каждый вызов — своя транзакция). Вызов короткий и укладывается в
+-- предел времени оператора; большая очередь уменьшается от вызова к вызову, и уже удалённое остаётся удалённым, даже если
+-- следующий вызов отменён. Строки порции выбираются с skip locked и удаляются по ctid (без второго поиска). Сессии и
+-- коды — числами удалённых.
+drop function if exists @SCHEMA@.maintain();
+create or replace function @SCHEMA@.maintain(p_batch int default 5000) returns jsonb
 language plpgsql volatile security definer
 set search_path = pg_catalog, @SCHEMA@, pg_temp
 as $$
 declare
   s int;
   o int;
+  l int;
+  t int;
+  b int := least(greatest(coalesce(p_batch, 5000), 1), 1000000);
   fam text := '@SCHEMA_NAME@:family:';
 begin
   if not @SCHEMA@.letopis_allowed('letopis.maintain') then
@@ -284,16 +294,28 @@ begin
   if not @SCHEMA@.lock_try('@SCHEMA_NAME@:maintain') then
     return null;
   end if;
-  with d as (delete from @SCHEMA@.secret x where x.kind = 'SESSION'
-             and (x.deleted_at is not null or x.expires_at <= clock_timestamp()) returning 1)
+  with d as (delete from @SCHEMA@.secret x
+             where x.ctid = any (array(select y.ctid from @SCHEMA@.secret y
+                                       where y.kind = 'SESSION' and (y.deleted_at is not null or y.expires_at <= clock_timestamp())
+                                       limit b for update skip locked))
+             returning 1)
   select count(*)::int into s from d;
+  if s >= b then
+    return jsonb_build_object('sessions', s, 'codes', 0, 'queue', pg_notification_queue_usage(), 'more', true);
+  end if;
   -- одноразовые коды (OTP — вход, OTP_CONTACT — смена контакта; шаблон вида общий): использованные, заменённые,
   -- исчерпавшие попытки (deleted_at) и истёкшие. Приглашения (INVITE) — только истёкшие: погашенное до срока хранит
   -- свой статус для того, у кого ссылка (invite_view)
   with d as (delete from @SCHEMA@.secret x
-             where (x.kind ~ '^OTP(_[A-Z0-9]{1,27})?$' and (x.deleted_at is not null or x.expires_at <= clock_timestamp()))
-                or (x.kind = 'INVITE' and x.expires_at <= clock_timestamp()) returning 1)
+             where x.ctid = any (array(select y.ctid from @SCHEMA@.secret y
+                                       where (y.kind ~ '^OTP(_[A-Z0-9]{1,27})?$' and (y.deleted_at is not null or y.expires_at <= clock_timestamp()))
+                                          or (y.kind = 'INVITE' and y.expires_at <= clock_timestamp())
+                                       limit b for update skip locked))
+             returning 1)
   select count(*)::int into o from d;
+  if o >= b then
+    return jsonb_build_object('sessions', s, 'codes', o, 'queue', pg_notification_queue_usage(), 'more', true);
+  end if;
   -- строки-замки семейств, чьего корня больше нет — удалён класс или его квартира: их заранее заводит запись строки
   -- Class (family_rows), а сами они не уходят — без чистки заведение и удаление классов копило бы их без предела.
   -- Корень жив — строка Class с этим именем у квартиры семейства или класс квартиры с этим корнем (потомок класса System:
@@ -313,20 +335,29 @@ begin
           and (c.data->>'name' = split_part(substr(l.meta->>'name', length(fam) + 1), ':', 2)
                or c.data->'resolved'->'ancestors'->>-1 = split_part(substr(l.meta->>'name', length(fam) + 1), ':', 2))
           and c.tenant::text = split_part(substr(l.meta->>'name', length(fam) + 1), ':', 1))
-    for update of l skip locked)
-  delete from @SCHEMA@.secret x using stale st
-  where x.id = st.id
-    and (st.n like '%:gate'
-         or exists (select 1 from stale g where g.n = st.n || ':gate')
-         or not exists (select 1 from @SCHEMA@.secret y where y.id = @SCHEMA@.lock_id(st.n || ':gate')));
+    limit b
+    for update of l skip locked),
+  d as (
+    delete from @SCHEMA@.secret x using stale st
+    where x.id = st.id
+      and (st.n like '%:gate'
+           or exists (select 1 from stale g where g.n = st.n || ':gate')
+           or not exists (select 1 from @SCHEMA@.secret y where y.id = @SCHEMA@.lock_id(st.n || ':gate')))
+    returning 1)
+  select count(*)::int into l from stale;
+  if l >= b then
+    return jsonb_build_object('sessions', s, 'codes', o, 'queue', pg_notification_queue_usage(), 'more', true);
+  end if;
   -- счётчики попыток входа (auth_throttle, 80-auth.sql): окно и запрет прошли — строка больше ничего не держит
-  delete from @SCHEMA@.secret x
-  where x.id in (select l.id from @SCHEMA@.secret l
-                 where l.kind = 'LOCK' and l.account = '@SYSTEM@'::uuid and left(l.meta->>'name', 5) = 'auth:'
-                   and coalesce((l.meta->>'expires')::timestamptz, '-infinity') <= clock_timestamp()
-                   and coalesce((l.meta->>'locked_until')::timestamptz, '-infinity') <= clock_timestamp()
-                 for update skip locked);
-  return jsonb_build_object('sessions', s, 'codes', o, 'queue', pg_notification_queue_usage());
+  with d as (delete from @SCHEMA@.secret x
+             where x.ctid = any (array(select y.ctid from @SCHEMA@.secret y
+                                       where y.kind = 'LOCK' and y.account = '@SYSTEM@'::uuid and left(y.meta->>'name', 5) = 'auth:'
+                                         and coalesce((y.meta->>'expires')::timestamptz, '-infinity') <= clock_timestamp()
+                                         and coalesce((y.meta->>'locked_until')::timestamptz, '-infinity') <= clock_timestamp()
+                                       limit b for update skip locked))
+             returning 1)
+  select count(*)::int into t from d;
+  return jsonb_build_object('sessions', s, 'codes', o, 'queue', pg_notification_queue_usage(), 'more', t >= b);
 end $$;
 
 -- ========================= подписка =========================
@@ -366,13 +397,13 @@ declare f text;
 begin
   foreach f in array array[
     'session_role()', 'admin_role()', 'letopis_allowed(text)', 'session_expires()', 'signal_mode()', 'signal_key()', 'class_stamp()',
-    'last_version_visible(uuid, uuid, jsonb)', 'restore(uuid, int)', 'account_remove(uuid)', 'maintain()',
+    'last_version_visible(uuid, uuid, jsonb)', 'restore(uuid, int)', 'account_remove(uuid)', 'maintain(int)',
     'watch_read(xid8, bigint, text[], int, pg_snapshot)', 'watch_head()'] loop
     execute format('alter function @SCHEMA@.%s owner to @OWNER@', f);
     execute format('revoke all on function @SCHEMA@.%s from public', f);
   end loop;
 end $$;
 -- приложению: функции владельца (проверяют права сами) и подписка (под RLS)
-grant execute on function @SCHEMA@.restore(uuid, int), @SCHEMA@.maintain(),
+grant execute on function @SCHEMA@.restore(uuid, int), @SCHEMA@.maintain(int),
   @SCHEMA@.session_expires(), @SCHEMA@.watch_read(xid8, bigint, text[], int, pg_snapshot), @SCHEMA@.watch_head(),
   @SCHEMA@.signal_mode(), @SCHEMA@.signal_key(), @SCHEMA@.class_stamp() to @APP@;

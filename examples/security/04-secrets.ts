@@ -1,11 +1,16 @@
-// Вход: копия базы (строка CONCIERGE таблицы secret), журнал сервера с параметрами запросов (настройка letopis.token
-// транзакции), err.cause ошибки базы с секретом в параметре, строка подключения к серверу в сети без sslmode.
+// Вход: копия базы (строка CONCIERGE таблицы secret) — зашифрованная и записанная открытым текстом; setup() другим
+// мастер-ключом (другая роль администратора со своим паролем); журнал сервера с параметрами запросов (настройка
+// letopis.token транзакции); ошибка базы при входе ключом API и ошибка базы без своего кода letopis, у которых в
+// параметрах запроса был секрет; строка подключения к серверу в сети без проверки сертификата.
 // Ожидаемое: пропуск в доме хранится зашифрованным (letopis-sealed:v1:…, ни пароля роли, ни ключа lts_ в нём нет),
-// повторный setup() тем же мастер-ключом отдаёт тот же пропуск, rotate — новый, и он работает (пароль роли уходит
-// на сервер проверочным значением SCRAM); в letopis.token — sha256 токена, а не токен; у err.cause нет parameters;
-// connect() к хосту в сети без sslmode=verify-full предупреждает, с verify-full — нет. Строку процесса `letopis mcp`
-// пример не проверяет (самостоятельной программе нужен собранный пакет): проверено отдельным запуском 15.12.2026.
-// Дата: 15.12.2026. Источник: закрытый разбор безопасности П3б.
+// повторный setup() тем же мастер-ключом отдаёт тот же пропуск, rotate — новый, и он работает (пароль роли уходит на
+// сервер проверочным значением SCRAM); пропуск, записанный открытым текстом, следующий setup() шифрует, сам пропуск не
+// меняется; setup() другим мастер-ключом без rotate — auth_failed (boot.pass_sealed), пропуск в доме прежний; в
+// letopis.token — sha256 токена, а не токен; ни в тексте, ни в detail, ни в cause ошибки нет значения ключа API или
+// параметра запроса, у cause нет parameters; connect() к хосту в сети без sslmode=verify-full предупреждает, с
+// verify-full и с sslrootcert=system — нет. Строку процесса `letopis mcp` пример не проверяет (самостоятельной
+// программе нужен собранный пакет): проверено отдельным запуском 15.12.2026.
+// Дата: 15.12.2026. Источник: разбор безопасности 15.12.2026.
 import { createHash } from 'node:crypto';
 import { setup } from 'letopis';
 import { hub } from 'letopis/model';
@@ -13,6 +18,8 @@ import { z } from 'zod';
 import { example } from '../_shared/example.ts';
 
 const Note = hub('Note', { text: z.string() });
+
+let current: string;
 
 /** Строка CONCIERGE дома: начало и есть ли в ней части пропуска. */
 async function stored(admin: import('postgres').Sql, schema: string, pass: string) {
@@ -25,8 +32,9 @@ async function stored(admin: import('postgres').Sql, schema: string, pass: strin
 export default example({
   title: 'Секреты: пропуск в копии базы, токен в журнале, причина ошибки, TLS',
   summary:
-    'Пропуск консьержа хранится в доме зашифрованным паролем мастер-ключа; токен сессии уходит в базу хэшем; причина ' +
-    'ошибки не несёт значений параметров; подключение по сети без проверки сертификата предупреждает.',
+    'Пропуск консьержа хранится в доме зашифрованным паролем мастер-ключа; токен сессии, ключи, коды и токены приглашений ' +
+    'уходят в базу хэшем; ошибка не несёт значений параметров запроса; подключение по сети без проверки сертификата ' +
+    'предупреждает.',
   tables: [],
   covers: ['export.setup', 'export.connect', 'db.sql'],
   models: [Note],
@@ -47,6 +55,41 @@ export default example({
       },
     },
     {
+      title: 'Пропуск открытым текстом — setup() шифрует его',
+      text:
+        'Строку `CONCIERGE` записали открытым текстом (так хранили пропуск до шифрования). Следующий `setup()` тем же ' +
+        'мастер-ключом шифрует её; сам пропуск не меняется, и приложение с ним работает дальше.',
+      run: async ({ ADMIN_DSN, name, admin, schema }) => {
+        current = (await setup(ADMIN_DSN, name, { quiet: true })).pass;
+        await admin.unsafe(`update "${schema}".secret set material = convert_to($1, 'UTF8') where kind = 'CONCIERGE'`, [current]);
+        const before = await stored(admin, schema, current);
+        const again = await setup(ADMIN_DSN, name, { quiet: true });
+        return { 'было': before, 'стало': await stored(admin, schema, current), 'пропуск тот же': again.pass === current };
+      },
+    },
+    {
+      title: 'Другой мастер-ключ без rotate — отказ',
+      text:
+        'Пропуск зашифрован паролем мастер-ключа. `setup()` с другим мастер-ключом (другая роль администратора со своим ' +
+        'паролем) его не открывает: без `rotate` — отказ `boot.pass_sealed`, пропуск в доме не меняется.',
+      run: async ({ ADMIN_DSN, name, admin, schema }) => {
+        const role = 'letopis_other_admin';
+        await admin.unsafe(`drop role if exists ${role}`);
+        await admin.unsafe(`create role ${role} superuser login password 'другой-пароль-2026'`);
+        try {
+          const other = new URL(ADMIN_DSN);
+          other.username = role;
+          other.password = encodeURIComponent('другой-пароль-2026');
+          const refused = await setup(other.toString(), name, { quiet: true }).then(() => 'прошло', (e) => `${e.code} (${e.key})`);
+          const [r] = await admin.unsafe(`select convert_from(material, 'UTF8') as m from "${schema}".secret where kind = 'CONCIERGE'`);
+          const same = (await setup(ADMIN_DSN, name, { quiet: true })).pass === current;
+          return { 'другим мастер-ключом': refused, 'в доме — зашифрованный': String(r.m).startsWith('letopis-sealed:v1:'), 'прежний мастер-ключ открывает тот же': same };
+        } finally {
+          await admin.unsafe(`drop role if exists ${role}`);
+        }
+      },
+    },
+    {
       title: 'Токен сессии в настройке транзакции — хэшем',
       run: async ({ me }) => {
         const [r] = await me.sql`select current_setting('letopis.token') as t`;
@@ -59,6 +102,30 @@ export default example({
       run: async ({ me }) => {
         const e = await me.sql`select ${'секрет-123'}::uuid as id`.then(() => null, (x) => x);
         return { code: e.code, 'cause.code': e.cause?.code, 'cause.query': typeof e.cause?.query, 'cause.parameters': e.cause?.parameters ?? null };
+      },
+    },
+    {
+      title: 'Ошибка при входе ключом API — без ключа',
+      text:
+        'Вход ключом API со сроком сессии больше 30 дней отклоняет база. Ключ уходит в базу хэшем, а у ошибки нет ' +
+        'значений параметров запроса: ни в тексте, ни в `detail`, ни в `cause` самого ключа нет. То же у ошибки базы, ' +
+        'для которой у letopis нет своего кода (здесь — деление на ноль): `cause` — копия ошибки postgres.js без ' +
+        '`parameters`.',
+      run: async ({ me, connect }) => {
+        const db = await connect(current);
+        const { key } = await me.keys.issueApiKey({ name: 'отчёты' });
+        const e = await db.open({ apiKey: key, ttl: '31 days' }).then(() => null, (x) => x);
+        const everything = [e.message, JSON.stringify(e.detail ?? null), JSON.stringify(e.cause ?? null), e.cause?.message,
+          String(e.cause?.query), JSON.stringify(e.cause?.parameters ?? null), JSON.stringify(e.cause?.args ?? null)].join('\n');
+        const raw = await me.sql`select 1 / 0 where ${'секрет-456'} <> ''`.then(() => null, (x) => x);
+        return {
+          'вход': `${e.code} (${e.key})`,
+          'ключ в ошибке': everything.includes(key),
+          'cause.parameters': e.cause?.parameters ?? null,
+          'без кода letopis: code': raw.code,
+          'без кода letopis: parameters': raw.parameters ?? null,
+          'без кода letopis: секрет в ошибке': JSON.stringify(raw).includes('секрет-456'),
+        };
       },
     },
     {
@@ -76,10 +143,16 @@ export default example({
         };
         const plain = await warnings(() => connect(remote()).then(() => 'подключено', () => 'нет сервера'));
         const verified = await warnings(() => connect(remote('verify-full')).then(() => 'подключено', () => 'нет сервера'));
+        const system = await warnings(() => {
+          const u = new URL(remote());
+          u.searchParams.set('sslrootcert', 'system');
+          return connect(u.toString()).then(() => 'подключено', () => 'нет сервера');
+        });
         return {
           'без sslmode': plain.warnings.map((w) => w.replace(/^letopis: /, '').replace(/ \(.*/, '')),
           'текст': plain.warnings[0]?.includes('sslmode=none') ?? false,
           'verify-full': verified.warnings.length,
+          'sslrootcert=system': system.warnings.length,
         };
       },
     },

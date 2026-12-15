@@ -8,10 +8,10 @@
  * generateTypes: объявления TypeScript для классов из реестра — в том числе созданных данными.
  */
 import type { DbBase } from './core.js';
-import { lerr, lmsg } from './errors.js';
+import { lerr, lmsg, shown } from './errors.js';
 import { internalsOf } from './internal.js';
 import { NOLOG, traced } from './log.js';
-import type { Tx } from './tx.js';
+import { limitMs, txLimits, type Tx } from './tx.js';
 import type { AnyModel, LostRule } from './model.js';
 import type { JsonSchema } from './jsonschema.js';
 import type { Registry } from './registry.js';
@@ -37,7 +37,19 @@ function canon(v: unknown): string {
   return JSON.stringify(v);
 }
 
-export async function syncModels(db: DbBase, models: readonly AnyModel[], opts: { apply?: boolean } = {}): Promise<SyncResult> {
+/** Опции syncModels. */
+export interface SyncOptions {
+  /** Записать изменения; без него — сухой прогон (транзакция откатывается). */
+  apply?: boolean;
+  /**
+   * Предел времени транзакции записи моделей (statement_timeout и lock_timeout на неё одну): целое число миллисекунд или
+   * строка `'500ms'`, `'30s'`, `'5min'`, `'1h'`; 0 — без предела. По умолчанию — без предела: ужесточение класса
+   * проверяет все его строки и на большом классе идёт дольше предела роли консьержа (`setup({ timeouts })`).
+   */
+  timeout?: number | string;
+}
+
+export async function syncModels(db: DbBase, models: readonly AnyModel[], opts: { apply?: boolean; timeout?: number | string } = {}): Promise<SyncResult> {
   // событие sync: логгер — фасада, которым пишут классы
   return traced(internalsOf(db)?.log ?? NOLOG, 'sync', { op: 'syncModels' }, () => syncCore(db, models, opts), (r) => ({
     rows: r.created.length + r.updated.length,
@@ -46,7 +58,9 @@ export async function syncModels(db: DbBase, models: readonly AnyModel[], opts: 
   }));
 }
 
-async function syncCore(db: DbBase, models: readonly AnyModel[], opts: { apply?: boolean }): Promise<SyncResult> {
+async function syncCore(db: DbBase, models: readonly AnyModel[], opts: SyncOptions): Promise<SyncResult> {
+  const ms = limitMs(opts.timeout ?? 0);
+  if (ms === null) throw lerr('api.limit_value', { where: 'syncModels', name: 'timeout', value: shown(opts.timeout) });
   // хаб с именем метода цепочки или корня db (модель собрана мимо hub()) — отказ до записи; связь с таким именем
   // отклоняет база
   for (const m of models) {
@@ -77,7 +91,8 @@ async function syncCore(db: DbBase, models: readonly AnyModel[], opts: { apply?:
     ordered.push(m);
   };
   models.forEach(visit);
-  const run = <T>(fn: (tx: Tx) => Promise<T>): Promise<T> => db.transaction(fn);
+  // своя транзакция — со своим пределом времени вместо предела роли (tx.ts, txLimits)
+  const run = <T>(fn: (tx: Tx) => Promise<T>): Promise<T> => txLimits.run({ statementMs: ms, lockMs: ms }, () => db.transaction(fn));
   try {
     await run(async (tx) => {
       for (const m of ordered) {

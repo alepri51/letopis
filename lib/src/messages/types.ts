@@ -16,7 +16,8 @@ export type ErrorCode =
   | 'exists' | 'duplicate' | 'deleted' | 'conflict' | 'rev_ambiguous' | 'tx_required' | 'lock_unsupported'
   | 'commit_unknown' | 'tx_rolled_back' | 'no_key' | 'no_path' | 'invalid_query' | 'admin_required'
   | 'not_empty' | 'class_not_loadable' | 'bypass_rls'
-  | 'user_session_required' | 'confirmation_required' | 'postman_failed' | 'no_postman' | 'tenant_required' | 'internal';
+  | 'user_session_required' | 'confirmation_required' | 'postman_failed' | 'no_postman' | 'tenant_required' | 'timeout'
+  | 'lock_timeout' | 'internal';
 
 /**
  * Запись каталога: код ошибки, шаблон текста (`ru`), `{имя}` в шаблоне — параметр. `hint` — своя подсказка «что делать»;

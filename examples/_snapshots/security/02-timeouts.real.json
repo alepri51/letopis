@@ -29,8 +29,8 @@
           "statement_timeout": "1000"
         },
         "pg_sleep(3)": {
-          "итог": "57014",
-          "ms": 1040
+          "итог": "timeout",
+          "ms": 1014
         }
       },
       "error": null,
@@ -42,8 +42,8 @@
     },
     {
       "result": {
-        "итог": "55P03",
-        "ms": 329
+        "итог": "lock_timeout",
+        "ms": 311
       },
       "error": null,
       "entity": [],
@@ -66,7 +66,7 @@
     {
       "result": {
         "отказ": true,
-        "код": "invalid_query",
+        "код": "lock_timeout",
         "быстрее секунды": true
       },
       "error": null,
@@ -75,6 +75,35 @@
       "log": [],
       "secret": [],
       "signals": []
+    },
+    {
+      "result": {
+        "одним оператором": "отменено пределом",
+        "maintain: удалено сессий": 300000,
+        "осталось истёкших": 0
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "syncTimeout: 10min": [
+          "Item"
+        ],
+        "syncTimeout: скоро": "invalid_data (api.limit_value)"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "Class"
+      ]
     },
     {
       "result": {
@@ -93,6 +122,6 @@
       "signals": []
     }
   ],
-  "output": "Шаг 1. Пределы по умолчанию\n{\n  \"idle_in_transaction_session_timeout\": \"120000\",\n  \"lock_timeout\": \"30000\",\n  \"statement_timeout\": \"60000\"\n}\n\nШаг 2. Свои пределы и долгий запрос\n{\n  \"настройки\": {\n    \"idle_in_transaction_session_timeout\": \"1000\",\n    \"lock_timeout\": \"300\",\n    \"statement_timeout\": \"1000\"\n  },\n  \"pg_sleep(3)\": {\n    \"итог\": \"57014\",\n    \"ms\": 1012\n  }\n}\n\nШаг 3. Ожидание блокировки\n{\n  \"итог\": \"55P03\",\n  \"ms\": 310\n}\n\nШаг 4. Брошенная транзакция\n{\n  \"фиксация\": \"tx_rolled_back\"\n}\n\nШаг 5. Агент MCP — свой предел короче\n{\n  \"отказ\": true,\n  \"код\": \"invalid_query\",\n  \"быстрее секунды\": true\n}\n\nШаг 6. timeouts: false — без пределов\n{\n  \"timeouts: false\": {},\n  \"снова по умолчанию\": {\n    \"idle_in_transaction_session_timeout\": \"120000\",\n    \"lock_timeout\": \"30000\",\n    \"statement_timeout\": \"60000\"\n  }\n}",
+  "output": "Шаг 1. Пределы по умолчанию\n{\n  \"idle_in_transaction_session_timeout\": \"120000\",\n  \"lock_timeout\": \"30000\",\n  \"statement_timeout\": \"60000\"\n}\n\nШаг 2. Свои пределы и долгий запрос\n{\n  \"настройки\": {\n    \"idle_in_transaction_session_timeout\": \"1000\",\n    \"lock_timeout\": \"300\",\n    \"statement_timeout\": \"1000\"\n  },\n  \"pg_sleep(3)\": {\n    \"итог\": \"timeout\",\n    \"ms\": 1013\n  }\n}\n\nШаг 3. Ожидание блокировки\n{\n  \"итог\": \"lock_timeout\",\n  \"ms\": 312\n}\n\nШаг 4. Брошенная транзакция\n{\n  \"фиксация\": \"tx_rolled_back\"\n}\n\nШаг 5. Агент MCP — свой предел короче\n{\n  \"отказ\": true,\n  \"код\": \"lock_timeout\",\n  \"быстрее секунды\": true\n}\n\nШаг 6. Обслуживание большой очереди — порциями\n{\n  \"одним оператором\": \"отменено пределом\",\n  \"maintain: удалено сессий\": 300000,\n  \"осталось истёкших\": 0\n}\n\nШаг 7. Запись моделей — со своим пределом\n{\n  \"syncTimeout: 10min\": [\n    \"Item\"\n  ],\n  \"syncTimeout: скоро\": \"invalid_data (api.limit_value)\"\n}\n\nШаг 8. timeouts: false — без пределов\n{\n  \"timeouts: false\": {},\n  \"снова по умолчанию\": {\n    \"idle_in_transaction_session_timeout\": \"120000\",\n    \"lock_timeout\": \"30000\",\n    \"statement_timeout\": \"60000\"\n  }\n}",
   "exitCode": 0
 }

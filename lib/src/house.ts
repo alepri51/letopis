@@ -11,7 +11,7 @@ import { openDb, roomOf, rootOnce, rootQuery, type ConnectOptions, type Db, type
 import type { StepFn } from './chain.js';
 import type { AnyModelLike, StepsOf } from './typed.js';
 import type { MaintainReport } from './admin.js';
-import { PASSWORD_MAX, base32Encode, dummyVerify, hashPassword, passwordOk, ttlGuard, ttlOf, verifyHash } from './auth.js';
+import { apiKeyParam, base32Encode, dummyVerify, hashPassword, passwordOk, passwordTooLong, secretParam, ttlGuard, ttlOf, verifyHash } from './auth.js';
 import { LetopisError, checkOptions, lerr, noExtraArgs, optionsArg, shown } from './errors.js';
 import { traced, type Log, type LogFields } from './log.js';
 import type { LogEventName, MsgKey } from './messages/index.js';
@@ -197,8 +197,12 @@ export interface House<M extends readonly AnyModelLike[] = readonly AnyModelLike
    * Ответ: аккаунт, сколько прописок снято, сколько строк перешло квартирам.
    */
   deleteAccount(account: string): Promise<{ account: string; memberships: number; owned: number }>;
-  /** Обслуживание: истёкшие и погашенные сессии, использованные и истёкшие коды, истёкшие приглашения. */
-  maintain(): Promise<MaintainReport>;
+  /**
+   * Обслуживание: истёкшие и погашенные сессии, использованные и истёкшие коды, истёкшие приглашения — порциями по 5000
+   * строк, каждая своей транзакцией. `timeout` — предел времени порции (по умолчанию без предела: пределы роли
+   * консьержа на обслуживание не действуют).
+   */
+  maintain(opts?: { timeout?: number | string }): Promise<MaintainReport>;
   close(): Promise<void>;
 }
 
@@ -419,7 +423,7 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
         only('changeContact');
         if (!ct || (code !== undefined && !str(code))) throw lerr('api.contact_form');
         if (code !== undefined) {
-          const v = (await run(`select ${S}.contact_confirm($1, $2, $3) as r`, [ct.kind, ct.address, code]))[0]?.r as
+          const v = (await run(`select ${S}.contact_confirm($1, $2, $3) as r`, [ct.kind, ct.address, secretParam(code)]))[0]?.r as
             { contact: ContactAddress } | null;
           if (!v) throw lerr('api.code_failed');
           return { contact: v.contact };
@@ -550,7 +554,7 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
       if (!ct || !str(key.password) || 'code' in key || (key.tenant !== undefined && !str(key.tenant))) throw lerr('api.key_form');
       // пароль длиннее предела не бывает верным (passwordOk) — отказ без scrypt, но попытка засчитана
       const rows = await q(`select cred, tenant, hash from ${S}.auth_password_get($1, $2)`, [ct.kind, ct.address]);
-      if ([...key.password].length > PASSWORD_MAX) return null;
+      if (passwordTooLong(key.password)) return null;
       // контакта нет — холостой scrypt: ответ не быстрее, чем на неверный пароль
       if (!rows.length) await dummyVerify(key.password);
       let cred: string | null = null;
@@ -576,7 +580,7 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
       if (!ct || !str(key.code) || (key.tenant !== undefined && !str(key.tenant))) throw lerr('api.key_form');
       const tenant = key.tenant === undefined ? null : await tenantId(key.tenant);
       const tok = token((await guard(q(`select ${S}.login_code($1, $2, $3, $4::uuid, $5::interval, $6) as r`,
-        [ct.kind, ct.address, key.code, tenant, ttl, key.totp ?? null])))[0]);
+        [ct.kind, ct.address, secretParam(key.code), tenant, ttl, key.totp ?? null])))[0]);
       // неверный код — тот же отказ, что у tenantsOf и changeContact: приложение показывает одно сообщение
       if (!tok) {
         logFail('open', 'OTP');
@@ -586,11 +590,11 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
     }
     if ('apiKey' in key) {
       if (!str(key.apiKey)) throw lerr('api.key_form');
-      return token((await guard(q(`select ${S}.login_apikey_for($1, $2::interval) as r`, [key.apiKey, ttl])))[0]);
+      return token((await guard(q(`select ${S}.login_apikey_for($1, $2::interval) as r`, [apiKeyParam(key.apiKey), ttl])))[0]);
     }
     if ('secret' in key) {
       if (!str(key.key) || !str(key.secret)) throw lerr('api.key_form');
-      return token((await guard(q(`select ${S}.login_keysecret($1, $2, $3::interval) as r`, [key.key, key.secret, ttl])))[0]);
+      return token((await guard(q(`select ${S}.login_keysecret($1, $2, $3::interval) as r`, [key.key, secretParam(key.secret), ttl])))[0]);
     }
     if ('external' in key) {
       if (!key.external || !str(key.external.kind) || !str(key.external.identifier)) throw lerr('api.key_form');
@@ -621,7 +625,7 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
       }
     }),
     invitation: (token) => tr(hlog, null, 'invitation', async () => {
-      const v = (await q(`select ${S}.invite_view($1) as v`, [String(token ?? '')]))[0]?.v as Invitation | null | undefined;
+      const v = (await q(`select ${S}.invite_view($1) as v`, [secretParam(String(token ?? ''))]))[0]?.v as Invitation | null | undefined;
       if (!v) throw lerr('api.invite_unknown');
       return { ...v, to: { kind: v.to.kind, address: maskAddress(v.to.address) } };
     }),
@@ -631,7 +635,8 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
       if (o?.password !== undefined && !str(o.password)) throw lerr('api.key_form');
       if (o?.password) passwordOk(o.password);
       const ttl = ttlOf(o?.ttl, 'accept') ?? '7 days';
-      const tok = String(token ?? '');
+      // токен — в базу хэшем (журнал сервера с параметрами запросов его не хранит)
+      const tok = secretParam(String(token ?? ''));
       // хэш — до транзакции: scrypt нового пароля не держит замки
       const hash = o?.password ? await hashPassword(o.password) : null;
       // приглашение и контакт — под замком до конца транзакции: проверка приглашения, сверка пароля с паролями других
@@ -683,7 +688,7 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
       const ct = contactOf(key, ['code']);
       if (!ct) throw lerr('api.contact_form');
       if (!str((key as { code?: unknown }).code)) throw lerr('api.key_form');
-      const v = (await q(`select ${S}.code_tenants($1, $2, $3) as r`, [ct.kind, ct.address, key.code]))[0]?.r as
+      const v = (await q(`select ${S}.code_tenants($1, $2, $3) as r`, [ct.kind, ct.address, secretParam(key.code)]))[0]?.r as
         { id: string; name: string }[] | null | undefined;
       if (!v) {
         logFail('tenantsOf', 'OTP');
@@ -710,7 +715,7 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
       const v = r.r as { account: string; memberships: number; owned: number };
       return { account: String(v.account), memberships: Number(v.memberships), owned: Number(v.owned) };
     }, (r) => ({ account: r.account, detail: { memberships: r.memberships, owned: r.owned } })),
-    maintain: () => root.maintain(),
+    maintain: (opts) => root.maintain(opts),
     close: () => root.close(),
   };
   // модули пакета (letopis/mcp) узнают консьержа: ему — свой отказ, а не «это не объект letopis»

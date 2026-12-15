@@ -2,7 +2,7 @@
  * Ключи на стороне Node: хэш пароля scrypt (база хранит готовый хэш, сверка — здесь, у консьержа), base32 и коды TOTP,
  * сроки ttl. Вход, приглашения и ключи жильца — house.ts; остальное хранят и проверяют функции базы (80-auth.sql).
  */
-import { createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { lerr } from './errors.js';
 import { shortIntervalMs } from './admin.js';
@@ -17,8 +17,28 @@ const KEYLEN = 32;
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 1024;
 
+/**
+ * Пароль длиннее предела: дешёвая проверка до раскладки на символы — в UTF-16 у символа не больше двух единиц, поэтому
+ * строка длиннее 2 × PASSWORD_MAX единиц заведомо длиннее предела и не раскладывается.
+ */
+export function passwordTooLong(password: string): boolean {
+  return password.length > PASSWORD_MAX && (password.length > 2 * PASSWORD_MAX || [...password].length > PASSWORD_MAX);
+}
+
+/**
+ * Секрет для параметра запроса — не сам секрет, а `sha256:<64 hex>` (база сверяет sha256 и принимает хэш, token_hash в
+ * 20-context.sql): журнал сервера с параметрами запросов (log_statement, auto_explain, pg_stat_statements с параметрами)
+ * не хранит токены приглашений, коды, секреты пар и ключи API. Код входа из 6–10 цифр хэш не прячет (его перебирают
+ * по хэшу за секунды), но код одноразовый, живёт минуты и ограничен попытками.
+ */
+export const secretParam = (v: string): string => `sha256:${createHash('sha256').update(v, 'utf8').digest('hex')}`;
+
+/** Ключ API для login_apikey: хэш и первые 12 знаков (префикс — не секрет: его показывает список ключей). */
+export const apiKeyParam = (key: string): string => `${secretParam(key)}:${[...key].slice(0, 12).join('')}`;
+
 /** Новый пароль подходит под требования, иначе invalid_data (access.password_policy). */
 export function passwordOk(password: string): void {
+  if (password.length > 2 * PASSWORD_MAX) throw lerr('access.password_policy', { min: PASSWORD_MIN, max: PASSWORD_MAX });
   const n = [...password].length;
   if (n < PASSWORD_MIN || n > PASSWORD_MAX) throw lerr('access.password_policy', { min: PASSWORD_MIN, max: PASSWORD_MAX });
 }

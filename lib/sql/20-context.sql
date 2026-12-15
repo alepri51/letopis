@@ -182,19 +182,24 @@ end $$;
 -- Вход по ключу API (APIKEY): префикс ищется в ident, ключ сверяется по sha256. Ключ консьержа открывает дом (сессия
 -- без квартиры), ключ жильца — свою квартиру, если он там прописан. Сессия помнит ключ (meta.cred): отзыв ключа гасит
 -- только его сессии. Вход и отзыв синхронизированы по строке ключа (for share). Нет такого ключа — null.
+-- p_key — ключ или `sha256:<64 hex>:<первые 12 знаков ключа>`: библиотека передаёт хэш с префиксом (префикс — не
+-- секрет, его показывает список ключей), и журнал сервера с параметрами запросов ключа не хранит.
 create or replace function @SCHEMA@.login_apikey(p_key text, p_ttl interval default interval '7 days') returns text
 language plpgsql volatile security definer
 set search_path = pg_catalog, @SCHEMA@, pg_temp
 as $$
 declare
   k record;
+  hashed boolean := coalesce(p_key, '') ~ '^sha256:[0-9a-f]{64}:';
+  v_hash bytea := case when hashed then decode(substr(p_key, 8, 64), 'hex') else sha256(convert_to(coalesce(p_key, ''), 'UTF8')) end;
+  v_prefix text := case when hashed then substr(p_key, 73) else left(coalesce(p_key, ''), 12) end;
 begin
   select s.id, s.account, s.tenant, coalesce(a.data->'categories' ? 'Service', false) as svc into k
   from @SCHEMA@.secret s
   join @SCHEMA@.entity a on a.id = s.account and a.class = 'Account' and a.tenant = '@SYSTEM@'::uuid
   where s.kind = 'APIKEY' and s.deleted_at is null
-    and casefold(s.ident) collate pg_unicode_fast = casefold(left(coalesce(p_key, ''), 12)) collate pg_unicode_fast
-    and s.material = sha256(convert_to(coalesce(p_key, ''), 'UTF8'))
+    and casefold(s.ident) collate pg_unicode_fast = casefold(v_prefix) collate pg_unicode_fast
+    and s.material = v_hash
     and (s.expires_at is null or s.expires_at > clock_timestamp())
     and coalesce((s.meta->>'enabled')::boolean, true)
     and coalesce((a.data->>'enabled')::boolean, true)
