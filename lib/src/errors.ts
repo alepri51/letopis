@@ -113,12 +113,31 @@ export class LetopisError extends Error {
 }
 
 /**
+ * Исходная ошибка для `err.cause`: у ошибки postgres.js — копия без значений параметров запроса (`parameters`, `args`,
+ * `types`; их postgres.js держит неперечисляемыми, но читаемыми): в параметрах бывают токены, ключи и данные строк, а
+ * ошибку приложение пишет в свой журнал. Код, текст, detail, hint, where, имена таблицы и ограничения и текст запроса —
+ * на месте. Остальное — как есть.
+ */
+export function safeCause(e: unknown): unknown {
+  if (!(e instanceof Error) || !Object.prototype.hasOwnProperty.call(e, 'parameters')) return e;
+  const copy = Object.create(Object.getPrototypeOf(e) as object) as Record<string, unknown>;
+  // с debug postgres.js делает parameters, args и types перечисляемыми — их не копируем и тогда
+  for (const k of Object.keys(e)) if (k !== 'parameters' && k !== 'args' && k !== 'types') copy[k] = (e as unknown as Record<string, unknown>)[k];
+  Object.defineProperties(copy, {
+    message: { value: e.message, enumerable: false, writable: true, configurable: true },
+    stack: { value: e.stack, enumerable: false, writable: true, configurable: true },
+    query: { value: (e as { query?: unknown }).query, enumerable: false, writable: true, configurable: true },
+  });
+  return copy;
+}
+
+/**
  * Ошибка по ключу каталога: код — из записи, текст — шаблон с параметрами (params.similar — похожие имена дописываются
- * сами); extra.detail — подробности (`err.detail`), extra.cause — исходная ошибка.
+ * сами); extra.detail — подробности (`err.detail`), extra.cause — исходная ошибка (без значений параметров, safeCause).
  */
 export function lerr(key: MsgKey, params?: Params, extra?: { detail?: unknown; cause?: unknown }): LetopisError {
   const e = new LetopisError(msgOf(key)?.code ?? 'invalid_query', lmsg(key, params), extra?.detail, { key, ...(params ? { params } : {}) });
-  return extra && 'cause' in extra ? Object.assign(e, { cause: extra.cause }) : e;
+  return extra && 'cause' in extra ? Object.assign(e, { cause: safeCause(extra.cause) }) : e;
 }
 
 // ---------------------------------------------------------------------------
@@ -304,7 +323,9 @@ export function isRowCheckDenied(e: unknown): boolean {
  * Ошибка базы → LetopisError (ValidationError для invalid_data с нарушениями) — для ошибок сырого SQL (`me.sql`,
  * `me.transaction()`): тот же код, ключ и подробности, что у цепочек. Подробности ошибки базы переходят в `detail`, ключ
  * каталога и параметры — в `key` и `params`, текст — русский; без ключа — текст базы. Значение не того типа (22P02) —
- * `invalid_query`. Повторяемый конфликт (40001, 40P01) и прочие ошибки возвращаются как есть.
+ * `invalid_query`. Отмена пределом времени (57014) — `timeout`, ожидание блокировки дольше предела (55P03) —
+ * `lock_timeout`. Повторяемый конфликт (40001, 40P01) и прочие ошибки возвращаются ошибкой postgres.js — копией без
+ * значений параметров запроса (safeCause): в них бывают токены, ключи и данные строк.
  */
 export function fromDbError(e: unknown): unknown {
   const err = e as { code?: string; message?: string; detail?: string; routine?: string };
@@ -315,6 +336,10 @@ export function fromDbError(e: unknown): unknown {
   // значение не того типа (22P02: «invalid input syntax for type uuid» и т. п.), которое не поймала проверка до запроса,
   // — ошибка letopis, а не сырая ошибка PostgreSQL; 40001 и 40P01 остаются как есть — на них держатся повторы
   if (err.code === '22P02') return lerr('api.db_bad_value', { text: err.message ?? '' }, { cause: e });
+  // предел времени оператора и ожидания блокировки — коды letopis: приложение отличает их от прочих ошибок базы, не
+  // разбирая SQLSTATE
+  if (err.code === '57014') return lerr('api.db_timeout', undefined, { cause: e });
+  if (err.code === '55P03') return lerr('api.db_lock_timeout', undefined, { cause: e });
   let name: string | undefined;
   let detail: unknown;
   if (err.code === 'XX000') {
@@ -326,7 +351,9 @@ export function fromDbError(e: unknown): unknown {
     name = LT_NAMES[err.code];
     if (name) detail = parseDetail(err.detail);
   }
-  if (!name) return e;
+  // прочие ошибки базы (40001, 40P01 — на них держатся повторы; ограничения, права, …) — как есть, но без значений
+  // параметров запроса
+  if (!name) return safeCause(e);
   // ключ каталога: в detail остаются поля места (p_detail), а ключ и параметры — в key и params
   let msg: { key: string; params: Params } | undefined;
   if (isObj(detail) && typeof detail.key === 'string') {
@@ -346,7 +373,7 @@ export function fromDbError(e: unknown): unknown {
     const list = issuesFromDb(issues);
     const v = new ValidationError(cls, list, msg);
     // текст — тот, что собрала база по шаблону записи, и первое нарушение
-    return Object.assign(v, { cause: e, ...(text ? { message: `letopis: invalid_data: ${text}${issuesSuffix(list)}` } : {}) });
+    return Object.assign(v, { cause: safeCause(e), ...(text ? { message: `letopis: invalid_data: ${text}${issuesSuffix(list)}` } : {}) });
   }
-  return Object.assign(new LetopisError(name, text, detail, msg), { cause: e });
+  return Object.assign(new LetopisError(name, text, detail, msg), { cause: safeCause(e) });
 }

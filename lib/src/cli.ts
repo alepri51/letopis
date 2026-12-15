@@ -2,9 +2,10 @@
 /**
  * CLI letopis: служебные команды дома — мастер-ключом (строка подключения администратора PostgreSQL) и именем дома.
  *
- *   letopis sync <модуль моделей> --dsn <мастер-ключ> --schema <дом> [--apply | --check]
+ *   letopis sync <модуль моделей> --dsn <мастер-ключ> --schema <дом> [--apply | --check] [--timeout <предел>]
  *     модели — общие классы дома (System), пишет их консьерж по пропуску из базы; --check — сухой прогон с кодом 1, если
- *     он нашёл изменения (создать или изменить); вместе с --apply — USAGE, код 2
+ *     он нашёл изменения (создать или изменить); вместе с --apply — USAGE, код 2; --timeout — предел времени транзакции
+ *     записи (по умолчанию без предела)
  *   letopis types --dsn … --schema … [--out types.d.ts] [--system]
  *     классы дома; --system — и системные классы движка (Class, Account, member, Resource, rule)
  *   letopis load <файлы NDJSON…> --dsn … --schema … --tenant <квартира> [--class C]
@@ -12,7 +13,8 @@
  *     [--with-history] [--agent <имя>]
  *     --initial — первая заливка: пустой дом, одна транзакция, индексы и триггеры — после загрузки; --with-history —
  *     каждая строка — версия объекта ($rev, $at, $op); --agent — исполнитель версий в журнале
- *   letopis maintain --dsn … --schema …
+ *   letopis maintain --dsn … --schema … [--timeout <предел>] — порциями; --timeout — предел времени порции (по умолчанию
+ *     без предела)
  *   letopis mcp --pass <пропуск> --api-key <ключ жильца> [--write] — сервер MCP по stdio от имени жильца; пропуск и ключ —
  *     ещё из LETOPIS_PASS и LETOPIS_KEY
  *   --log[=уровень] — у любой команды: события JSON-строками в stderr, уровень debug|info|warn|error|off, без значения —
@@ -33,17 +35,21 @@ import { lerr, lmsg } from './errors.js';
 import { stderrLog } from './log.js';
 import type { LogLevel, LogOptions } from './types.js';
 
-const USAGE = `letopis sync <модуль> --dsn <мастер-ключ> --schema <дом> [--apply | --check]
+const USAGE = `letopis sync <модуль> --dsn <мастер-ключ> --schema <дом> [--apply | --check] [--timeout <предел>]
 letopis types --dsn <мастер-ключ> --schema <дом> [--out <файл>] [--system]
 letopis load <файлы…> --dsn <мастер-ключ> --schema <дом> --tenant <квартира> [--class <Класс>]
   [--duplicates error|first|last] [--existing error|skip|update] [--commit-every <N>] [--initial]
   [--with-history] [--agent <имя>]
-letopis maintain --dsn <мастер-ключ> --schema <дом>
+letopis maintain --dsn <мастер-ключ> --schema <дом> [--timeout <предел>]
 letopis mcp --pass <пропуск> --api-key <ключ жильца> [--write]
   (или LETOPIS_PASS и LETOPIS_KEY; агент работает только как жилец)
 у любой команды: --log[=debug|info|warn|error|off] — события JSON-строками в stderr (без значения — info)
 (<мастер-ключ> — строка подключения администратора PostgreSQL, флаг --dsn или переменная LETOPIS_ADMIN_DSN;
- <дом> — имя дома из setup(): shop — это v2.shop)`;
+ <дом> — имя дома из setup(): shop — это v2.shop; <предел> — 30s, 5min, 1h или миллисекунды, 0 — без предела,
+ по умолчанию без предела)`;
+
+/** --timeout: число — миллисекунды, иначе строка как есть ('30s', '5min'); не задан — без предела. */
+const cliLimit = (v: string | undefined): number | string => (v === undefined ? 0 : /^\d+$/.test(v.trim()) ? Number(v) : v);
 
 /** Команды CLI: остальное — USAGE с кодом 2 ещё до подключения. */
 const COMMANDS = new Set(['sync', 'types', 'load', 'maintain', 'mcp']);
@@ -77,7 +83,7 @@ const OPTIONS = {
   apply: { type: 'boolean' }, out: { type: 'string' }, help: { type: 'boolean' },
   class: { type: 'string' }, duplicates: { type: 'string' }, existing: { type: 'string' }, 'commit-every': { type: 'string' },
   initial: { type: 'boolean' }, write: { type: 'boolean' }, system: { type: 'boolean' }, check: { type: 'boolean' },
-  'with-history': { type: 'boolean' }, agent: { type: 'string' },
+  'with-history': { type: 'boolean' }, agent: { type: 'string' }, timeout: { type: 'string' },
 } as const;
 
 /**
@@ -139,7 +145,7 @@ export async function main(argv: string[]): Promise<number> {
     const { connect } = await import('./house.js');
     const house = await connect(await conciergePass(values.dsn!, schema), { max: 2, listen: false, cache: false, ...log });
     try {
-      const r = await syncModels(await house.in(SYSTEM_ID) as never, models, { apply: values.apply });
+      const r = await syncModels(await house.in(SYSTEM_ID) as never, models, { apply: values.apply, timeout: cliLimit(values.timeout) });
       const counts = { created: r.created.length, updated: r.updated.length, unchanged: r.unchanged.length, skipped: r.skipped.length };
       console.log(lmsg(r.applied ? 'model.cli_sync_applied' : 'model.cli_sync_dry_run', counts));
       for (const [key, list] of [['model.cli_sync_list_create', r.created], ['model.cli_sync_list_update', r.updated], ['model.cli_sync_list_system', r.skipped]] as const) {
@@ -188,7 +194,7 @@ export async function main(argv: string[]): Promise<number> {
       return 0;
     }
     if (cmd === 'maintain') {
-      const r = await db.maintain();
+      const r = await db.maintain({ timeout: cliLimit(values.timeout) });
       console.log(JSON.stringify(r));
       return 0;
     }
@@ -257,7 +263,23 @@ function isMain(): boolean {
   }
 }
 
+/**
+ * Секреты из флагов (--pass, --api-key, --dsn) видны в списке процессов (ps, /proc/<pid>/cmdline), пока команда
+ * работает. Программа читает аргументы и сразу переписывает строку процесса (process.title на Linux занимает память
+ * исходных аргументов) — `letopis <команда>` без значений; надёжнее всего — окружение LETOPIS_PASS, LETOPIS_KEY,
+ * LETOPIS_ADMIN_DSN: тогда секретов в строке процесса нет и в первые миллисекунды.
+ */
+function hideSecretArgs(argv: string[]): void {
+  if (!argv.some((a) => /^--(pass|api-key|dsn)(=|$)/.test(a))) return;
+  try {
+    process.title = `letopis ${argv.find((a) => !a.startsWith('-')) ?? ''}`.trim();
+  } catch {
+    // строку процесса сменить нельзя — секреты остаются в ней; окружение — по документации
+  }
+}
+
 if (isMain()) {
+  hideSecretArgs(process.argv.slice(2));
   main(process.argv.slice(2)).then((code) => process.exit(code), (e) => {
     console.error((e as Error).message);
     const rows = (e as { detail?: { rows?: unknown[] } }).detail?.rows;

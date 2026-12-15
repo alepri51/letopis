@@ -1,7 +1,7 @@
 -- letopis — сессии и контекст запроса.
 -- Каждая операция библиотеки — транзакция, первые операторы которой выставляют letopis.token, у консьержа — ещё
 -- letopis.tenant (квартира, в которой он работает: db.in) и letopis.account (жилец, от имени которого он работает:
--- db.as), через set_config(…, true). Без настоящего токена настройки ничего не дают: сессия ищется по sha256 токена.
+-- db.as), через set_config(…, true). Без настоящего токена настройки ничего не дают: сессия ищется по хэшу токена (token_hash).
 --
 -- Кто есть кто:
 --   консьерж — аккаунт System с категорией Service; его сессия не привязана к квартире (tenant = System); он работает
@@ -30,6 +30,17 @@ begin
             and x.class = 'member' and x.tenant = p_tenant);
 end $$;
 
+-- Хэш секрета входа (токен сессии, ключ API, секрет пары, код, токен приглашения) — в два шага:
+--   H1 = sha256('letopis:secret:' || значение) — его передаёт библиотека (`sha256:<64 hex H1>`): журнал сервера с
+--        параметрами запросов значения не хранит; значение без префикса тоже принимается;
+--   H2 = sha256(H1) — его хранит secret.material, с ним сверяют все функции входа.
+-- Хранимое H2 на вход не подать: оно будет принято как H1 и не совпадёт со своим sha256, поэтому копия базы входа не
+-- даёт. Пишут material и сверяют его только через эту функцию.
+create or replace function @SCHEMA@.token_hash(p_tok text) returns bytea
+language sql immutable parallel safe
+return sha256(case when p_tok ~ '^sha256:[0-9a-f]{64}$' then decode(substr(p_tok, 8), 'hex')
+                   else sha256(convert_to('letopis:secret:' || coalesce(p_tok, ''), 'UTF8')) end);
+
 -- Контекст запроса: актор (аккаунт, от имени которого идёт работа), рабочая квартира, автор и агент версии, категории
 -- актора и его метки (roles) в квартире, сессия и консьерж (при работе от имени жильца). Только читает. Нет токена или
 -- сессии — пустой контекст; работа вне своей квартиры, без прописки и запрещённая подмена — ошибка: молча работать в
@@ -55,7 +66,7 @@ begin
   select x.id, x.account, x.tenant into s
   from @SCHEMA@.secret x
   where x.kind = 'SESSION' and x.deleted_at is null
-    and x.material = sha256(convert_to(tok, 'UTF8'))
+    and x.material = @SCHEMA@.token_hash(tok)
     and (x.expires_at is null or x.expires_at > clock_timestamp());
   if s.id is null then
     return;
@@ -143,8 +154,19 @@ begin
   return c.account is not null and c.service is null and coalesce('Service' = any (c.categories), false);
 end $$;
 
--- Новая сессия: 256 случайных бит, в базе — только sha256 токена. tenant — квартира ключа (у консьержа — System). В
--- meta — время и способы входа (без них не проверить «недавний вход»), кред, которым вошли.
+-- Предел жизни сессии по её meta: 30 дней от входа; у сессии ключа API или пары ключ + секрет — срок самого ключа (такую
+-- сессию процесс получает заново по ключу). Продление (session_refresh) за него не выходит.
+create or replace function @SCHEMA@.session_end(p_meta jsonb) returns timestamptz
+language sql stable
+set search_path = pg_catalog, @SCHEMA@, pg_temp
+return case
+  when coalesce(p_meta->'methods', '[]'::jsonb) ?| array['APIKEY', 'KEYSECRET']
+    then coalesce((select k.expires_at from @SCHEMA@.secret k where k.id = (p_meta->>'cred')::uuid), 'infinity'::timestamptz)
+  else coalesce((p_meta->>'login_at')::timestamptz, clock_timestamp()) + interval '30 days' end;
+
+-- Новая сессия: 256 случайных бит, в базе — только хэш токена (token_hash). tenant — квартира ключа (у консьержа — System). В
+-- meta — время и способы входа (без них не проверить «недавний вход»), кред, которым вошли. Срок без запросов (ttl) —
+-- не больше 30 дней.
 create or replace function @SCHEMA@.new_session(p_account uuid, p_tenant uuid, p_ttl interval, p_meta jsonb) returns text
 language plpgsql volatile security definer
 set search_path = pg_catalog, @SCHEMA@, pg_temp
@@ -152,29 +174,37 @@ as $$
 declare
   tok text := encode(@PGCRYPTO@.gen_random_bytes(32), 'hex');
 begin
+  if p_ttl > interval '30 days' then
+    perform @SCHEMA@.lt_fail('sql-access.session_ttl_max', jsonb_build_object('max', '30 days'));
+  end if;
   insert into @SCHEMA@.secret (account, tenant, kind, material, meta, expires_at)
-  values (p_account, coalesce(p_tenant, '@SYSTEM@'::uuid), 'SESSION', sha256(convert_to(tok, 'UTF8')),
+  values (p_account, coalesce(p_tenant, '@SYSTEM@'::uuid), 'SESSION', @SCHEMA@.token_hash(tok),
           coalesce(p_meta, '{}'::jsonb) || jsonb_build_object('login_at', clock_timestamp(), 'ttl', coalesce(p_ttl, interval '7 days')::text),
           clock_timestamp() + coalesce(p_ttl, interval '7 days'));
   return tok;
 end $$;
 
--- Вход по ключу API (APIKEY): префикс ищется в ident, ключ сверяется по sha256. Ключ консьержа открывает дом (сессия
+-- Вход по ключу API (APIKEY): префикс ищется в ident, ключ сверяется по хэшу (token_hash). Ключ консьержа открывает дом (сессия
 -- без квартиры), ключ жильца — свою квартиру, если он там прописан. Сессия помнит ключ (meta.cred): отзыв ключа гасит
 -- только его сессии. Вход и отзыв синхронизированы по строке ключа (for share). Нет такого ключа — null.
+-- p_key — ключ или `sha256:<64 hex>:<первые 12 знаков ключа>`: библиотека передаёт хэш с префиксом (префикс — не
+-- секрет, его показывает список ключей), и журнал сервера с параметрами запросов ключа не хранит.
 create or replace function @SCHEMA@.login_apikey(p_key text, p_ttl interval default interval '7 days') returns text
 language plpgsql volatile security definer
 set search_path = pg_catalog, @SCHEMA@, pg_temp
 as $$
 declare
   k record;
+  hashed boolean := coalesce(p_key, '') ~ '^sha256:[0-9a-f]{64}:';
+  v_hash bytea := @SCHEMA@.token_hash(case when hashed then left(p_key, 71) else coalesce(p_key, '') end);
+  v_prefix text := case when hashed then substr(p_key, 73) else left(coalesce(p_key, ''), 12) end;
 begin
   select s.id, s.account, s.tenant, coalesce(a.data->'categories' ? 'Service', false) as svc into k
   from @SCHEMA@.secret s
   join @SCHEMA@.entity a on a.id = s.account and a.class = 'Account' and a.tenant = '@SYSTEM@'::uuid
   where s.kind = 'APIKEY' and s.deleted_at is null
-    and casefold(s.ident) collate pg_unicode_fast = casefold(left(coalesce(p_key, ''), 12)) collate pg_unicode_fast
-    and s.material = sha256(convert_to(coalesce(p_key, ''), 'UTF8'))
+    and casefold(s.ident) collate pg_unicode_fast = casefold(v_prefix) collate pg_unicode_fast
+    and s.material = v_hash
     and (s.expires_at is null or s.expires_at > clock_timestamp())
     and coalesce((s.meta->>'enabled')::boolean, true)
     and coalesce((a.data->>'enabled')::boolean, true)
@@ -191,6 +221,8 @@ begin
     jsonb_build_object('methods', jsonb_build_array('APIKEY'), 'cred', k.id));
 end $$;
 
+alter function @SCHEMA@.token_hash(text) owner to @OWNER@;
+alter function @SCHEMA@.session_end(jsonb) owner to @OWNER@;
 alter function @SCHEMA@.tenant_ok(uuid) owner to @OWNER@;
 alter function @SCHEMA@.member_row(uuid, uuid) owner to @OWNER@;
 alter function @SCHEMA@.ctx() owner to @OWNER@;
@@ -199,7 +231,7 @@ alter function @SCHEMA@.ctx_account() owner to @OWNER@;
 alter function @SCHEMA@.ctx_is_service() owner to @OWNER@;
 alter function @SCHEMA@.new_session(uuid, uuid, interval, jsonb) owner to @OWNER@;
 alter function @SCHEMA@.login_apikey(text, interval) owner to @OWNER@;
-revoke all on function @SCHEMA@.tenant_ok(uuid), @SCHEMA@.member_row(uuid, uuid), @SCHEMA@.ctx(), @SCHEMA@.ctx_tenant(),
+revoke all on function @SCHEMA@.token_hash(text), @SCHEMA@.session_end(jsonb), @SCHEMA@.tenant_ok(uuid), @SCHEMA@.member_row(uuid, uuid), @SCHEMA@.ctx(), @SCHEMA@.ctx_tenant(),
   @SCHEMA@.ctx_account(), @SCHEMA@.ctx_is_service(), @SCHEMA@.new_session(uuid, uuid, interval, jsonb),
   @SCHEMA@.login_apikey(text, interval) from public;
 grant execute on function @SCHEMA@.ctx(), @SCHEMA@.ctx_tenant(), @SCHEMA@.ctx_account(),

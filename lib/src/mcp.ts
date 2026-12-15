@@ -30,6 +30,7 @@ import { describeModel } from './describe.js';
 import { LetopisError, checkOptions, lerr, lmsg, similar } from './errors.js';
 import { isHouse, internalsOf } from './internal.js';
 import { NOLOG } from './log.js';
+import { txLimits } from './tx.js';
 import { OPERATORS, opHint, or, type OpArg } from './ops.js';
 import type { Registry } from './registry.js';
 import { cursorOf } from './sql.js';
@@ -56,17 +57,23 @@ export interface McpOptions {
    * подсунули чужие инструкции, мог бы без подтверждения человека сменить метки прописки или выдать право.
    */
   allowAclWrite?: boolean;
+  /**
+   * Предел времени одного оператора SQL в вызове инструмента, мс (по умолчанию 10 000, от 100 до 300 000): запрос агента
+   * дольше предела отменяется (statement_timeout транзакции), ожидание блокировки — не дольше половины предела
+   * (lock_timeout). Пределы роли консьержа (`setup({ timeouts })`) действуют и здесь; этот — для агента короче.
+   */
+  timeoutMs?: number;
 }
 
 /** Все опции createMcpServer: неизвестная — invalid_data с похожими именами (checkOptions). */
 const MCP_OPTIONS = {
-  write: true, maxRows: true, maxBytes: true, allowAclWrite: true,
+  write: true, maxRows: true, maxBytes: true, allowAclWrite: true, timeoutMs: true,
 } satisfies Record<keyof McpOptions, true>;
 
 type Sdk = typeof import('@modelcontextprotocol/server');
 type Args = Record<string, unknown>;
 type ToolResult = CallToolResult | InputRequiredResult;
-interface Limits { write: boolean; maxRows: number; maxBytes: number; allowAclWrite: boolean }
+interface Limits { write: boolean; maxRows: number; maxBytes: number; allowAclWrite: boolean; timeoutMs: number }
 
 const VERSION = (createRequire(import.meta.url)('../package.json') as { version: string }).version;
 /** Причина каждой записи через MCP: версии показывают, что объект изменил агент. */
@@ -727,7 +734,7 @@ function limitsOf(opts: McpOptions): Limits {
     return v === true;
   };
   return { write: flag(opts.write, 'write'), maxRows: int(opts.maxRows, 100, 1, 10_000, 'maxRows'), maxBytes: int(opts.maxBytes, 50_000, 1_000, 50_000_000, 'maxBytes'),
-    allowAclWrite: flag(opts.allowAclWrite, 'allowAclWrite') };
+    allowAclWrite: flag(opts.allowAclWrite, 'allowAclWrite'), timeoutMs: int(opts.timeoutMs, 10_000, 100, 300_000, 'timeoutMs') };
 }
 
 /**
@@ -772,7 +779,9 @@ async function serve(db: Db, opts: McpOptions): Promise<McpServer> {
   const guard = (tool: string, fn: (a: Args, ctx: ServerContext) => ToolResult | Promise<ToolResult>) => async (args: unknown, ctx: ServerContext): Promise<ToolResult> => {
     const t0 = performance.now();
     try {
-      const r = await fn(isObj(args) ? args : {}, ctx);
+      // транзакции вызова — с пределами времени агента (tx.ts, txLimits)
+      const r = await txLimits.run({ statementMs: o.timeoutMs, lockMs: Math.max(50, Math.floor(o.timeoutMs / 2)) },
+        () => fn(isObj(args) ? args : {}, ctx));
       if (log.wants('mcp.call')) {
         log.emit('mcp.call', { op: tool, ms: performance.now() - t0, detail: { ok: !(r as unknown as { isError?: boolean }).isError } });
       }

@@ -18,7 +18,7 @@ const TITLES: Record<string, string> = {
   install: 'Установка', invites: 'Приглашения', auth: 'Вход и ключи', access: 'Квартиры и права',
   models: 'Модели', 'models/inside': 'Модели: что внутри', write: 'Запись', 'write/inside': 'Запись: что внутри',
   read: 'Чтение', delete: 'Удаление', 'delete/inside': 'Удаление: что внутри', money: 'Транзакции и деньги',
-  history: 'История', watch: 'Подписка', load: 'Загрузка', ops: 'Эксплуатация', logging: 'Логирование', mcp: 'MCP',
+  history: 'История', watch: 'Подписка', load: 'Загрузка', ops: 'Эксплуатация', security: 'Безопасность', logging: 'Логирование', mcp: 'MCP',
   errors: 'Ошибки', 'recipes/background': 'Фоновые задачи консьержа', 'recipes/undo': 'Отмена удаления',
 };
 /** Адрес страницы относительно pages/errors/: каталог главы — `../глава/`, страница внутри главы — `../глава/страница`. */

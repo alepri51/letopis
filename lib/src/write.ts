@@ -16,7 +16,7 @@
  * строка видна, но править нельзя — acl_denied; строки уже нет — target_not_found; номер версии
  * разошёлся со { rev } — conflict.
  */
-import { fromDbError, isRowCheckDenied, issuesFromDb, lerr, lmsg, LetopisError, ValidationError, type Params } from './errors.js';
+import { fromDbError, isRowCheckDenied, issuesFromDb, lerr, safeCause, lmsg, LetopisError, ValidationError, type Params } from './errors.js';
 import { isOp } from './ops.js';
 import type { ClassInfo, Registry } from './registry.js';
 import { accepts, buildRead, nextNodeKey, precheckStep, resolveHop, stepClasses, toRow, type AggSpec, type BuiltQuery, type ReadMode, type Step } from './sql.js';
@@ -312,7 +312,7 @@ export async function completeIssues(ctx: { schema: string; exec: Executor }, e:
   }
   if (!Array.isArray(raw) || !raw.length) return e;
   const v = e as ValidationError;
-  return Object.assign(new ValidationError(p.cls, issuesFromDb(raw), v.key ? { key: v.key, params: v.params } : undefined), { cause: e });
+  return Object.assign(new ValidationError(p.cls, issuesFromDb(raw), v.key ? { key: v.key, params: v.params } : undefined), { cause: safeCause(e) });
 }
 
 /**

@@ -16,6 +16,12 @@ export const sqlWrite = {
     code: 'internal',
     ru: 'строка-замок {name} не найдена',
   },
+  // 60-write.sql, house_key(): внутренняя ошибка (SQLSTATE XX000) — нет строки ключа дома (её ставит setup()); без
+  // ключа отметки шлюзов семейств и коды входа не выпускаются
+  'sql-write.house_key_missing': {
+    code: 'internal',
+    ru: 'нет ключа дома: повторите setup()',
+  },
   // 60-write.sql, триггеры вставки и правки, move_row: данные не проходят описание класса; detail.issues — нарушения
   'sql-write.invalid_data': {
     code: 'invalid_data',

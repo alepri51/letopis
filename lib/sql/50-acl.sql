@@ -93,6 +93,26 @@ begin
   return r;
 end $$;
 
+-- Наибольшая вложенность фигурных скобок маски.
+create or replace function @SCHEMA@.acl_mask_depth(p_mask text) returns int
+language plpgsql immutable parallel safe
+as $$
+declare
+  d int := 0;
+  m int := 0;
+  ch text;
+begin
+  foreach ch in array regexp_split_to_array(coalesce(p_mask, ''), '') loop
+    if ch = '{' then
+      d := d + 1;
+      m := greatest(m, d);
+    elsif ch = '}' then
+      d := greatest(d - 1, 0);
+    end if;
+  end loop;
+  return m;
+end $$;
+
 create or replace function @SCHEMA@.acl_mask_ok(p_mask text, p_value text) returns boolean
 language sql immutable parallel safe
 return p_value ~ ('^' || @SCHEMA@.acl_mask_re(p_mask) || '$');
@@ -799,6 +819,15 @@ begin
     return NEW;
   end if;
   if cls = 'Resource' then
+    -- маски шаблона — не длиннее 256 знаков и не глубже 8 вложенных фигурных скобок: маска превращается в регулярное выражение
+    -- (acl_mask_re), которое проверяется на каждой строке под правилом, и его цена должна быть ограничена
+    if TG_OP <> 'DELETE' and jsonb_typeof(NEW.data->'pattern') = 'object' then
+      for r in select e.value #>> '{}' from jsonb_each(NEW.data->'pattern') e where jsonb_typeof(e.value) = 'string' loop
+        if char_length(r) > 256 or @SCHEMA@.acl_mask_depth(r) > 8 then
+          perform @SCHEMA@.lt_fail('sql-access.mask_too_complex', jsonb_build_object('max', 256, 'depth', 8));
+        end if;
+      end loop;
+    end if;
     -- маску ресурса (группы или объекта правила) меняет и удаляет только тот, кто её завёл, или консьерж: иначе жилец с
     -- правом писать Resource переписал бы чужое правило через его ресурс. Пустая правка (upsert того же ресурса
     -- обёрткой acl) — не изменение
@@ -963,7 +992,7 @@ do $$
 declare f text;
 begin
   foreach f in array array[
-    'acl_mask_re(text)', 'acl_mask_ok(text, text)', 'acl_set_ok(jsonb, text[])', 'acl_group_ok(jsonb, text[], text[], boolean)',
+    'acl_mask_re(text)', 'acl_mask_depth(text)', 'acl_mask_ok(text, text)', 'acl_set_ok(jsonb, text[])', 'acl_group_ok(jsonb, text[], text[], boolean)',
     'acl_class_ok(jsonb, text[])', 'acl_endpoint_ok(jsonb, text)', 'acl_subst(jsonb, uuid, uuid)', 'acl_cond(jsonb, uuid, uuid)',
     'acl_leaves(jsonb)', 'acl_pick(jsonb, jsonb)',
     'acl_ok(text[], jsonb, text, uuid, uuid, uuid, text[], jsonb, jsonb)', 'acl_row_ok(jsonb, text, uuid, uuid, uuid, text[], jsonb, jsonb)', 'acl_rules(uuid, text[], text[], text, boolean)',

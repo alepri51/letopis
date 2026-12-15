@@ -98,6 +98,7 @@ export default defineConfig({
           { text: 'Подписка, кэш и сигналы', link: '/watch/' },
           { text: 'Массовая загрузка', link: '/load/' },
           { text: 'Эксплуатация', link: '/ops/' },
+          { text: 'Безопасность: пределы и сроки', link: '/security/' },
           { text: 'Логирование', link: '/logging/' },
           { text: 'ИИ-агенты: MCP', link: '/mcp/' },
           { text: 'Ошибки', link: '/errors/' },

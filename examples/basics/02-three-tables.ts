@@ -36,7 +36,7 @@ export default example({
         const anna = await db.open(annaKey);
         return admin.unsafe(
           `select s.kind, a.data->>'name' as account, t.data->>'name' as tenant,
-                  case when s.material = sha256(convert_to($1, 'UTF8')) then 'sha256 токена' else 'другое' end as material,
+                  case when s.material = "${schema}".token_hash($1) then 'sha256 токена' else 'другое' end as material,
                   s.expires_at is not null as expires
              from "${schema}".secret s
              join "${schema}".entity a on a.id = s.account

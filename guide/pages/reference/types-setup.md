@@ -63,7 +63,7 @@ interface DbCore {
   idOf(cls: string, key: Readonly<Record<string, unknown>>): string;
   refresh(): Promise<void>;
   flushSignals(): Promise<void>;
-  maintain(): Promise<MaintainReport>;
+  maintain(opts?: { timeout?: number | string }): Promise<MaintainReport>;
   watch(opts?: WatchOptions): Subscription;
   readonly cache: { clear(): void; stats(): CacheStats };
   entity(x: ChainRef | Row): Chain;
@@ -106,7 +106,7 @@ interface House<M extends readonly AnyModelLike[] = readonly AnyModelLike[]> {
   tenants(): Promise<{ id: string; name: string }[]>;
   contactOf(account: string): Promise<ContactAddress | null>;
   deleteAccount(account: string): Promise<{ account: string; memberships: number; owned: number }>;
-  maintain(): Promise<MaintainReport>;
+  maintain(opts?: { timeout?: number | string }): Promise<MaintainReport>;
   close(): Promise<void>;
 }
 ```
@@ -232,7 +232,7 @@ interface KeysApi {
   enrollTotp(a?: { issuer?: string; label?: string }): Promise<{ secret: string; uri: string }>;
   verifyTotp(code: string): Promise<boolean>;
   issueApiKey(a?: { name?: string; ttl?: string | number }): Promise<{ key: string; id: string }>;
-  issueKeySecret(a?: { name?: string }): Promise<{ key: string; secret: string; id: string }>;
+  issueKeySecret(a?: { name?: string; ttl?: string | number }): Promise<{ key: string; secret: string; id: string }>;
   link(a: { kind: string; identifier: string; meta?: Record<string, unknown> }): Promise<string>;
   revoke(id: string, opts?: { keepCurrent?: boolean }): Promise<boolean>;
 }
@@ -254,12 +254,13 @@ interface Letter { to: ContactAddress; message: LetterMessage }
 ```ts
 /**
  * Что почтальон должен доставить: invite — приглашение (token — ссылка: с ним зовут db.invitation и db.accept), code —
- * код входа (db.requestCode), contact — код смены контакта (me.changeContact).
+ * код входа (db.requestCode), contact — код смены контакта (me.changeContact). resent — повторная отправка того же
+ * действующего кода (запросов сверх частоты выпуска: новый код не выпускается, письмо можно пометить «повторно»).
  */
 type LetterMessage =
   | { kind: 'invite'; token: string; tenant: string; tenantName: string; roles: string[]; from?: InviteFrom; expiresAt: string }
-  | { kind: 'code'; code: string; expiresAt: string }
-  | { kind: 'contact'; code: string; expiresAt: string };
+  | { kind: 'code'; code: string; expiresAt: string; resent?: true }
+  | { kind: 'contact'; code: string; expiresAt: string; resent?: true };
 ```
 
 ## Postman {#type-postman}
@@ -351,6 +352,19 @@ interface SetupOptions extends LogOptions {
   rotate?: boolean;
   /** Сколько ждать базу, мс (по умолчанию 60 000). */
   waitTimeoutMs?: number;
+  /**
+   * Пределы времени роли консьержа (настройки роли PostgreSQL, действуют с нового соединения): оператор —
+   * `statement` (по умолчанию 60 с), ожидание блокировки — `lock` (30 с), транзакция без запросов — `idleInTransaction`
+   * (2 мин). Значение — миллисекунды числом или строка `'500ms'`, `'30s'`, `'5min'`, `'1h'`; 0 — без предела. Поле не
+   * задано — значение по умолчанию; `false` — снять все три. Применяются при каждом setup(); у PGlite их нет.
+   */
+  timeouts?: false | { statement?: number | string; lock?: number | string; idleInTransaction?: number | string };
+  /**
+   * Предел времени записи моделей `models` (statement_timeout и lock_timeout её транзакции): целое число миллисекунд или
+   * строка `'500ms'`, `'30s'`, `'5min'`, `'1h'`; 0 — без предела. По умолчанию — без предела: пределы роли консьержа
+   * (`timeouts`) на запись моделей не действуют — ужесточение класса проверяет все его строки.
+   */
+  syncTimeout?: number | string;
   /** Без сообщений в консоль. */
   quiet?: boolean;
 }

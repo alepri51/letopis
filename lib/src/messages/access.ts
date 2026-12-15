@@ -118,6 +118,12 @@ export const access = {
   },
   // auth.ts, ttlOf: срок ttl (open, accept, requestCode, invite, keys.issueApiKey, refreshSession) — не число секунд, не
   // короткая форма и не интервал PostgreSQL; where — вызов, value — как передан
+  // auth.ts, passwordOk (house.ts: keys.setPassword, accept с паролем): новый пароль короче min или длиннее max знаков
+  'access.password_policy': {
+    code: 'invalid_data',
+    ru: 'пароль — от {min} до {max} знаков',
+    hint: 'задать пароль подлиннее: фраза из нескольких слов запоминается легче набора символов',
+  },
   'access.bad_ttl': {
     code: 'invalid_data',
     ru: "{where}: ttl {value} — нужно число секунд, '15m' или интервал PostgreSQL '15 minutes'",

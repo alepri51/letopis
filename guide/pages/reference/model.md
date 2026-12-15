@@ -383,7 +383,11 @@ classNames(): string[]
 ### syncModels() {#export-syncmodels}
 
 ```ts
-syncModels(db: DbBase, models: readonly AnyModel[], opts?: { apply?: boolean }): Promise<SyncResult>
+syncModels(
+  db: DbBase,
+  models: readonly AnyModel[],
+  opts?: { apply?: boolean; timeout?: number | string },
+): Promise<SyncResult>
 ```
 
 **Импорт:** `import { syncModels } from 'letopis'`
@@ -398,8 +402,9 @@ syncModels(db: DbBase, models: readonly AnyModel[], opts?: { apply?: boolean }):
 |---|---|---|---|
 | `db` | `DbBase` | обязательный | Корень квартиры (`me`): классы пишутся в его квартиру, и другие квартиры их не видят. Общие для всех квартир классы — `setup(…, { models })` или `letopis sync`. |
 | `models` | `readonly AnyModel[]` | обязательный | Модели из `hub()` и `link()`. |
-| `opts` | `{ apply?: boolean }` | `{}` | Режим записи. |
+| `opts` | `{ apply?: boolean; timeout?: number \| string }` | `{}` | Режим записи. |
 | `opts.apply` | `boolean` | `false` | `true` — применить изменения; без него — сухой прогон. |
+| `opts.timeout` | `number \| string` | без предела | Предел времени транзакции записи (`statement_timeout` и `lock_timeout` на неё одну): миллисекунды числом или `'500ms'`, `'30s'`, `'5min'`, `'1h'`; 0 — без предела. Пределы роли консьержа на неё не действуют: ужесточение проверяет все строки класса. Неверное значение — `invalid_data` (`api.limit_value`). |
 
 **Возвращает:** `Promise<SyncResult>` ([SyncResult](./types-model#type-syncresult)) — Отчёт `{ applied, created, updated, unchanged, skipped, lost }`: применены ли изменения; имена созданных, изменённых и прежних классов; пропущенные классы System; правила `refine` и `superRefine` (путь и вид), которых нет в базе, — их проверяйте в приложении.
 
@@ -410,7 +415,7 @@ syncModels(db: DbBase, models: readonly AnyModel[], opts?: { apply?: boolean }):
 - `tightening_conflict` — ужесточению мешают существующие строки; какие именно — в поле `detail` ошибки.
 - `acl_denied` — нет права записывать классы; для ужесточения, смены предка, алиаса или `history` нужны права без условий на все строки класса и его потомков, а их нет.
 
-**Примеры:** [Несколько жильцов: owner, сотрудник и правила по ролям](../access/#пример-жильцы-роли-и-правила) · [Модель магазина: классы, концы, ключи](../models/#пример-модель-магазина) · [Проверка данных: база не примет неправильное](../models/#проверка-данных)
+**Примеры:** [Несколько жильцов: owner, сотрудник и правила по ролям](../access/#пример-жильцы-роли-и-правила) · [Модель магазина: классы, концы, ключи](../models/#пример-модель-магазина) · [Блокировки семейства: ужесточение класса квартиры не останавливает другие квартиры](../security/#блокировки-семеиства-классов-в-квартирах) · [Проверка данных: база не примет неправильное](../models/#проверка-данных)
 
 ### generateTypes() {#export-generatetypes}
 

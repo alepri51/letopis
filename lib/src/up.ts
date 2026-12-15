@@ -12,12 +12,14 @@ import { readFile, readdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
-import { createHash, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, pbkdf2Sync, randomBytes, scryptSync } from 'node:crypto';
 import postgres from 'postgres';
 import { DDL_REVISION, RESERVED_CLASS_NAMES, SCHEMA_VERSION, type LogOptions } from './types.js';
 import { makeLog, maskDsn, traceSql, traced, type Log } from './log.js';
 import { startPglite, type PgliteOptions, type PgliteServer } from './pglite.js';
 import { checkOptions, lerr, lmsg, type MsgKey } from './errors.js';
+import { tlsRisk } from './tls.js';
+import { limitMs } from './tx.js';
 import { sqlCatalog } from './messages/index.js';
 import { SIGNAL_MODES, type SignalMode } from './signals.js';
 
@@ -285,6 +287,13 @@ interface BuildOptions extends Omit<InstallOptions, 'schema' | 'upTo'>, LogOptio
   quiet?: boolean;
   /** Сколько ждать базу, мс (по умолчанию 60 000). */
   waitTimeoutMs?: number;
+  /**
+   * Пределы времени роли консьержа (настройки роли PostgreSQL, действуют с нового соединения): оператор —
+   * `statement` (по умолчанию 60 с), ожидание блокировки — `lock` (30 с), транзакция без запросов — `idleInTransaction`
+   * (2 мин). Значение — миллисекунды числом или строка `'500ms'`, `'30s'`, `'5min'`, `'1h'`; 0 — без предела. Поле не
+   * задано — значение по умолчанию; `false` — снять все три. Применяются при каждом setup(); у PGlite их нет.
+   */
+  timeouts?: false | { statement?: number | string; lock?: number | string; idleInTransaction?: number | string };
   /** PGlite — PostgreSQL прямо в процессе Node. */
   pglite?: boolean | PgliteOptions;
 }
@@ -460,6 +469,17 @@ async function build(opts: BuildOptions, lg: Log): Promise<BuildResult> {
  * Роли — объекты кластера: под той же блокировкой, что общая часть install(). Текст create/alter/grant собирает база
  * (`format` с `%I` и `%L`), поэтому кавычки в имени и пароле не ломают SQL. Возвращает строку подключения роли.
  */
+/** Проверочное значение SCRAM-SHA-256 пароля (RFC 5802, 7677) — его PostgreSQL принимает в PASSWORD вместо текста. */
+function scramVerifier(password: string): string {
+  const salt = randomBytes(16);
+  const iterations = 4096;
+  const salted = pbkdf2Sync(password, salt, iterations, 32, 'sha256');
+  const clientKey = createHmac('sha256', salted).update('Client Key').digest();
+  const storedKey = createHash('sha256').update(clientKey).digest();
+  const serverKey = createHmac('sha256', salted).update('Server Key').digest();
+  return `SCRAM-SHA-256$${iterations}:${salt.toString('base64')}$${storedKey.toString('base64')}:${serverKey.toString('base64')}`;
+}
+
 async function ensureLogin(sql: postgres.Sql, login: { user: string; password: string }, owner: string, app: string, dsn: string): Promise<string> {
   await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(hashtext('letopis'), hashtext('install'))`;
@@ -469,8 +489,10 @@ async function ensureLogin(sql: postgres.Sql, login: { user: string; password: s
     if (r?.privileged || login.user === owner || login.user === app) {
       throw lerr('boot.login_privileged', { user: login.user });
     }
+    // пароль уходит на сервер готовым проверочным значением SCRAM-SHA-256, а не открытым текстом: журнал сервера
+    // (log_statement) и pg_stat_statements не хранят пароль роли консьержа
     const verb = r ? 'alter role %I login password %L' : 'create role %I login password %L';
-    const [{ q }] = await tx`select format(${verb}::text, ${login.user}::text, ${login.password}::text) as q`;
+    const [{ q }] = await tx`select format(${verb}::text, ${login.user}::text, ${scramVerifier(login.password)}::text) as q`;
     await tx.unsafe(q as string);
     const [{ g, installer }] = await tx`select format('grant %I to %I', ${app}::text, ${login.user}::text) as g, current_user::text as installer`;
     // PostgreSQL 16+: выдать роль может только тот, у кого на неё ADMIN OPTION (или суперпользователь) — понятный отказ
@@ -507,6 +529,19 @@ export interface SetupOptions extends LogOptions {
   rotate?: boolean;
   /** Сколько ждать базу, мс (по умолчанию 60 000). */
   waitTimeoutMs?: number;
+  /**
+   * Пределы времени роли консьержа (настройки роли PostgreSQL, действуют с нового соединения): оператор —
+   * `statement` (по умолчанию 60 с), ожидание блокировки — `lock` (30 с), транзакция без запросов — `idleInTransaction`
+   * (2 мин). Значение — миллисекунды числом или строка `'500ms'`, `'30s'`, `'5min'`, `'1h'`; 0 — без предела. Поле не
+   * задано — значение по умолчанию; `false` — снять все три. Применяются при каждом setup(); у PGlite их нет.
+   */
+  timeouts?: false | { statement?: number | string; lock?: number | string; idleInTransaction?: number | string };
+  /**
+   * Предел времени записи моделей `models` (statement_timeout и lock_timeout её транзакции): целое число миллисекунд или
+   * строка `'500ms'`, `'30s'`, `'5min'`, `'1h'`; 0 — без предела. По умолчанию — без предела: пределы роли консьержа
+   * (`timeouts`) на запись моделей не действуют — ужесточение класса проверяет все его строки.
+   */
+  syncTimeout?: number | string;
   /** Без сообщений в консоль. */
   quiet?: boolean;
 }
@@ -529,8 +564,93 @@ export interface SetupResult {
 const DEMOLISH_OPTIONS = { quiet: true } as const;
 const SETUP_OPTIONS = {
   models: true, seeds: true, pglite: true, signals: true, defaultRule: true, rotate: true, waitTimeoutMs: true, quiet: true,
-  log: true, logLevel: true, redact: true,
+  timeouts: true, syncTimeout: true, log: true, logLevel: true, redact: true,
 } satisfies Record<keyof SetupOptions, true>;
+const TIMEOUT_FIELDS = { statement: true, lock: true, idleInTransaction: true } as const;
+
+/** Пределы времени роли консьержа по умолчанию (setup({ timeouts })). */
+const DEFAULT_TIMEOUTS = { statement: '60s', lock: '30s', idleInTransaction: '2min' } as const;
+
+/**
+ * setup({ timeouts }) → значения настроек роли: statement_timeout, lock_timeout, idle_in_transaction_session_timeout
+ * (null — снять). Неверное значение — invalid_data (boot.setup_timeout).
+ */
+function timeoutsOf(t: SetupOptions['timeouts']): Record<string, string | null> {
+  const names = { statement: 'statement_timeout', lock: 'lock_timeout', idleInTransaction: 'idle_in_transaction_session_timeout' } as const;
+  if (t === false) return { statement_timeout: null, lock_timeout: null, idle_in_transaction_session_timeout: null };
+  if (t !== undefined && (t === null || typeof t !== 'object' || Array.isArray(t))) {
+    throw lerr('boot.setup_timeout', { name: 'timeouts', value: JSON.stringify(t) ?? String(t) });
+  }
+  checkOptions('setup.timeouts', t ?? {}, TIMEOUT_FIELDS);
+  const out: Record<string, string | null> = {};
+  for (const k of Object.keys(names) as (keyof typeof names)[]) {
+    const v = t?.[k] ?? DEFAULT_TIMEOUTS[k];
+    const ms = limitMs(v);
+    if (ms === null) throw lerr('boot.setup_timeout', { name: k, value: JSON.stringify(v) ?? String(v) });
+    out[names[k]] = String(ms);
+  }
+  return out;
+}
+
+/**
+ * Пределы времени роли консьержа — настройками роли (alter role … set): действуют на каждое новое соединение пропуска,
+ * и запрос, который приложение забыло ограничить, не держит соединение и блокировки бесконечно.
+ */
+async function applyTimeouts(sql: postgres.Sql, role: string, values: Record<string, string | null>): Promise<void> {
+  for (const [name, value] of Object.entries(values)) {
+    const [{ q }] = value === null
+      ? await sql`select format('alter role %I reset %I', ${role}::text, ${name}::text) as q`
+      : await sql`select format('alter role %I set %I = %L', ${role}::text, ${name}::text, ${value}::text) as q`;
+    await sql.unsafe(q as string);
+  }
+}
+
+/**
+ * Пропуск консьержа хранится в доме зашифрованным (AES-256-GCM) ключом из пароля мастер-ключа (scrypt): копия базы
+ * без мастер-ключа пропуска не открывает, а повторный setup() тем же мастер-ключом отдаёт тот же пропуск. В строке
+ * мастер-ключа и в PGPASSWORD пароля нет — пропуск хранится как есть (setup предупреждает); у PGlite — тоже как есть.
+ */
+const SEALED = 'letopis-sealed:v1:';
+
+function adminSecret(adminDsn: string): string | null {
+  let pw = '';
+  try {
+    pw = decodeURIComponent(new URL(adminDsn).password);
+  } catch {
+    pw = '';
+  }
+  return pw || process.env.PGPASSWORD || null;
+}
+
+function sealKey(secret: string, salt: Buffer, schema: string): Buffer {
+  return scryptSync(secret, Buffer.concat([salt, Buffer.from(`letopis:pass:${schema}`, 'utf8')]), 32, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+}
+
+function sealPass(pass: string, secret: string, schema: string): string {
+  const salt = randomBytes(16);
+  const iv = randomBytes(12);
+  const c = createCipheriv('aes-256-gcm', sealKey(secret, salt, schema), iv);
+  c.setAAD(Buffer.from(schema, 'utf8'));
+  const ct = Buffer.concat([c.update(pass, 'utf8'), c.final()]);
+  return SEALED + [salt, iv, c.getAuthTag(), ct].map((b) => b.toString('base64')).join(':');
+}
+
+/** Расшифровать пропуск; null — другой мастер-ключ (или нет пароля), открыть нельзя. Не зашифрован — как есть. */
+function unsealPass(stored: string, secret: string | null, schema: string): string | null {
+  if (!stored.startsWith(SEALED)) return stored;
+  if (!secret) return null;
+  const [salt, iv, tag, ct] = stored.slice(SEALED.length).split(':').map((x) => Buffer.from(x, 'base64'));
+  try {
+    // метка подлинности — ровно 16 байт: короткую метку GCM без authTagLength принял бы (подделка дешевле)
+    if (!salt || !iv || !ct || !tag || tag.length !== 16) return null;
+    const d = createDecipheriv('aes-256-gcm', sealKey(secret, salt, schema), iv, { authTagLength: 16 });
+    d.setAAD(Buffer.from(schema, 'utf8'));
+    d.setAuthTag(tag);
+    return Buffer.concat([d.update(ct), d.final()]).toString('utf8');
+  } catch {
+    return null;
+  }
+}
 
 /** Роль дома: `<префикс><имя>`, длинное имя — хэш (не длиннее 63 байт). */
 const houseRole = (prefix: string, name: string): string => {
@@ -630,6 +750,11 @@ async function refuseHouseElsewhere(adminDsn: string, schema: string, app: strin
 
 /** setup() после проверки опций; role — роль консьержа, app — служебная роль дома (install({ app })). */
 async function setupCore(adminDsn: string, schema: string, role: string, app: string, opts: SetupOptions, lg: Log): Promise<SetupResult> {
+  // пределы времени — до наката: неверное значение отказывает раньше любых изменений
+  const timeouts = timeoutsOf(opts.timeouts);
+  if (opts.syncTimeout !== undefined && limitMs(opts.syncTimeout) === null) {
+    throw lerr('api.limit_value', { where: 'setup', name: 'syncTimeout', value: JSON.stringify(opts.syncTimeout) ?? String(opts.syncTimeout) });
+  }
   if (!opts.pglite) await refuseHouseElsewhere(adminDsn, schema, app);
   const r = await build({
     ...(opts.pglite ? { pglite: opts.pglite } : { dsn: adminDsn }), schema, app,
@@ -651,7 +776,11 @@ async function setupCore(adminDsn: string, schema: string, role: string, app: st
     }) as Promise<T>;
     if (lock) await lock`select pg_advisory_lock(hashtext('letopis'), hashtext(${`${schema}:pass`}))`;
     const stored = (await asOwner((tx) => tx.unsafe(`select ${S}.concierge_pass() as p`)))[0]?.p as string | null;
-    let pass = stored;
+    const secret = r.pglite ? null : adminSecret(adminDsn);
+    let pass = stored === null ? null : unsealPass(stored, secret, schema);
+    // пропуск зашифрован другим мастер-ключом (сменили пароль администратора): тот же пропуск не открыть — новый только
+    // по явному rotate, иначе экземпляры приложения с прежним пропуском молча потеряли бы доступ
+    if (stored !== null && pass === null && !opts.rotate) throw lerr('boot.pass_sealed', { schema });
     if (pass && r.pglite) {
       // PGlite слушает новый порт при каждом запуске: пропуск — по нынешней строке подключения с прежним ключом
       const key = new URL(pass).searchParams.get('letopis_key');
@@ -664,13 +793,20 @@ async function setupCore(adminDsn: string, schema: string, role: string, app: st
       await asOwner((tx) => tx.unsafe(`select ${S}.bootstrap_service($1)`, [key]));
       const loginDsn = r.pglite ? dsn : await ensureLogin(sql, { user: role, password: randomBytes(24).toString('hex') }, owner, r.app, dsn);
       pass = makePass(loginDsn, schema, key, Boolean(r.pglite));
-      await asOwner((tx) => tx.unsafe(`select ${S}.concierge_pass($1, $2)`, [pass, key]));
+      await asOwner((tx) => tx.unsafe(`select ${S}.concierge_pass($1, $2)`, [secret ? sealPass(pass!, secret, schema) : pass, key]));
+    } else if (secret && stored !== null && !stored.startsWith(SEALED)) {
+      // пропуск дома, записанный открытым текстом, — зашифровать тем же мастер-ключом (сам пропуск не меняется)
+      await asOwner((tx) => tx.unsafe(`select ${S}.concierge_pass($1)`, [sealPass(pass!, secret, schema)]));
     }
     // пропуск записан — блокировку дома отпустить (конец сеанса соединения): модели и правило по умолчанию идемпотентны
     if (lock) await lock.end({ timeout: 5 });
     if (opts.defaultRule) await asOwner((tx) => tx.unsafe(`select ${S}.acl_set_default($1)`, [opts.defaultRule === 'allow' ? 'allow' : 'deny']));
     const warnings = [...r.warnings];
     if (r.pglite) warnings.push(lmsg('boot.pglite_no_rls'));
+    if (!r.pglite && !secret) warnings.push(lmsg('boot.pass_unsealed'));
+    const tls = r.pglite ? null : tlsRisk(adminDsn);
+    if (tls) warnings.push(lmsg('api.connect_tls', tls));
+    if (!r.pglite) await applyTimeouts(sql, role, timeouts);
     let models: import('./sync.js').SyncResult | undefined;
     if (opts.models?.length) {
       // модели — общие классы дома (System): их пишет консьерж. Своё соединение — закрыть до него: у PGlite соединение
@@ -681,7 +817,7 @@ async function setupCore(adminDsn: string, schema: string, role: string, app: st
       const house = await connect(pass!, { listen: false, cache: false, ...(r.pglite ? { max: 1 } : {}) });
       try {
         const sys = await house.in(SYSTEM_ID);
-        models = await syncModels(sys as never, opts.models, { apply: true });
+        models = await syncModels(sys as never, opts.models, { apply: true, timeout: opts.syncTimeout ?? 0 });
       } finally {
         await house.close();
       }
@@ -714,7 +850,9 @@ export async function conciergePass(adminDsn: string, schema: string): Promise<s
       return (r?.p as string | null) ?? null;
     });
     if (!pass) throw lerr('boot.no_pass', { schema });
-    return pass;
+    const open = unsealPass(pass, adminSecret(adminDsn), schema);
+    if (!open) throw lerr('boot.pass_sealed', { schema });
+    return open;
   } finally {
     await sql.end({ timeout: 5 });
   }

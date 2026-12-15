@@ -1,0 +1,230 @@
+{
+  "id": "security/03-login-limits",
+  "initial": {
+    "entity": [],
+    "log": [],
+    "secret": []
+  },
+  "steps": [
+    {
+      "result": {
+        "кратко": "invalid_data (access.password_policy)",
+        "Ромашка-Весна-2026": "задан"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": [
+        {
+          "kind": "APIKEY",
+          "дней": 365
+        },
+        {
+          "kind": "KEYSECRET",
+          "дней": 365
+        }
+      ],
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "ttl 31 день": "invalid_data (sql-access.session_ttl_max)",
+        "продление после 30 дней": "не продлена",
+        "дальше": "no_session (sql-access.no_session)"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "Анна, 5 неверных": [
+          "auth_failed (api.auth_failed)",
+          "auth_failed (api.auth_failed)",
+          "auth_failed (api.auth_failed)",
+          "auth_failed (api.auth_failed)",
+          "auth_failed (api.auth_failed)"
+        ],
+        "Анна, верный шестым": {
+          "code": "auth_failed",
+          "key": "sql-access.auth_throttled",
+          "до": "есть"
+        },
+        "Анна, вход кодом": "вошла",
+        "несуществующий, 6 попыток": [
+          "auth_failed (api.auth_failed)",
+          "auth_failed (api.auth_failed)",
+          "auth_failed (api.auth_failed)",
+          "auth_failed (api.auth_failed)",
+          "auth_failed (api.auth_failed)",
+          "auth_failed (sql-access.auth_throttled)"
+        ],
+        "строк счётчика у несуществующего": 1
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "дошли до сверки (api.auth_failed)": 5,
+        "отказ счётчиком (sql-access.auth_throttled)": 7
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "member"
+      ]
+    },
+    {
+      "result": {
+        "запросы кода": [
+          "выдан",
+          "выдан",
+          "выдан",
+          "выдан",
+          "выдан",
+          "выдан"
+        ],
+        "неверные коды": {
+          "всего": 10,
+          "ответы": [
+            "auth_failed (api.code_failed)"
+          ]
+        },
+        "писем Борису": 6,
+        "последнее — повтор того же кода": true,
+        "Борис, код из последнего письма": "вошла",
+        "Борис, пароль": "вошла"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "member"
+      ]
+    },
+    {
+      "result": {
+        "фактор включён": true,
+        "без кода приложения": "auth_failed (api.totp_required)",
+        "неверный код приложения": "auth_failed (api.code_failed)",
+        "верный код приложения": "вошла"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "member"
+      ]
+    },
+    {
+      "result": {
+        "Анна, запросы 2–6": [
+          "выдан",
+          "выдан",
+          "выдан",
+          "выдан",
+          "выдан"
+        ],
+        "Анна, письма": [
+          "новый код",
+          "новый код",
+          "новый код",
+          "новый код",
+          "повтор"
+        ],
+        "повтор — тот же код": true,
+        "несуществующий, 6 запросов": [
+          "выдан",
+          "выдан",
+          "выдан",
+          "выдан",
+          "выдан",
+          "выдан"
+        ],
+        "писем несуществующему": 0
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "Борис, 6 запросов": [
+          "код отправлен",
+          "код отправлен",
+          "код отправлен",
+          "код отправлен",
+          "код отправлен",
+          "код отправлен"
+        ],
+        "Дина, 6 запросов": [
+          "код отправлен",
+          "код отправлен",
+          "код отправлен",
+          "код отправлен",
+          "код отправлен",
+          "код отправлен"
+        ],
+        "последнее письмо — повтор": true,
+        "Дина подтверждает": "dina.new@romashka.ru"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "member"
+      ]
+    },
+    {
+      "result": {
+        "неверных": [
+          "auth_failed (api.auth_failed)",
+          "auth_failed (api.auth_failed)",
+          "auth_failed (api.auth_failed)",
+          "auth_failed (api.auth_failed)",
+          "auth_failed (api.auth_failed)",
+          "auth_failed (api.auth_failed)"
+        ],
+        "верный седьмым": "вошла"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    }
+  ],
+  "output": "Шаг 1. Новый пароль — от 8 знаков\n{\n  \"кратко\": \"invalid_data (access.password_policy)\",\n  \"Ромашка-Весна-2026\": \"задан\"\n}\n\nШаг 2. Сроки ключей по умолчанию — 365 дней\n[\n  {\n    \"kind\": \"APIKEY\",\n    \"дней\": 365\n  },\n  {\n    \"kind\": \"KEYSECRET\",\n    \"дней\": 365\n  }\n]\n\nШаг 3. Срок сессии — не больше 30 дней\n{\n  \"ttl 31 день\": \"invalid_data (sql-access.session_ttl_max)\",\n  \"продление после 30 дней\": \"не продлена\",\n  \"дальше\": \"no_session (sql-access.no_session)\"\n}\n\nШаг 4. Неверные пароли подряд\n{\n  \"Анна, 5 неверных\": [\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\"\n  ],\n  \"Анна, верный шестым\": {\n    \"code\": \"auth_failed\",\n    \"key\": \"sql-access.auth_throttled\",\n    \"до\": \"есть\"\n  },\n  \"Анна, вход кодом\": \"вошла\",\n  \"несуществующий, 6 попыток\": [\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (sql-access.auth_throttled)\"\n  ],\n  \"строк счётчика у несуществующего\": 1\n}\n\nШаг 5. Неверные пароли одновременно\n{\n  \"дошли до сверки (api.auth_failed)\": 5,\n  \"отказ счётчиком (sql-access.auth_throttled)\": 7\n}\n\nШаг 6. Чужие запросы и неверные коды не запирают вход кодом\n{\n  \"запросы кода\": [\n    \"выдан\",\n    \"выдан\",\n    \"выдан\",\n    \"выдан\",\n    \"выдан\",\n    \"выдан\"\n  ],\n  \"неверные коды\": {\n    \"всего\": 10,\n    \"ответы\": [\n      \"auth_failed (api.code_failed)\"\n    ]\n  },\n  \"писем Борису\": 6,\n  \"последнее — повтор того же кода\": true,\n  \"Борис, код из последнего письма\": \"вошла\",\n  \"Борис, пароль\": \"вошла\"\n}\n\nШаг 7. Код из письма и неверный код приложения\n{\n  \"фактор включён\": true,\n  \"без кода приложения\": \"auth_failed (api.totp_required)\",\n  \"неверный код приложения\": \"auth_failed (api.code_failed)\",\n  \"верный код приложения\": \"вошла\"\n}\n\nШаг 8. Частота новых кодов на контакт\n{\n  \"Анна, запросы 2–6\": [\n    \"выдан\",\n    \"выдан\",\n    \"выдан\",\n    \"выдан\",\n    \"выдан\"\n  ],\n  \"Анна, письма\": [\n    \"новый код\",\n    \"новый код\",\n    \"новый код\",\n    \"новый код\",\n    \"повтор\"\n  ],\n  \"повтор — тот же код\": true,\n  \"несуществующий, 6 запросов\": [\n    \"выдан\",\n    \"выдан\",\n    \"выдан\",\n    \"выдан\",\n    \"выдан\",\n    \"выдан\"\n  ],\n  \"писем несуществующему\": 0\n}\n\nШаг 9. Смена контакта: частые запросы на один адрес\n{\n  \"Борис, 6 запросов\": [\n    \"код отправлен\",\n    \"код отправлен\",\n    \"код отправлен\",\n    \"код отправлен\",\n    \"код отправлен\",\n    \"код отправлен\"\n  ],\n  \"Дина, 6 запросов\": [\n    \"код отправлен\",\n    \"код отправлен\",\n    \"код отправлен\",\n    \"код отправлен\",\n    \"код отправлен\",\n    \"код отправлен\"\n  ],\n  \"последнее письмо — повтор\": true,\n  \"Дина подтверждает\": \"dina.new@romashka.ru\"\n}\n\nШаг 10. Неверные секреты пары ключ + секрет\n{\n  \"неверных\": [\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\",\n    \"auth_failed (api.auth_failed)\"\n  ],\n  \"верный седьмым\": \"вошла\"\n}",
+  "exitCode": 0
+}

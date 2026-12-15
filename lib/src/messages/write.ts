@@ -292,6 +292,13 @@ export const write = {
     code: 'tx_rolled_back',
     ru: 'commit: PostgreSQL откатил транзакцию (в ней была ошибка)',
   },
+  // tx.ts: в транзакции me.begin() дольше предела роли (idle_in_transaction_session_timeout) не было запросов — сервер
+  // её закрыл и откатил; seconds — предел
+  'write.tx_idle_closed': {
+    code: 'tx_rolled_back',
+    ru: 'транзакция откатана: в ней не было запросов дольше {seconds} с — сервер закрыл её по пределу роли',
+    hint: 'не держать me.begin() открытой между запросами дольше предела (setup({ timeouts: { idleInTransaction } })): долгую работу — до begin() или после commit()',
+  },
   // load.ts — загрузчик db.load()
   // Issues.fail(): загрузка отменена, первое нарушение (message — его текст); код ошибки — код этого нарушения
   // (detail.rows[0].code), а не записи: место строит LetopisError с ключом, как fromDbError

@@ -4,6 +4,8 @@
  * подключение мастер-ключом. Публичная точка входа пакета — index.ts.
  */
 import postgres from 'postgres';
+import { tlsRisk } from './tls.js';
+import { apiKeyParam } from './auth.js';
 import { LetopisError, badArg, checkOptions, fromDbError, lerr, lwarn, noExtraArgs, optionsArg, warnText } from './errors.js';
 import { guarded, instrument, makeLog, maskDsn, nextTx, safeErrorText, sqlText, traceSql, traced, type Log } from './log.js';
 import { Registry } from './registry.js';
@@ -114,9 +116,10 @@ export interface DbCore {
   /**
    * Обслуживание: истёкшие и погашенные сессии, одноразовые коды, истёкшие приглашения, строки-замки удалённых классов,
    * очередь сигналов. У консьержа — `db.maintain()`, у служебного подключения мастер-ключом — CLI `letopis maintain`; у
-   * корня квартиры метода нет.
+   * корня квартиры метода нет. Удаления — порциями по 5000 строк, каждая своей транзакцией; `timeout` — предел времени
+   * порции (по умолчанию без предела: пределы роли консьержа на обслуживание не действуют).
    */
-  maintain(): Promise<MaintainReport>;
+  maintain(opts?: { timeout?: number | string }): Promise<MaintainReport>;
   /** Подписка по курсору: `for await (const ev of me.watch({ from })) …`; `sub.cursor` — откуда продолжить. */
   watch(opts?: WatchOptions): Subscription;
   /** Кэш результатов подключения. */
@@ -346,7 +349,7 @@ function makeDb(sh: Shared, scope: Scope, raw: Executor, owner?: string, tx?: Ex
       noExtraArgs('me.flushSignals()', a, 0);
       return sh.notifier.flush();
     },
-    maintain: () => traced(log, 'maintain', { op: 'maintain' }, () => runMaintain(adm), (r) => ({ detail: { ...r } })),
+    maintain: (opts?: { timeout?: number | string }) => traced(log, 'maintain', { op: 'maintain' }, () => runMaintain(adm, opts), (r) => ({ detail: { ...r } })),
     watch: (o = {}, ...more: unknown[]) => guarded(log, { op: 'watch' }, () => {
       noExtraArgs(WATCH_CALL, more, 0);
       // опции не объектом (строка, число, null) — отказ, а не подписка «как без опций»
@@ -553,6 +556,10 @@ async function open(opts: ConnectOptions, base: Log, info: Record<string, unknow
   if (kv !== undefined && (typeof kv !== 'string' || kv.trim() === '')) {
     throw lerr('api.connect_empty_credential', { name: 'apiKey', value: kv === null ? 'null' : typeof kv === 'string' ? `'${kv}'` : typeof kv });
   }
+  // сервер не на этой машине, а TLS с проверкой сертификата строка подключения не требует — предупреждение (один раз на
+  // сервер и режим)
+  const tls = tlsRisk(opts.dsn);
+  if (tls) lwarn('api.connect_tls', tls, { log: base, once: `tls:${tls.host}:${tls.mode}` });
   // timestamptz — строкой: Date в JS режет микросекунды, а на них держатся asOf и курсоры по времени
   const types = { timestamptz: { to: 1184, from: [1184], serialize: (v: unknown) => (v instanceof Date ? v.toISOString() : v), parse: (v: string) => v } };
   // порог debug — каждый запрос пула даёт событие sql (traceSql); иначе пул как есть
@@ -588,7 +595,7 @@ async function open(opts: ConnectOptions, base: Log, info: Record<string, unknow
     let token: string | null = null;
     const apiKey = opts.apiKey;
     if (apiKey) {
-      const [r] = await sql.unsafe(`select ${S}.login_apikey($1) as t`, [apiKey]).catch((e: unknown) => {
+      const [r] = await sql.unsafe(`select ${S}.login_apikey($1) as t`, [apiKeyParam(apiKey)]).catch((e: unknown) => {
         throw fromDbError(e);
       });
       token = (r?.t as string | null) ?? null;
@@ -631,7 +638,7 @@ async function open(opts: ConnectOptions, base: Log, info: Record<string, unknow
     if (apiKey) {
       let renewing: Promise<string | null> | null = null;
       const exchange = async (): Promise<string | null> => {
-        const [r] = await sql.unsafe(`select ${S}.login_apikey($1) as t`, [apiKey]);
+        const [r] = await sql.unsafe(`select ${S}.login_apikey($1) as t`, [apiKeyParam(apiKey)]);
         return r?.t ? String(r.t) : null;
       };
       ctx.renew = async (failed) => {

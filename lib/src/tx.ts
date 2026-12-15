@@ -22,6 +22,8 @@
  * 100 мс) отправляет одной транзакцией без данных: такая фиксация не ждёт диск и не задерживает чужие
  * записи. Неотправленное (ошибка отправки) остаётся в очереди до следующего интервала.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { secretParam } from './token-hash.js';
 import type postgres from 'postgres';
 import { LetopisError, fromDbError, lerr, lmsg } from './errors.js';
 import { NOLOG, type Log } from './log.js';
@@ -67,6 +69,27 @@ export function release(conn: { release(): void }, err: unknown): void {
   const e = err as { code?: string; severity?: string } | null;
   if (e && !e.severity && isConnectionError(e)) return;
   conn.release();
+}
+
+/**
+ * Предел времени из опции (setup({ timeouts }), maintain({ timeout }), syncModels({ timeout })): целое число
+ * миллисекунд от 0 или строка '500ms', '30s', '5min', '1h'; 0 — без предела. Иное значение — null.
+ */
+export function limitMs(v: unknown): number | null {
+  let ms: number | null = null;
+  if (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0) ms = v;
+  else if (typeof v === 'string') {
+    const m = /^\s*(\d+)\s*(ms|s|min|h)\s*$/.exec(v);
+    if (m) ms = Number(m[1]) * { ms: 1, s: 1000, min: 60_000, h: 3_600_000 }[m[2] as 'ms' | 's' | 'min' | 'h'];
+  }
+  return ms === null || ms > 2_147_483_647 ? null : ms;
+}
+
+/** Значение настройки времени PostgreSQL ('0', '500ms', '30s', '2min', '1h', '1d') в мс; не разобрать — 0. */
+function intervalMs(v: unknown): number {
+  const m = /^(\d+)\s*(ms|s|min|h|d)?$/.exec(String(v ?? '').trim());
+  if (!m) return 0;
+  return Number(m[1]) * ({ ms: 1, s: 1000, min: 60_000, h: 3_600_000, d: 86_400_000 }[(m[2] ?? 'ms') as 'ms'] ?? 0);
 }
 
 const commitUnknown = (cause: unknown): LetopisError =>
@@ -208,15 +231,47 @@ export interface TxContext {
 
 const changedList = (changed: string | null): string[] => (changed ? changed.split(',').filter(Boolean) : []);
 
+/**
+ * Пределы времени транзакций, открытых внутри вызова (statement_timeout и lock_timeout на одну транзакцию, мс; 0 — без
+ * предела): ими инструменты MCP держат запрос агента короче пределов роли консьержа (setup({ timeouts })), а служебные
+ * операции (maintain, syncModels) ставят свой предел вместо предела роли.
+ */
+export const txLimits = new AsyncLocalStorage<{ statementMs: number; lockMs: number }>();
+
+/**
+ * Токен сессии в настройке транзакции — не сам токен, а первый шаг его хэша (`sha256:<hex>`, token-hash.ts): журнал
+ * сервера с log_statement и параметрами запросов не хранит токен, который открыл бы сессию через приложение
+ * (db.resume). Сырой токен база тоже принимает (ctx(), 20-context.sql).
+ */
+const tokenSetting = (token: string | null | undefined): string => (token ? secretParam(token) : '');
+
 /** Служебные настройки транзакции одним оператором (уходит конвейером с первым запросом). */
-const setupSql = (q: Tx, ctx: TxContext, pass: string | null) =>
-  q`select set_config('letopis.token', ${ctx.token ?? ''}, true),
+const setupSql = (q: Tx, ctx: TxContext, pass: string | null) => {
+  const lim = txLimits.getStore();
+  return lim ? setupLimited(q, ctx, pass, lim) : setupPlain(q, ctx, pass);
+};
+
+const setupLimited = (q: Tx, ctx: TxContext, pass: string | null, lim: { statementMs: number; lockMs: number }) =>
+  q`select set_config('letopis.token', ${tokenSetting(ctx.token)}, true),
            set_config('letopis.account', ${ctx.account ?? ''}, true),
            set_config('letopis.tenant', ${ctx.tenant ?? ''}, true),
            set_config('letopis.acl', ${pass ?? ''}, true),
            set_config('letopis.notify', 'deferred', true),
            set_config('letopis.reason', ${ctx.reason ?? ''}, true),
-           set_config('TimeZone', 'UTC', true)`;
+           set_config('TimeZone', 'UTC', true),
+           set_config('statement_timeout', ${String(lim.statementMs)}, true),
+           set_config('lock_timeout', ${String(lim.lockMs)}, true),
+           current_setting('idle_in_transaction_session_timeout') as idle`;
+
+const setupPlain = (q: Tx, ctx: TxContext, pass: string | null) =>
+  q`select set_config('letopis.token', ${tokenSetting(ctx.token)}, true),
+           set_config('letopis.account', ${ctx.account ?? ''}, true),
+           set_config('letopis.tenant', ${ctx.tenant ?? ''}, true),
+           set_config('letopis.acl', ${pass ?? ''}, true),
+           set_config('letopis.notify', 'deferred', true),
+           set_config('letopis.reason', ${ctx.reason ?? ''}, true),
+           set_config('TimeZone', 'UTC', true),
+           current_setting('idle_in_transaction_session_timeout') as idle`;
 
 /** Сессия корня жильца жива — иначе no_session (тем же конвейером, сразу после настроек). */
 const sessionSql = (q: Tx, ctx: TxContext) => q.unsafe(`select ${ctx.session!}.session_required()`);
@@ -328,7 +383,30 @@ export class ExplicitTx implements Executor {
   /** Время открытия — для ms у tx.commit и tx.rollback. */
   private readonly t0 = performance.now();
 
+  /**
+   * Предел простоя транзакции на сервере (idle_in_transaction_session_timeout роли, мс; 0 — нет): сервер закрывает
+   * соединение транзакции, в которой дольше предела не было запросов. Писать в закрытое соединение нельзя — postgres.js
+   * уронил бы процесс записью в сокет null, — поэтому транзакция сама считает простой и после предела отвечает
+   * tx_rolled_back (write.tx_idle_closed), не трогая соединение (dead).
+   */
+  private idleMs = 0;
+  private lastUse = performance.now();
+  private dead = false;
+
   private constructor(private ctx: TxContext, private conn: postgres.ReservedSql<Record<string, unknown>>) {}
+
+  /** Простой дольше предела сервера (с запасом на сеть): соединение транзакции сервер уже закрыл или вот-вот закроет. */
+  private expired(): boolean {
+    if (this.idleMs <= 0) return false;
+    return performance.now() - this.lastUse >= this.idleMs - Math.min(500, this.idleMs / 10);
+  }
+
+  private kill(): LetopisError {
+    this.dead = true;
+    const e = lerr('write.tx_idle_closed', { seconds: this.idleMs / 1000 });
+    this.broken = e;
+    return e;
+  }
 
   private get log(): Log {
     return this.ctx.log ?? NOLOG;
@@ -337,10 +415,11 @@ export class ExplicitTx implements Executor {
   static async open(ctx: TxContext, renewed = false): Promise<ExplicitTx> {
     if (!renewed && ctx.before) await ctx.before(ctx);
     const conn = await ctx.sql.reserve();
+    let idle = 0;
     try {
       await conn.unsafe('begin isolation level read committed');
       const pass = ctx.passes?.get(ctx) ?? null;
-      await setupSql(conn as unknown as Tx, ctx, pass);
+      idle = intervalMs(((await setupSql(conn as unknown as Tx, ctx, pass)) as unknown as { idle?: string }[])[0]?.idle);
       if (ctx.session) await sessionSql(conn as unknown as Tx, ctx);
       if (!pass && ctx.passes && ctx.token) ctx.passes.set(ctx, ((await passSql(conn as unknown as Tx, ctx)) as unknown as { p: string }[])[0]?.p);
     } catch (e) {
@@ -353,7 +432,9 @@ export class ExplicitTx implements Executor {
     }
     const log = ctx.log ?? NOLOG;
     if (log.wants('tx.begin')) log.emit('tx.begin', { op: 'begin', detail: { isolation: 'read committed', ...(ctx.reason ? { reason: ctx.reason } : {}) } });
-    return new ExplicitTx(ctx, conn);
+    const tx = new ExplicitTx(ctx, conn);
+    tx.idleMs = idle;
+    return tx;
   }
 
   /** Транзакция ещё открыта (не зафиксирована и не откачена). */
@@ -364,6 +445,7 @@ export class ExplicitTx implements Executor {
   async run<T>(fn: (tx: Tx) => Promise<T>, opts?: { read?: boolean; raw?: boolean }): Promise<T> {
     if (this.done) throw lerr('write.tx_done');
     if (this.broken) throw this.broken;
+    if (this.expired()) throw this.kill();
     if (opts?.raw) this.raw = true;
     try {
       return await fn(this.conn as unknown as Tx);
@@ -371,6 +453,8 @@ export class ExplicitTx implements Executor {
       const err = fromDbError(hintTxRetry(e));
       this.broken = err;
       throw err;
+    } finally {
+      this.lastUse = performance.now();
     }
   }
 
@@ -386,9 +470,11 @@ export class ExplicitTx implements Executor {
       return;
     }
     this.done = true;
+    if (!this.broken && this.expired()) this.kill();
     if (this.broken) {
-      if (!isConnectionError(this.broken)) await this.conn.unsafe('rollback').catch(() => {});
-      release(this.conn, this.broken);
+      // соединение, которое закрыл сервер (простой), не трогаем: ни rollback, ни возврат в пул
+      if (!this.dead && !isConnectionError(this.broken)) await this.conn.unsafe('rollback').catch(() => {});
+      if (!this.dead) release(this.conn, this.broken);
       this.failure = this.broken;
       this.rolledBack('error', this.broken);
       throw this.broken;
@@ -445,6 +531,10 @@ export class ExplicitTx implements Executor {
     if (this.done) return;
     this.done = true;
     this.rolledBack('explicit');
+    if (this.dead || this.expired()) {
+      this.dead = true;
+      return;
+    }
     try {
       // соединение, оборванное ошибкой, не трогаем: postgres.js уронил бы процесс записью в закрытый сокет
       if (!isConnectionError(this.broken)) await this.conn.unsafe('rollback');
