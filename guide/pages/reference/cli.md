@@ -69,7 +69,7 @@ letopis types --dsn <мастер-ключ> --schema <дом> [--out <файл>]
 - `invalid_class` — имя класса не годится для идентификатора TypeScript.
 - `invalid_data` — имя дома неверного вида или такого дома нет.
 
-**Примеры:** [Командная строка: letopis sync, types, load, maintain, mcp](../ops/#командная-строка)
+**Примеры:** [Мастер-ключ без суперпользователя: setup, load, maintain](../install/#мастер-ключ-без-суперпользователя) · [Командная строка: letopis sync, types, load, maintain, mcp](../ops/#командная-строка)
 
 ### letopis maintain {#cli-maintain}
 
@@ -95,7 +95,7 @@ letopis maintain --dsn <мастер-ключ> --schema <дом> [--timeout <п�
 
 - `invalid_data` — имя дома неверного вида или такого дома нет.
 
-**Примеры:** [Обслуживание: letopis maintain убирает погашенные сессии, коды и истёкшие приглашения](../ops/#обслуживание-letopis-maintain) · [Командная строка: letopis sync, types, load, maintain, mcp](../ops/#командная-строка) · [Курсор подписки не устаревает](../watch/#пример-курсор-подписки-не-устаревает)
+**Примеры:** [Мастер-ключ без суперпользователя: setup, load, maintain](../install/#мастер-ключ-без-суперпользователя) · [Обслуживание: letopis maintain убирает погашенные сессии, коды и истёкшие приглашения](../ops/#обслуживание-letopis-maintain) · [Командная строка: letopis sync, types, load, maintain, mcp](../ops/#командная-строка) · [Курсор подписки не устаревает](../watch/#пример-курсор-подписки-не-устаревает)
 
 ### letopis mcp {#cli-mcp}
 
