@@ -592,6 +592,12 @@ export interface SetupOptions extends LogOptions {
    * (`timeouts`) на запись моделей не действуют — ужесточение класса проверяет все его строки.
    */
   syncTimeout?: number | string;
+  /**
+   * Компиляция планов запросов (JIT) для роли консьержа: `false` — выключить (`alter role … set jit = off`), `true` или
+   * без опции — как на сервере (настройка роли снимается). Без JIT быстрее первые запросы больших таблиц (на 10 тыс.
+   * строк — ~0,3 с компиляции), но медленнее тяжёлые срезы на дату. Действует с нового соединения; у PGlite её нет.
+   */
+  jit?: boolean;
   /** Без сообщений в консоль. */
   quiet?: boolean;
 }
@@ -619,7 +625,7 @@ export interface SetupResult {
 const DEMOLISH_OPTIONS = { quiet: true } as const;
 const SETUP_OPTIONS = {
   models: true, seeds: true, pglite: true, signals: true, defaultRule: true, rotate: true, waitTimeoutMs: true, quiet: true,
-  timeouts: true, syncTimeout: true, log: true, logLevel: true, redact: true, logDbDetail: true,
+  timeouts: true, syncTimeout: true, jit: true, log: true, logLevel: true, redact: true, logDbDetail: true,
 } satisfies Record<keyof SetupOptions, true>;
 const TIMEOUT_FIELDS = { statement: true, lock: true, idleInTransaction: true } as const;
 
@@ -648,7 +654,7 @@ function timeoutsOf(t: SetupOptions['timeouts']): Record<string, string | null> 
 }
 
 /**
- * Пределы времени роли консьержа — настройками роли (alter role … set): действуют на каждое новое соединение пропуска,
+ * Пределы времени и JIT роли консьержа — настройками роли (alter role … set): действуют на каждое новое соединение пропуска,
  * и запрос, который приложение забыло ограничить, не держит соединение и блокировки бесконечно.
  */
 async function applyTimeouts(sql: postgres.Sql, role: string, values: Record<string, string | null>): Promise<void> {
@@ -807,6 +813,11 @@ async function refuseHouseElsewhere(adminDsn: string, schema: string, app: strin
 async function setupCore(adminDsn: string, schema: string, role: string, app: string, opts: SetupOptions, lg: Log): Promise<SetupResult> {
   // пределы времени — до наката: неверное значение отказывает раньше любых изменений
   const timeouts = timeoutsOf(opts.timeouts);
+  // JIT роли консьержа: false — выключить, иначе — как на сервере; неверное значение — до наката
+  if (opts.jit !== undefined && typeof opts.jit !== 'boolean') {
+    throw lerr('boot.setup_jit', { value: JSON.stringify(opts.jit) ?? String(opts.jit) });
+  }
+  timeouts.jit = opts.jit === false ? 'off' : null;
   if (opts.syncTimeout !== undefined && limitMs(opts.syncTimeout) === null) {
     throw lerr('api.limit_value', { where: 'setup', name: 'syncTimeout', value: JSON.stringify(opts.syncTimeout) ?? String(opts.syncTimeout) });
   }

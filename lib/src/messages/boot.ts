@@ -198,6 +198,11 @@ export const boot = {
     hint: 'setup() с прежним мастер-ключом отдаст тот же пропуск; новый (прежний перестанет работать) — setup(…, { rotate: true })',
   },
   // up.ts, setup({ timeouts }): name — поле (statement, lock, idleInTransaction) или timeouts целиком, value — значение
+  // setup({ jit }): не true и не false
+  'boot.setup_jit': {
+    code: 'invalid_data',
+    ru: 'jit = {value}: нужно true или false',
+  },
   'boot.setup_timeout': {
     code: 'invalid_data',
     ru: 'timeouts.{name} = {value}: нужно целое число миллисекунд от 0 или строка вида 500ms, 30s, 5min, 1h',
