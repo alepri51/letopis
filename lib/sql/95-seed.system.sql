@@ -203,8 +203,9 @@ end $$;
 alter function @SCHEMA@.bootstrap_service(text) owner to @OWNER@;
 revoke all on function @SCHEMA@.bootstrap_service(text) from public;
 
--- Пропуск консьержа (строка подключения его роли с ключом): хранится открытым текстом в строке CONCIERGE (видит только
--- владелец схемы), чтобы повторный setup отдал тот же. p_pass null — прочитать; иначе записать (rotate: прежние ключи
+-- Пропуск консьержа (строка подключения его роли с ключом) в строке CONCIERGE (видит только владелец схемы), чтобы
+-- повторный setup отдал тот же. Установщик (lib/src/up.ts: sealPass) кладёт его зашифрованным — AES-256-GCM, ключ из
+-- пароля мастер-ключа (scrypt); открытым текстом — только когда у мастер-ключа нет пароля (PGlite, вход без пароля). p_pass null — прочитать; иначе записать (rotate: прежние ключи
 -- консьержа отзываются, их сессии гаснут).
 create or replace function @SCHEMA@.concierge_pass(p_pass text default null, p_key text default null) returns text
 language plpgsql volatile
