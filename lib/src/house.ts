@@ -59,7 +59,7 @@ export type HouseOptions = Omit<ConnectOptions, 'dsn' | 'schema' | 'apiKey' | 'a
 /** Все опции connect(pass): неизвестная — invalid_data с похожими именами (checkOptions). */
 const HOUSE_OPTIONS = {
   max: true, listen: true, cache: true, notifyIntervalMs: true, onQuery: true, slowMs: true, models: true,
-  log: true, logLevel: true, redact: true, postman: true,
+  log: true, logLevel: true, redact: true, logDbDetail: true, postman: true,
 } satisfies Record<keyof HouseOptions, true>;
 const ACCEPT_OPTIONS = { password: true, name: true, ttl: true } as const;
 const INVITE_OPTIONS = { ttl: true } as const;
@@ -204,6 +204,12 @@ export interface House<M extends readonly AnyModelLike[] = readonly AnyModelLike
    * консьержа на обслуживание не действуют).
    */
   maintain(opts?: { timeout?: number | string }): Promise<MaintainReport>;
+  /**
+   * Проверка здоровья пула консьержа: `select 1` с пределом времени `timeoutMs` (по умолчанию 2000, от 1 до 60000).
+   * Ответ — `{ ok: true, ms }`; дольше предела — `timeout`; база недоступна — `unavailable`. Для проверки готовности
+   * сервиса (`/health`): квартиры и сессии не нужны.
+   */
+  ping(opts?: { timeoutMs?: number }): Promise<{ ok: true; ms: number }>;
   close(): Promise<void>;
 }
 
@@ -722,6 +728,7 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
       return { account: String(v.account), memberships: Number(v.memberships), owned: Number(v.owned) };
     }, (r) => ({ account: r.account, detail: { memberships: r.memberships, owned: r.owned } })),
     maintain: (opts) => root.maintain(opts),
+    ping: (opts) => root.ping(opts),
     close: () => root.close(),
   };
   // модули пакета (letopis/mcp) узнают консьержа: ему — свой отказ, а не «это не объект letopis»

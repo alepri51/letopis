@@ -3254,7 +3254,12 @@ letopis mcp --pass <пропуск> --api-key <ключ жильца> [--write]
 
 - Журнал событий — `connect(pass, { log })`, `setup(…, { log })` или `LETOPIS_LOG` ([«Логирование»](#логирование)).
 - `connect(pass, { onQuery, slowMs })`: хук получает на каждый запрос цепочки режим, классы, длительность, число строк
-  и признак медленного запроса; без хука медленный запрос печатает предупреждение.
+  и признак медленного запроса; без хука медленный запрос печатает предупреждение. Операции корня (`sql`,
+  `transaction`, `begin`, `load`, `maintain`, `refresh`, `ping` и др.) дольше `slowMs` при заданном логгере дают событие
+  `warning` с ключом `api.slow_op` и полями `op` и `ms`.
+- Проверка здоровья — `db.ping({ timeoutMs })` у консьержа и `me.ping()` у корня квартиры: `select 1` с пределом времени
+  (по умолчанию 2000 мс, от 1 до 60000). Ответ — `{ ok: true, ms }`; дольше предела — `timeout`; база недоступна —
+  [`unavailable`](#18-ошибки), исходная ошибка — в `cause`. Подходит для `/health` сервиса: квартиры и сессии не нужны.
 - `sub.lag()` — отставание подписки; отчёт `letopis maintain` — заполнение очереди сигналов.
 - Горячие цели ссылок (организация, на которую ссылается почти всё) копят блокировки `for key share` и MultiXact,
   как при обычных внешних ключах. Это стоит мониторить.
@@ -3272,6 +3277,7 @@ letopis пишет журнал событий приложения: что пр
 | `log` | куда писать: функция `(event) => void` или объект с методами `debug`, `info`, `warn`, `error` (`console`, pino и подобные) — вызывается `logger[level](event, event.event)`; нет метода уровня — `logger.log`, нет и его — событие пропускается |
 | `logLevel` | порог: `'debug'`, `'info'` (по умолчанию), `'warn'`, `'error'` или `'off'`; событие ниже порога не собирается |
 | `redact` | ещё имена полей (`string[]`, без учёта регистра), значения которых заменяются на `'***'` в любом месте `detail` |
+| `logDbDetail` | `true` — DETAIL и HINT ошибки PostgreSQL в событии `error` (поле `db`) при пороге `debug`; по умолчанию выключено — см. «Не пишутся никогда» |
 
 ```ts
 import pino from 'pino'
@@ -3285,6 +3291,33 @@ const quiet = await connect(process.env.LETOPIS_PASS!, { log: (e) => audit.push(
 проглатывается — операция из-за журнала не ломается; о первом таком сбое процесса в stderr уходит одна строка с
 маскированным текстом ошибки.
 Хук `onQuery` работает как прежде, а каждый запрос SQL — ещё и событие `sql`.
+
+**Свой логгер вида `log(level, event, fields)`.** Логгер приложения с другой сигнатурой подключается функцией-
+переходником: letopis зовёт её с объектом события.
+
+```ts
+const db = await connect(process.env.LETOPIS_PASS!, { log: (e) => appLog(e.level, e.event, { ...e }) })
+```
+
+Отправку в Sentry и подобные делает сам логгер приложения: например, события `error` уровня `error` — в
+`Sentry.captureMessage` с полями события; пакет сам в Sentry не пишет.
+
+**Контекст запроса — `me.with(ctx)`.** Тот же корень квартиры (или транзакция `begin()`) — та же сессия, права и
+транзакция, — но все события журнала его операций несут поле `ctx`: по нему событие letopis находится в журнале
+приложения рядом с его запросом. Транзакция `begin()` и `transaction()` внутри наследуют контекст, повторный `with`
+дополняет его; `ctx` маскируется, как `detail`. `close()` такого фасада подключение не закрывает. Контекст — простой
+объект, иначе `invalid_data` (`api.with_ctx`); он копируется целиком (правка объекта после `with` журнал не меняет),
+функция в нём — тоже `invalid_data`, экземпляры классов внутри копируются как простые объекты. События `sql` получают
+`ctx` по цепочке вызовов: запросы другого корня, вызванного внутри колбэка `transaction()` фасада, тоже будут с его
+`ctx`.
+
+```ts
+app.use(async (req, res, next) => {
+  req.room = (await db.resume(req.session.token)).with({ requestId: req.id })
+  next()
+})
+await req.room.Shop({ name: 'Ромашка' }).rows()   // событие read — с ctx.requestId
+```
 
 **Переменная окружения и командная строка.** `LETOPIS_LOG=<уровень>` (`debug`, `info`, `warn`, `error`, `off`;
 `1` и `true` — то же, что `info`): если `log` не передан, события пишутся в stderr JSON-строками, одна строка — одно
@@ -3310,6 +3343,8 @@ npx letopis maintain --dsn "$ADMIN_DSN" --schema shop --log=debug
 | `code`, `key`, `msg` | код и ключ каталога ошибки или предупреждения, текст |
 | `detail` | подробности события (секреты замаскированы) |
 | `cause` | у события `error` — исходная ошибка: `{ name, message, code }` |
+| `ctx` | контекст приложения из `me.with(ctx)` (секреты замаскированы) |
+| `db` | у события `error` ошибки PostgreSQL — `{ detail, hint }`, только с `logDbDetail: true` и порогом `debug` |
 
 **Маскировка.** Без настройки заменяются на `'***'` на любой глубине `detail`: значения полей с паролями, токенами,
 ключами, секретами и кредами — по имени: `password`, `pass`, `passwd`, `passphrase`, `pwd`, `secret`, `token`,
@@ -3320,9 +3355,12 @@ npx letopis maintain --dsn "$ADMIN_DSN" --schema shop --log=debug
 `postgres://***@`. Пароль в тексте SQL (`password '…'`) — `'***'`. `redact` добавляет свои имена полей (персональные
 данные и т. п.).
 
-Не пишутся никогда: значения параметров SQL (у событий `sql` и `raw` — только их число); текст, `DETAIL`, `WHERE`,
-`HINT` и внутренний запрос ошибки PostgreSQL — в событии только SQLSTATE и имена ограничения, таблицы, колонки, схемы,
-типа и функции, а вместо текста — фраза «ошибка PostgreSQL <SQLSTATE>»; поле `data` строк в `detail` ошибки
+Не пишутся никогда: значения параметров SQL (у событий `sql` и `raw` — только их число); текст, `WHERE` и внутренний
+запрос ошибки PostgreSQL, а без опции `logDbDetail` и её `DETAIL` и `HINT` — в событии только SQLSTATE и имена
+ограничения, таблицы, колонки, схемы, типа и функции, а вместо текста — фраза «ошибка PostgreSQL <SQLSTATE>». С
+`logDbDetail: true` и порогом `debug` `DETAIL` и `HINT` идут полем `db`: пароли, ключи и строки подключения в них
+маскируются, но значения данных остаются (`Key (email)=(ivan@example.com) already exists`) — опция для разработки и
+dev-стенда, не для прода; поле `data` строк в `detail` ошибки
 (предпросмотр, снимки отказа `restore`) — `'***'`; значение аргумента в тексте ошибки letopis (`query.bad_uuid`,
 `api.db_bad_value` и подобные) — `'***'`.
 
@@ -3366,12 +3404,13 @@ rollback` оставит событие `delete`, а строки — на ме�
 | `watch.start`, `watch.stop` | info | подписка открыта, закрыта | `detail.classes` |
 | `signal` | debug | получен сигнал базы | `detail.channel` |
 | `maintain` | info | обслуживание | итог обслуживания |
-| `warning` | warn | любое предупреждение letopis (`api.step_undefined_filter` и другие) | `key`, `msg` |
-| `error` | warn — штатный отказ (`exists`, `conflict`, `target_not_found`, `not_deleted`, `delete_restricted`, `acl_denied`, `tenant_denied`, `auth_failed`, `no_session`, `invalid_data` с `err.issues` и другие); error — прочее | каждая ошибка при выходе из операции | `op`, `chain`, `code`, `key`, `msg`, `detail`, `cause` |
+| `warning` | warn | любое предупреждение letopis (`api.step_undefined_filter`, медленная операция `api.slow_op` и другие) | `key`, `msg`; у `api.slow_op` — `op`, `ms` |
+| `error` | warn — штатный отказ (`exists`, `conflict`, `target_not_found`, `not_deleted`, `delete_restricted`, `acl_denied`, `tenant_denied`, `auth_failed`, `no_session`, `invalid_data` с `err.issues` и другие); error — прочее | каждая ошибка при выходе из операции | `op`, `chain`, `code`, `key`, `msg`, `detail`, `cause`; `db` — с `logDbDetail` |
 | `sql` | debug | каждый запрос SQL | `ms`, `rows`, `tx`; `detail`: текст (до 2000 знаков), число параметров |
 
 Ещё есть, среди прочих: `registry.refresh` (debug, реестр классов перечитан), `session.renew` (info, ключ консьержа
-обменян на новую сессию), `load` (итог загрузчика), `lock` (debug, `me.lock()`), `mcp.call` (вызов инструмента MCP).
+обменян на новую сессию), `load` (итог загрузчика), `lock` (debug, `me.lock()`), `mcp.call` (вызов инструмента MCP), `ping` (debug, проверка
+здоровья `ping()`).
 
 ### Пулы соединений и PgBouncer
 
@@ -3759,9 +3798,9 @@ await client.close()
 
 | Функция | Параметры → результат |
 |---|---|
-| `setup(мастер-ключ, имя, опции?)` | опции `{ models, seeds, defaultRule, rotate, signals, pglite, quiet, waitTimeoutMs, log, logLevel, redact }` → `{ pass, schema, created, revision, analyzed, warnings, models?, pglite? }` ([«Построить и достроить»](#построить-и-достроить-setup)) |
+| `setup(мастер-ключ, имя, опции?)` | опции `{ models, seeds, defaultRule, rotate, signals, pglite, quiet, waitTimeoutMs, log, logLevel, redact, logDbDetail }` → `{ pass, schema, created, revision, analyzed, warnings, models?, pglite? }` ([«Построить и достроить»](#построить-и-достроить-setup)) |
 | `demolish(мастер-ключ, имя, { quiet? })` | → `{ schema, dropped }`; дома не было — `dropped: false`, не ошибка; `quiet: true` — без строки `letopis.demolish: …` в stdout; неизвестная опция — `invalid_data` (`api.unknown_option`) |
-| `connect(пропуск, опции?)` | опции `{ postman, models, max, listen, cache, notifyIntervalMs, onQuery, slowMs, log, logLevel, redact }` → консьерж `House`; `postman` — [почтальон](#почтальон); с `models` или `connect<Models>(пропуск)` — корни квартир со строгими типами |
+| `connect(пропуск, опции?)` | опции `{ postman, models, max, listen, cache, notifyIntervalMs, onQuery, slowMs, log, logLevel, redact, logDbDetail }` → консьерж `House`; `postman` — [почтальон](#почтальон); с `models` или `connect<Models>(пропуск)` — корни квартир со строгими типами |
 
 ### Консьерж: `House`
 
@@ -3782,6 +3821,7 @@ await client.close()
 | `contactOf(аккаунт)` | контакт аккаунта жильца, он же имя для входа → `{ kind, address }`; аккаунта нет — `null` |
 | `deleteAccount(аккаунт)` | удалить аккаунт жильца целиком → `{ account, memberships, owned }` |
 | `maintain()` | уборка: истёкшие сессии, коды и приглашения → `MaintainReport`: `{ skipped, sessions, codes, queue }`; `codes` — одним числом коды и истёкшие приглашения ([«Обслуживание»](#обслуживание-maintain)) |
+| `ping({ timeoutMs }?)` | проверка здоровья базы: `select 1` с пределом (по умолчанию 2000 мс, 1…60000) → `{ ok: true, ms }`; не успела — `timeout`; база недоступна — `unavailable` ([«Логирование»](#логирование)) |
 | `schema`, `close()` | имя схемы дома; закрыть пул — после этого любой вызов консьержа и корней квартир — `invalid_query` (`api.closed`) |
 
 ### Корень квартиры: `Room`
@@ -3808,6 +3848,8 @@ await client.close()
 | `idOf(класс, ключ)` | id объекта класса с ключом в этой квартире |
 | `entity(строка \| цепочка)` | начать путь с готового узла |
 | `refresh()`, `flushSignals()` | перечитать классы; отправить сигналы сейчас |
+| `with(контекст)` | тот же корень (или транзакция) с контекстом приложения в каждом событии журнала, поле `ctx`; повторный `with` дополняет ([«Логирование»](#логирование)) |
+| `ping({ timeoutMs }?)` | проверка здоровья базы, как у консьержа |
 
 `keys`, `changeContact`, `leave`, `deleteAccount` и `closeAll` — только у корня жильца; у корня консьержа (`in`, `as`)
 — `invalid_query` (`api.resident_only`). `changeName` есть у корня жильца и у корня `db.as`; у корня `db.in` —
@@ -3855,7 +3897,7 @@ await client.close()
   `maintain`, `acl`, `idOf`, `refresh`, `transaction`, `flushSignals`, `schema`, `token`, `tenant`, `cache`,
   `tenantName`, `account`, `concierge`, `invite`, `invites`, `revokeInvite`, `changeContact`, `changeName`,
   `deleteTenant`, `keys`, `leave`, `deleteAccount`, `closeAll`,
-  `refreshSession` (`load` и `maintain` у корня квартиры скрыты, но имена заняты);
+  `refreshSession`, `with`, `ping` (`load` и `maintain` у корня квартиры скрыты, но имена заняты);
 - батч: `run`, `discard`, `size`.
 
 Имя конца одно на дом — это имя шага цепочки: во всех классах дома и квартир конец с одним именем ведёт на одни и те
@@ -3952,8 +3994,9 @@ try {
 | `no_postman`<a id="no_postman"></a> | `invite`, `requestCode` или `changeContact`, а почтальон не задан (`api.no_postman`): подключитесь `connect(pass, { postman })` ([«Почтальон»](#почтальон)) |
 | `postman_failed`<a id="postman_failed"></a> | почтальон бросил ошибку (`api.postman_failed`): операция отменена, в базе ничего не записано, исходная ошибка — в `err.cause`. Исправьте причину и повторите вызов |
 | `tenant_required`<a id="tenant_required"></a> | вход кодом, у аккаунта несколько квартир, а `tenant` не задан (`api.tenant_required`): список `[{ id, name }]` — в `err.detail.tenants`, код при этом не гаснет. Повторите `db.open({ …контакт, code, tenant })` ([«Вход кодом и список квартир»](#вход-кодом-и-список-квартир)) |
-| `timeout`<a id="timeout"></a> | запрос отменён пределом времени оператора (из базы — SQLSTATE `57014`, `api.db_timeout`): предел роли консьержа (`setup({ timeouts })`), `timeoutMs` агента MCP, `timeout` служебной операции или отмена запроса администратором. Транзакция откачена; сузьте запрос (фильтр по индексу, `limit`, страницы курсором) или поднимите предел ([«Пределы времени»](#консьерж-и-пропуск)) |
+| `timeout`<a id="timeout"></a> | запрос отменён пределом времени оператора (из базы — SQLSTATE `57014`, `api.db_timeout`): предел роли консьержа (`setup({ timeouts })`), `timeoutMs` агента MCP, `timeout` служебной операции, отмена запроса администратором; у `ping({ timeoutMs })` — база не ответила за предел (`api.ping_timeout`). Транзакция откачена; сузьте запрос (фильтр по индексу, `limit`, страницы курсором) или поднимите предел ([«Пределы времени»](#консьерж-и-пропуск)) |
 | `lock_timeout`<a id="lock_timeout"></a> | запрос не дождался блокировки строки или таблицы дольше предела ожидания (из базы — SQLSTATE `55P03`, `api.db_lock_timeout`): её держит другая транзакция. Транзакция откачена; повторите позже, а если это частое — найдите долгую транзакцию или поднимите `setup({ timeouts: { lock } })` |
+| `unavailable`<a id="unavailable"></a> | база недоступна (`api.ping_failed`): `ping()` не смог выполнить запрос — сеть, база остановлена, роли консьержа запрещён вход; исходная ошибка — в `cause`. Для `/health` сервиса это ответ «нездоров»; проверьте сеть, базу и журнал PostgreSQL |
 | `internal`<a id="internal"></a> | внутренняя ошибка letopis: база не создала или не нашла свою строку-замок (из базы — SQLSTATE `XX000`, ключ в `DETAIL`); сообщите о ней с текстом, кодом и версией пакета |
 
 Отказ PostgreSQL в праве (`42501`) приходит, например, при `upsert` поверх чужой строки, которую нельзя править.

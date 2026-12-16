@@ -7,7 +7,7 @@ import postgres from 'postgres';
 import { tlsRisk } from './tls.js';
 import { apiKeyParam } from './auth.js';
 import { LetopisError, badArg, checkOptions, fromDbError, lerr, lwarn, noExtraArgs, optionsArg, warnText } from './errors.js';
-import { guarded, instrument, makeLog, maskDsn, nextTx, safeErrorText, sqlText, traceSql, traced, type Log } from './log.js';
+import { guarded, instrument, makeLog, maskDsn, nextTx, safeErrorText, slowOp, sqlText, traceSql, traced, withCtx, type Log } from './log.js';
 import { Registry } from './registry.js';
 import { AclPasses, ExplicitTx, Notifier, poolExecutor, runTx, type Executor, type Tx, type TxContext } from './tx.js';
 import { checkReason } from './write.js';
@@ -52,7 +52,12 @@ export interface ConnectOptions extends LogOptions {
   max?: number;
   /** Хук на каждый запрос цепочки (метрики, лог). */
   onQuery?: (e: QueryEvent) => void;
-  /** Порог медленного запроса, мс: событие получает `slow`; без `onQuery` — `console.warn`. */
+  /**
+   * Порог медленной операции, мс. Терминал цепочки: событие `onQuery` получает `slow`; без `onQuery` — предупреждение
+   * `api.slow_query` (в логгер, без него — `console.warn`). Операции корня с замером (`sql`, `transaction`, `begin`,
+   * `load`, `maintain`, `refresh`, `ping` и др.) при заданном логгере — событие `warning` с ключом `api.slow_op`, полями
+   * `op` и `ms`.
+   */
   slowMs?: number;
   /** Модели `letopis/model` — только для типов цепочек (`TypedDb`); описания классов берутся из базы. */
   models?: readonly AnyModelLike[];
@@ -71,7 +76,7 @@ export interface ConnectOptions extends LogOptions {
 const CONNECT_OPTIONS = {
   dsn: true, schema: true, apiKey: true, allowBypassRls: true,
   notifyIntervalMs: true, max: true, onQuery: true, slowMs: true, models: true, listen: true,
-  cache: true, log: true, logLevel: true, redact: true,
+  cache: true, log: true, logLevel: true, redact: true, logDbDetail: true,
 } satisfies Record<keyof ConnectOptions, true>;
 /** Опции watch() (WatchOptions). */
 const WATCH_OPTIONS = { from: true, classes: true, batch: true, pollMs: true } satisfies Record<keyof WatchOptions, true>;
@@ -79,6 +84,11 @@ const WATCH_OPTIONS = { from: true, classes: true, batch: true, pollMs: true } s
 const BEGIN_OPTIONS = { reason: true } satisfies Record<keyof NonNullable<Parameters<DbCore['begin']>[0]>, true>;
 /** Опции me.batch(). */
 const BATCH_OPTIONS = { reason: true } satisfies Record<keyof NonNullable<Parameters<DbCore['batch']>[1]>, true>;
+/** Опции me.ping(). */
+const PING_OPTIONS = { timeoutMs: true } satisfies Record<keyof NonNullable<Parameters<DbCore['ping']>[0]>, true>;
+/** Предел me.ping() по умолчанию и наибольший, мс. */
+const PING_DEFAULT_MS = 2000;
+const PING_MAX_MS = 60_000;
 /** Формы вызова — для текста отказа (лишний аргумент, аргумент не того типа). */
 const WATCH_CALL = 'me.watch({ from, classes, batch, pollMs })';
 const BATCH_CALL = 'me.batch(name, { reason })';
@@ -153,6 +163,20 @@ export interface DbCore {
    * без ошибки.
    */
   close(): Promise<void>;
+  /**
+   * Тот же фасад (подключение, квартира, сессия, транзакция) с контекстом приложения: все события журнала его операций —
+   * и транзакций `begin()`, `transaction()` внутри, и запросов `sql` — несут поле `ctx` (копия объекта; секреты
+   * маскируются, как в `detail`). Повторный
+   * `with` дополняет контекст. `close()` такого фасада подключение не закрывает (в `begin()` — откатывает транзакцию, как
+   * у исходного). Пример: `room.with({ requestId: req.id }).Shop({ name: 'Ромашка' }).rows()` — событие `read` с
+   * `ctx.requestId`.
+   */
+  with<T>(this: T, ctx: Readonly<Record<string, unknown>>): T;
+  /**
+   * Проверка здоровья: `select 1` с пределом времени `timeoutMs` (по умолчанию 2000, от 1 до 60000). Ответ —
+   * `{ ok: true, ms }`; дольше предела — `timeout`; база недоступна — `unavailable` (исходная ошибка — `cause`).
+   */
+  ping(opts?: { timeoutMs?: number }): Promise<{ ok: true; ms: number }>;
 }
 
 /** Фасад: служебные методы и классы как стартовые шаги цепочек — `me.Класс(фильтр)`. */
@@ -193,6 +217,8 @@ interface Scope {
   account?: () => string | null;
   /** Корень подключения консьержа: его close() закрывает пул. */
   root: boolean;
+  /** Контекст приложения из with(): поле ctx событий журнала фасада. */
+  ctx?: Readonly<Record<string, unknown>>;
 }
 
 /** Общее для всех фасадов одного подключения: пул, реестры по квартирам, сигналы. */
@@ -243,7 +269,7 @@ const ROOM_ONLY: ReadonlySet<string> = new Set(['tenantName', 'account', 'concie
   'changeContact', 'changeName', 'deleteTenant', 'keys', 'leave', 'deleteAccount', 'closeAll', 'refreshSession']);
 
 /** Методы фасада, которые отвечают сразу, а не обещанием: после close() они бросают api.closed синхронно. */
-const SYNC_MEMBERS = new Set(['idOf', 'entity', 'watch', 'batch']);
+const SYNC_MEMBERS = new Set(['idOf', 'entity', 'watch', 'batch', 'with']);
 /** Свойства фасада, которые и после close() читаются без отказа: не обращаются к базе. */
 const PASSIVE_MEMBERS = new Set(['close', 'schema', 'token', 'tenant', 'registry', 'cache']);
 
@@ -266,13 +292,26 @@ function closedApi<T extends object>(api: T): T {
 }
 
 /** Фасад db: пул (exec — исполнитель пула) или явная транзакция (tx). */
+/** Заморозка объекта контекста на всю глубину: контекст в журнале не меняется после with(). */
+function deepFreeze<T>(o: T): T {
+  if (o && typeof o === 'object' && !Object.isFrozen(o)) {
+    Object.freeze(o);
+    for (const v of Object.values(o as Record<string, unknown>)) deepFreeze(v);
+  }
+  return o;
+}
+
 function makeDb(sh: Shared, scope: Scope, raw: Executor, owner?: string, tx?: ExplicitTx): Db {
   const txc = scope.txc;
   // после close() корня цепочки (и созданные до него), acl, sql — отказ api.closed
-  const exec = openOnly(sh, raw);
+  const opened = openOnly(sh, raw);
   // логгер фасада: квартира и аккаунт — в момент события, метка транзакции — от begin()
   const who = (): string | null => scope.account?.() ?? txc.account ?? sh.root.account;
-  const log = (txc.log ?? sh.log).child({ who: () => ({ tenant: scope.tenant(), account: who() }) });
+  const log = (txc.log ?? sh.log).child({ who: () => ({ tenant: scope.tenant(), account: who() }), ...(scope.ctx ? { ctx: scope.ctx } : {}) });
+  // фасад me.with(ctx): всё, что он исполняет (цепочки, запись, батч, sql), идёт в его контексте — события sql с ctx
+  const exec: Executor = scope.ctx && log.enabled
+    ? { get explicit() { return opened.explicit; }, run: (fn, o) => withCtx(log, () => opened.run(fn, o)) }
+    : opened;
   const chainCtx: ChainCtx = {
     reg: scope.registry(), schema: sh.schema, exec, tenant: scope.tenant, account: who, owner, onQuery: sh.onQuery, slowMs: sh.slowMs,
     reason: txc.reason ?? '', txReason: txc.reason ?? '', log,
@@ -324,9 +363,11 @@ function makeDb(sh: Shared, scope: Scope, raw: Executor, owner?: string, tx?: Ex
       const tl = log.child({ tx: nextTx('t') });
       tl.emit('tx.begin', { op: 'transaction', detail: { isolation: 'read committed' } });
       const t0 = performance.now();
-      return exec.run(fn).then((r) => {
+      return withCtx(tl, () => exec.run(fn)).then((r) => {
         // сырой SQL: была ли запись, не знаем — фиксация такой транзакции всегда info (доказательство фиксации)
-        tl.emit('tx.commit', { op: 'transaction', ms: performance.now() - t0, level: 'info', detail: { raw: true } });
+        const ms = performance.now() - t0;
+        tl.emit('tx.commit', { op: 'transaction', ms, level: 'info', detail: { raw: true } });
+        slowOp(tl, 'transaction', ms);
         return r;
       }, (e: unknown) => {
         tl.error(e, { op: 'transaction', ms: performance.now() - t0 });
@@ -393,7 +434,7 @@ function makeDb(sh: Shared, scope: Scope, raw: Executor, owner?: string, tx?: Ex
       if (tx) throw lerr('api.nested_begin');
       // причина блока ставится в начале транзакции (setupSql) и действует на все её операции; логгер — с меткой
       // транзакции: её события (tx.*) и все операции фасада begin() несут поле tx
-      const tl = log.enabled ? (txc.log ?? sh.log).child({ tx: nextTx('b'), writes: { n: 0 } }) : undefined;
+      const tl = log.enabled ? (txc.log ?? sh.log).child({ tx: nextTx('b'), writes: { n: 0 }, ...(scope.ctx ? { ctx: scope.ctx } : {}) }) : undefined;
       const btx: TxContext = o?.reason !== undefined || tl
         ? { ...txc, ...(o?.reason !== undefined ? { reason: checkReason(o.reason, 'me.begin()') } : {}), ...(tl ? { log: tl } : {}) }
         : txc;
@@ -433,6 +474,47 @@ function makeDb(sh: Shared, scope: Scope, raw: Executor, owner?: string, tx?: Ex
     // close() у begin() закрытого подключения — без ошибки
     close: () => traced(log, !tx && scope.root ? 'close' : null, { op: 'close', detail: { schema: sh.schema } },
       () => (tx ? (sh.closed ? Promise.resolve() : tx.rollback()) : scope.root ? sh.close() : Promise.resolve())),
+    // фасад с контекстом: та же область и исполнитель, свой логгер; корнем подключения не считается — close() пул не закрывает
+    with: (ctx: unknown, ...more: unknown[]) => guarded(log, { op: 'with' }, () => {
+      noExtraArgs('me.with(ctx)', more, 0);
+      if (ctx === null || typeof ctx !== 'object' || Array.isArray(ctx)
+        || (Object.getPrototypeOf(ctx) !== Object.prototype && Object.getPrototypeOf(ctx) !== null)) {
+        throw lerr('api.with_ctx', { type: ctx === null ? 'null' : Array.isArray(ctx) ? 'array' : typeof ctx === 'object' ? 'object' : typeof ctx });
+      }
+      // глубокая копия: правка объекта приложения после with() контекст в журнале не меняет
+      let copy: Record<string, unknown>;
+      try {
+        copy = structuredClone(ctx as Record<string, unknown>);
+      } catch {
+        throw lerr('api.with_ctx', { type: 'объект с функцией' });
+      }
+      return makeDb(sh, { ...scope, root: false, ctx: deepFreeze({ ...scope.ctx, ...copy }) }, raw, owner, tx);
+    }) as never,
+    ping: (o, ...more: unknown[]) => traced(log, 'ping', { op: 'ping' }, async () => {
+      noExtraArgs('me.ping({ timeoutMs })', more, 0);
+      optionsArg('ping', 'me.ping({ timeoutMs })', o, PING_OPTIONS);
+      const lim = o?.timeoutMs === undefined ? PING_DEFAULT_MS : o.timeoutMs;
+      if (typeof lim !== 'number' || !Number.isInteger(lim) || lim < 1 || lim > PING_MAX_MS) {
+        throw lerr('api.ping_timeout_arg', { value: typeof lim === 'number' ? String(lim) : typeof lim, max: PING_MAX_MS });
+      }
+      const t0 = performance.now();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          exec.run((q) => q`select 1` as unknown as Promise<unknown>),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(lerr('api.ping_timeout', { ms: lim })), lim);
+          }),
+        ]);
+      } catch (e) {
+        // свой предел и закрытое подключение — как есть; прочее (нет соединения, отказ сервера) — unavailable с причиной
+        if (e instanceof LetopisError && (e.key === 'api.ping_timeout' || e.key === 'api.closed')) throw e;
+        throw lerr('api.ping_failed', undefined, { cause: e });
+      } finally {
+        clearTimeout(timer);
+      }
+      return { ok: true as const, ms: Math.round((performance.now() - t0) * 10) / 10 };
+    }, (r) => ({ detail: { ms: r.ms } })),
   };
   /** Свойство фасада: служебное — из core, иначе шаг класса, алиаса или роли. */
   const member = (t: DbCore, prop: string | symbol, r: unknown): unknown => {
@@ -538,7 +620,7 @@ export async function openDb(opts: ConnectOptions): Promise<Db> {
   // опции — первыми: неизвестная — invalid_data с похожими именами до прочих проверок
   checkOptions('connect', opts, CONNECT_OPTIONS);
   // логгер — до всего прочего: отказы подключения тоже идут событием error
-  const base = makeLog({ log: opts.log, logLevel: opts.logLevel, redact: opts.redact });
+  const base = makeLog({ log: opts.log, logLevel: opts.logLevel, redact: opts.redact, logDbDetail: opts.logDbDetail }, { slowMs: opts.slowMs });
   const info: Record<string, unknown> = {};
   return traced(base, 'connect', { op: 'connect' }, () => open(opts, base, info),
     (db) => ({ tenant: db.tenant ?? undefined, account: (info.account as string | null | undefined) ?? undefined, detail: info }));

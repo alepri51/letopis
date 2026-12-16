@@ -56,6 +56,8 @@ const mine = await connect(pass, { log: (e) => void events.push(e) }) // сво�
   code: 'conflict', key: 'write.preview_changed', // у ошибок и предупреждений
   detail: { … },                     // подробности события; секреты замаскированы
   cause: { name, message, code },    // только у error: исходная ошибка
+  ctx: { requestId: '…' },           // контекст приложения из me.with(ctx); секреты замаскированы
+  db: { detail: '…', hint: '…' },    // только у error, только с logDbDetail: true и порогом debug
   msg: '…',                          // текст ошибки, предупреждения или шага setup()
 }
 ```
@@ -69,7 +71,7 @@ const mine = await connect(pass, { log: (e) => void events.push(e) }) // сво�
 Что ещё гарантировано:
 
 - **Значения параметров SQL** не пишутся: у событий `sql` и `raw` — текст запроса с `$1…` и число параметров (`detail.params`).
-- **Тексты ошибок PostgreSQL** не пишутся: у ошибки базы (сама ошибка или причина ошибки letopis) в событии только SQLSTATE (`code`, `detail.sqlstate`) и имена объектов схемы — `constraint`, `table`, `column`, `schema`, `datatype`, `routine`. Текст, `DETAIL`, `WHERE`, `HINT` и внутренний запрос остаются у самого объекта ошибки, а в `msg` — «ошибка PostgreSQL 23505 (текст, DETAIL, WHERE и HINT базы в журнал не пишутся — они у самой ошибки)».
+- **Тексты ошибок PostgreSQL** не пишутся (кроме `DETAIL` и `HINT` при явной опции `logDbDetail: true` — ниже): у ошибки базы (сама ошибка или причина ошибки letopis) в событии только SQLSTATE (`code`, `detail.sqlstate`) и имена объектов схемы — `constraint`, `table`, `column`, `schema`, `datatype`, `routine`. Текст, `DETAIL`, `WHERE`, `HINT` и внутренний запрос остаются у самого объекта ошибки, а в `msg` — «ошибка PostgreSQL 23505 (текст, DETAIL, WHERE и HINT базы в журнал не пишутся — они у самой ошибки)».
 - **Ошибка letopis** — `code`, `key` и `msg` по каталогу; значения аргументов в тексте (неверный uuid, значение курсора, текст базы) заменены на `***`, имена классов, полей, ролей, id и `rev` остаются. Данные строк в `detail` (например, предпросмотр в `detail.preview` при `conflict`) — `data: '***'`.
 
 Чего гарантия **не** даёт: значения **фильтров** чтения и правки пишутся в `chain` (`Client({"email":"anna@shop.ru"})`; поля-секреты — `***`), данные записи — только именами полей (`create({name,price})`). Тексты обычных исключений вашего кода внутри `begin()` пишутся как есть (с маскировкой паролей). Свои чувствительные поля — например, email в фильтрах — добавляет `redact`, имена без учёта регистра:
@@ -79,6 +81,27 @@ const db = await connect(pass, { log: logger, redact: ['email', 'phone', 'passpo
 ```
 
 Объект ошибки, который получает приложение (`err.message`, `err.cause`), маскировка не трогает: что из него писать в свой журнал, решаете вы.
+
+## Журнал для приложения: контекст запроса, причина ошибки базы, медленное, здоровье базы
+
+Когда letopis работает внутри сервиса, его события нужно найти в общем журнале рядом с запросом пользователя, понять
+причину ошибки базы на dev-стенде, увидеть медленные операции и проверять, жива ли база.
+
+- **`me.with({ requestId })`** — тот же корень квартиры (та же сессия, права и транзакция), но каждое событие его операций,
+  включая `sql`, несёт поле `ctx`. `begin()` и `transaction()` внутри наследуют контекст, повторный `with` дополняет его.
+  Контекст — простой объект (иначе `invalid_data`, `api.with_ctx`); он копируется: правка объекта после `with` журнал
+  не меняет.
+- **Свой логгер вида `log(level, event, fields)`** — через переходник: `log: (e) => appLog(e.level, e.event, { ...e })`.
+  Ошибки в Sentry отправляет ваш логгер (например, события `error` уровня `error`), сам пакет в Sentry не пишет.
+- **`logDbDetail: true`** у `connect()` и `setup()` — `DETAIL` и `HINT` ошибки PostgreSQL полем `db` события `error`,
+  только при пороге `debug`. В них бывают значения данных (`Key (email)=(ivan@example.com) already exists`) — опция для
+  разработки, не для прода; пароли и ключи в тексте маскируются.
+- **`slowMs`** — операции корня (`sql`, `transaction`, `begin`, `load`, `maintain`, `ping` и др.) дольше порога дают
+  событие `warning` с ключом `api.slow_op` и полями `op`, `ms`; у цепочек — как раньше.
+- **`db.ping({ timeoutMs })` и `me.ping()`** — `select 1` с пределом (по умолчанию 2000 мс): `{ ok: true, ms }`, иначе
+  `timeout` или `unavailable` (исходная ошибка — в `cause`). Для `/health` сервиса.
+
+<Example id="logging/02-consumer" />
 
 ## Основные события
 
@@ -108,9 +131,10 @@ const db = await connect(pass, { log: logger, redact: ['email', 'phone', 'passpo
 | `watch.start`, `watch.stop` | info | подписка открыта и закрыта | `detail`: откуда, классы подписки; у закрытия — сколько событий отдано и курсор |
 | `signal` | debug | получен сигнал базы | `detail` — разобранный сигнал |
 | `maintain`, `load` | info | итог `letopis maintain`, `letopis load` (с `--log`) | `detail` — отчёт команды |
-| `warning` | warn | любое предупреждение letopis | `key`, `msg`, `detail` |
+| `warning` | warn | любое предупреждение letopis, в том числе медленная операция `api.slow_op` | `key`, `msg`, `detail`; у `api.slow_op` — `op`, `ms` |
 | `error` | warn у штатного отказа, иначе error | любая ошибка на выходе из операции | `op`, `chain`, `code`, `key`, `msg`, `ms`, `detail`, `cause` |
-| `sql` | debug | каждый SQL-запрос | `ms`, `rows`, `tx`; `detail`: текст (до 2000 знаков) и число параметров |
+| `sql` | debug | каждый SQL-запрос | `ms`, `rows`, `tx`, `ctx`; `detail`: текст (до 2000 знаков) и число параметров |
+| `ping` | debug | проверка здоровья `ping()` | `ms` |
 
 **Уровень события `error`.** Имя одно — удобно фильтровать, а уровень зависит от кода. **warn** — штатный отказ, который приложение ожидает и показывает пользователю: `exists`, `conflict`, `target_not_found`, `not_deleted`, `delete_restricted`, `acl_denied`, `tenant_denied`, `no_session`, `auth_failed`, `last_owner`, `duplicate`, `deleted`, `confirmation_required` и `invalid_data` с нарушениями данных (`err.issues`). **error** — всё остальное: ошибка вызова или модели (`invalid_query`, `invalid_class`, `invalid_data` из-за неверной опции, `no_key`, `immutable_key`, `acl_ambiguous`…), базы и связи (`commit_unknown`, `tx_rolled_back`, `internal`, SQLSTATE), исключения не letopis. Порог `logLevel: 'error'` штатные отказы не пропускает, `'warn'` — пропускает.
 
