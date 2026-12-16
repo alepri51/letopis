@@ -1,0 +1,79 @@
+{
+  "id": "install/07-master-key-no-superuser",
+  "initial": {
+    "entity": [],
+    "log": [],
+    "secret": []
+  },
+  "steps": [
+    {
+      "result": {
+        "суперпользователь": false,
+        "CREATEROLE": true,
+        "CREATEDB": true
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "created": true,
+        "наследование роли владельца": false,
+        "может стать владельцем": true
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "код выхода": 0,
+        "loaded": 3,
+        "byClass": {
+          "Shop": 1,
+          "Product": 2
+        }
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "maintain": 0,
+        "maintain: пропущено": false,
+        "types": 0
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "dropped": true,
+        "роль осталась": false
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    }
+  ],
+  "output": "Шаг 1. Роль без суперпользователя и своя база\n{\n  \"суперпользователь\": false,\n  \"CREATEROLE\": true,\n  \"CREATEDB\": true\n}\n\nШаг 2. setup() и квартира\n{\n  \"created\": true,\n  \"наследование роли владельца\": false,\n  \"может стать владельцем\": true\n}\n\nШаг 3. letopis load мастер-ключом без суперпользователя\n{\n  \"код выхода\": 0,\n  \"loaded\": 3,\n  \"byClass\": {\n    \"Shop\": 1,\n    \"Product\": 2\n  }\n}\n\nШаг 4. letopis maintain и letopis types\n{\n  \"maintain\": 0,\n  \"maintain: пропущено\": false,\n  \"types\": 0\n}\n\nШаг 5. Снести дом, базу и роль\n{\n  \"dropped\": true,\n  \"роль осталась\": false\n}",
+  "exitCode": 0
+}
