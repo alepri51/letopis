@@ -86,6 +86,12 @@ const nuances: Nuance[] = [
     source: 'lib/src/up.ts:demolish, refuseOld',
   },
   {
+    id: 'master-key-no-superuser',
+    topic: 'install',
+    text: 'Мастер-ключ без суперпользователя (роль с CREATEROLE и CREATEDB, как в облачном PostgreSQL) работает целиком: setup() строит дом, служебные команды letopis load, maintain и types подключаются сразу ролью владельца дома. Наследования прав владельца у мастер-ключа нет — роль владельца ему выдана с inherit false.',
+    source: 'lib/src/core.ts:open; lib/src/up.ts:install',
+  },
+  {
     id: 'default-rule',
     topic: 'install',
     caught: 'acl_denied',
