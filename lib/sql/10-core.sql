@@ -108,6 +108,11 @@ create index if not exists secret_invite on @SCHEMA@.secret (material) where kin
 create index if not exists secret_account on @SCHEMA@.secret (account, tenant);
 -- креды и сессии квартиры: удаление квартиры и выписка
 create index if not exists secret_tenant on @SCHEMA@.secret (tenant);
+-- уборка maintain() (90-time.sql): истёкшие и погашенные сессии и коды — по виду и сроку уборки (погашенная строка —
+-- -infinity, иначе expires_at). Без него порция перебирала всю таблицу: 10⁶ живых сессий и 10⁶ живых кодов — 5,5 с
+-- на порцию (#51)
+create index if not exists secret_sweep on @SCHEMA@.secret
+  (kind, (case when deleted_at is not null then '-infinity'::timestamptz else expires_at end));
 
 alter table @SCHEMA@.entity owner to @OWNER@;
 alter table @SCHEMA@.log owner to @OWNER@;

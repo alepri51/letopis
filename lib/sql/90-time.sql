@@ -287,6 +287,9 @@ declare
   t int;
   b int := least(greatest(coalesce(p_batch, 5000), 1), 1000000);
   fam text := '@SCHEMA_NAME@:family:';
+  -- момент уборки — значением, а не clock_timestamp() в условии: с изменчивой функцией в условии планировщик не берёт
+  -- индекс secret_sweep и перебирает всю таблицу
+  n timestamptz := clock_timestamp();
 begin
   if not @SCHEMA@.letopis_allowed('letopis.maintain') then
     perform @SCHEMA@.lt_fail('sql-time.maintain_denied');
@@ -298,7 +301,9 @@ begin
   end if;
   with d as (delete from @SCHEMA@.secret x
              where x.ctid = any (array(select y.ctid from @SCHEMA@.secret y
-                                       where y.kind = 'SESSION' and (y.deleted_at is not null or y.expires_at <= clock_timestamp())
+                                       -- то же, что «погашена или истекла», в форме индекса secret_sweep (10-core.sql)
+                                       where y.kind = 'SESSION'
+                                         and (case when y.deleted_at is not null then '-infinity'::timestamptz else y.expires_at end) <= n
                                        limit b for update skip locked))
              returning 1)
   select count(*)::int into s from d;
@@ -310,8 +315,10 @@ begin
   -- свой статус для того, у кого ссылка (invite_view)
   with d as (delete from @SCHEMA@.secret x
              where x.ctid = any (array(select y.ctid from @SCHEMA@.secret y
-                                       where (y.kind ~ '^OTP(_[A-Z0-9]{1,27})?$' and (y.deleted_at is not null or y.expires_at <= clock_timestamp()))
-                                          or (y.kind = 'INVITE' and y.expires_at <= clock_timestamp())
+                                       -- диапазон вида OTP… перед шаблоном — чтобы шёл индекс secret_sweep
+                                       where (y.kind >= 'OTP' and y.kind < 'OTQ' and y.kind ~ '^OTP(_[A-Z0-9]{1,27})?$'
+                                              and (case when y.deleted_at is not null then '-infinity'::timestamptz else y.expires_at end) <= n)
+                                          or (y.kind = 'INVITE' and y.expires_at <= n)
                                        limit b for update skip locked))
              returning 1)
   select count(*)::int into o from d;
