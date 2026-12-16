@@ -3296,7 +3296,7 @@ const quiet = await connect(process.env.LETOPIS_PASS!, { log: (e) => audit.push(
 переходником: letopis зовёт её с объектом события.
 
 ```ts
-const db = await connect(process.env.LETOPIS_PASS!, { log: (e) => appLog(e.level, e.event, e) })
+const db = await connect(process.env.LETOPIS_PASS!, { log: (e) => appLog(e.level, e.event, { ...e }) })
 ```
 
 Отправку в Sentry и подобные делает сам логгер приложения: например, события `error` уровня `error` — в

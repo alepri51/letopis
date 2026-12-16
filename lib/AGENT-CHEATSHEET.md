@@ -388,7 +388,7 @@ function toHuman(e: unknown): string[] {
   логгер (`console`, pino); `logLevel` — `'debug' | 'info' | 'warn' | 'error' | 'off'` (по умолчанию `'info'`). Без
   кода → `LETOPIS_LOG=info` (JSON-строки в stderr); CLI → `--log[=уровень]`. Список событий и полей — README,
   «Логирование».
-- Логгер вида `log(level, event, fields)` → переходник `log: (e) => appLog(e.level, e.event, e)`. Контекст запроса
+- Логгер вида `log(level, event, fields)` → переходник `log: (e) => appLog(e.level, e.event, { ...e })`. Контекст запроса
   (`requestId`) → `me.with({ requestId })`: все события операций этого корня и его `begin()` несут поле `ctx`.
 - Медленное → `slowMs`: операция корня дольше порога — событие `warning` с ключом `api.slow_op`, `op`, `ms`.
 - Здоровье базы для `/health` → `db.ping({ timeoutMs })` или `me.ping()`: `{ ok: true, ms }`, иначе `timeout` или

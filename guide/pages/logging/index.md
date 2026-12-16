@@ -91,7 +91,7 @@ const db = await connect(pass, { log: logger, redact: ['email', 'phone', 'passpo
   включая `sql`, несёт поле `ctx`. `begin()` и `transaction()` внутри наследуют контекст, повторный `with` дополняет его.
   Контекст — простой объект (иначе `invalid_data`, `api.with_ctx`); он копируется: правка объекта после `with` журнал
   не меняет.
-- **Свой логгер вида `log(level, event, fields)`** — через переходник: `log: (e) => appLog(e.level, e.event, e)`.
+- **Свой логгер вида `log(level, event, fields)`** — через переходник: `log: (e) => appLog(e.level, e.event, { ...e })`.
   Ошибки в Sentry отправляет ваш логгер (например, события `error` уровня `error`), сам пакет в Sentry не пишет.
 - **`logDbDetail: true`** у `connect()` и `setup()` — `DETAIL` и `HINT` ошибки PostgreSQL полем `db` события `error`,
   только при пороге `debug`. В них бывают значения данных (`Key (email)=(ivan@example.com) already exists`) — опция для

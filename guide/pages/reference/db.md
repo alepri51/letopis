@@ -447,7 +447,7 @@ refresh(): Promise<void>
 ### me.with() {#db-with}
 
 ```ts
-with(ctx: Readonly<Record<string, unknown>>): this
+with<T>(this: T, ctx: Readonly<Record<string, unknown>>): T
 ```
 
 **Откуда:** `me` — корень квартиры: жильцу его дают `db.open(ключ)`, `db.resume(токен)`, `db.accept(token)`, консьержу — `db.in(квартира)`, `db.as(аккаунт, квартира)`; `db` — консьерж из `connect(pass, { postman })` (`import { connect } from 'letopis'`); те же методы — у транзакции `me.begin()`.
@@ -460,9 +460,10 @@ with(ctx: Readonly<Record<string, unknown>>): this
 
 | Параметр | Тип | По умолчанию | Описание |
 |---|---|---|---|
+| `this` | `T` | обязательный | Корень квартиры или транзакция `begin()`, у которых вызван метод: фасад будет того же типа. |
 | `ctx` | `Readonly<Record<string, unknown>>` | обязательный | Контекст приложения — простой объект, например `{ requestId }`. |
 
-**Возвращает:** `this` — Корень того же вида с контекстом.
+**Возвращает:** `T` — Корень того же вида с контекстом.
 
 **Ошибки** ([все коды](../errors/)):
 

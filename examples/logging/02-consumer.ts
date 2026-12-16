@@ -99,7 +99,7 @@ export default example({
       run: async ({ connect, pass, annaKey }) => {
         const calls: { level: string; event: string; op?: string }[] = [];
         const appLog = (level: string, event: string, fields: Record<string, unknown>) => void calls.push({ level, event, op: fields.op as string | undefined });
-        const db = await connect(pass, { log: (e) => appLog(e.level, e.event, e), logLevel: 'info' });
+        const db = await connect(pass, { log: (e) => appLog(e.level, e.event, { ...e }), logLevel: 'info' });
         const anna = await db.open(annaKey);
         await anna.Note().create({ text: 'через переходник' }).rows();
         return calls;

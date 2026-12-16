@@ -74,7 +74,7 @@ interface DbCore {
   commit(tr?: DbTx): Promise<void>;
   rollback(tr?: DbTx): Promise<void>;
   close(): Promise<void>;
-  with(ctx: Readonly<Record<string, unknown>>): this;
+  with<T>(this: T, ctx: Readonly<Record<string, unknown>>): T;
   ping(opts?: { timeoutMs?: number }): Promise<{ ok: true; ms: number }>;
 }
 ```

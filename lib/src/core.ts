@@ -171,7 +171,7 @@ export interface DbCore {
    * у исходного). Пример: `room.with({ requestId: req.id }).Shop({ name: 'Ромашка' }).rows()` — событие `read` с
    * `ctx.requestId`.
    */
-  with(ctx: Readonly<Record<string, unknown>>): this;
+  with<T>(this: T, ctx: Readonly<Record<string, unknown>>): T;
   /**
    * Проверка здоровья: `select 1` с пределом времени `timeoutMs` (по умолчанию 2000, от 1 до 60000). Ответ —
    * `{ ok: true, ms }`; дольше предела — `timeout`; база недоступна — `unavailable` (исходная ошибка — `cause`).
