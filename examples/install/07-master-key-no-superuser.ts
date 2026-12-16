@@ -121,10 +121,17 @@ export default example({
       title: 'Снести дом, базу и роль',
       text: '`demolish()` тем же мастер-ключом; базу и роль примера удаляет администратор кластера.',
       run: async ({ admin, name }) => {
-        await rm(dir, { recursive: true, force: true });
-        const d = await demolish(dsn, name, { quiet: true });
-        await admin.unsafe(`drop database if exists "${base}" with (force)`);
-        await admin.unsafe(`drop role if exists "${role}"`);
+        // уборка — и когда шаги выше упали: setup мог не дойти до каталога, demolish — отказать
+        if (dir) await rm(dir, { recursive: true, force: true });
+        let d = { dropped: false };
+        try {
+          d = await demolish(dsn, name, { quiet: true });
+        } finally {
+          await admin.unsafe(`drop database if exists "${base}" with (force)`);
+          // роли дома (консьерж и служебная) — если demolish не снял их сам; база с их объектами уже удалена
+          for (const r of [`letopis_c_${name}`, `letopis_a_${name}`]) await admin.unsafe(`drop role if exists "${r}"`).catch(() => {});
+          await admin.unsafe(`drop role if exists "${role}"`);
+        }
         const [left] = await admin`select count(*)::int as n from pg_roles where rolname = ${role}`;
         return { dropped: d.dropped, 'роль осталась': left.n > 0 };
       },
