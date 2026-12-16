@@ -1,0 +1,982 @@
+{
+  "id": "logging/02-consumer",
+  "initial": {
+    "entity": [],
+    "log": [],
+    "secret": []
+  },
+  "steps": [
+    {
+      "result": [
+        {
+          "level": "info",
+          "event": "write",
+          "op": "create",
+          "ctx": {
+            "requestId": "req-42",
+            "token": "***"
+          }
+        },
+        {
+          "level": "info",
+          "event": "write",
+          "op": "create",
+          "ctx": {
+            "requestId": "req-42",
+            "token": "***",
+            "step": "сохранение"
+          }
+        },
+        {
+          "level": "info",
+          "event": "tx.commit",
+          "op": "commit",
+          "ctx": {
+            "requestId": "req-42",
+            "token": "***",
+            "step": "сохранение"
+          }
+        },
+        {
+          "level": "info",
+          "event": "write",
+          "op": "create"
+        }
+      ],
+      "error": null,
+      "entity": [
+        {
+          "id": "da2ae002-e4bb-56a4-b4db-f8bf7c9bd380",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.811506+00"
+        },
+        {
+          "id": "44013059-f23e-5dc3-8fb3-bd9b27bb74cd",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.824173+00"
+        },
+        {
+          "id": "1541a798-8869-5e1f-8e40-5795bd69fba5",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.831476+00"
+        }
+      ],
+      "removed": [],
+      "log": [
+        {
+          "seq": "42",
+          "id": "da2ae002-e4bb-56a4-b4db-f8bf7c9bd380",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.811506+00",
+          "tx": "1279138"
+        },
+        {
+          "seq": "43",
+          "id": "44013059-f23e-5dc3-8fb3-bd9b27bb74cd",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.824173+00",
+          "tx": "1279140"
+        },
+        {
+          "seq": "44",
+          "id": "1541a798-8869-5e1f-8e40-5795bd69fba5",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.831476+00",
+          "tx": "1279142"
+        }
+      ],
+      "secret": [],
+      "signals": [
+        "Note"
+      ]
+    },
+    {
+      "result": [
+        {
+          "level": "info",
+          "event": "connect",
+          "op": "connect"
+        },
+        {
+          "level": "info",
+          "event": "auth.login",
+          "op": "open"
+        },
+        {
+          "level": "info",
+          "event": "write",
+          "op": "create"
+        }
+      ],
+      "error": null,
+      "entity": [
+        {
+          "id": "da2ae002-e4bb-56a4-b4db-f8bf7c9bd380",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.811506+00"
+        },
+        {
+          "id": "44013059-f23e-5dc3-8fb3-bd9b27bb74cd",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.824173+00"
+        },
+        {
+          "id": "1541a798-8869-5e1f-8e40-5795bd69fba5",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.831476+00"
+        },
+        {
+          "id": "8d3959d6-71d5-5e03-915a-60997e09096b",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:21.028213+00"
+        }
+      ],
+      "removed": [],
+      "log": [
+        {
+          "seq": "42",
+          "id": "da2ae002-e4bb-56a4-b4db-f8bf7c9bd380",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.811506+00",
+          "tx": "1279138"
+        },
+        {
+          "seq": "43",
+          "id": "44013059-f23e-5dc3-8fb3-bd9b27bb74cd",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.824173+00",
+          "tx": "1279140"
+        },
+        {
+          "seq": "44",
+          "id": "1541a798-8869-5e1f-8e40-5795bd69fba5",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.831476+00",
+          "tx": "1279142"
+        },
+        {
+          "seq": "45",
+          "id": "8d3959d6-71d5-5e03-915a-60997e09096b",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:21.028213+00",
+          "tx": "1279159"
+        }
+      ],
+      "secret": [],
+      "signals": [
+        "Note"
+      ]
+    },
+    {
+      "result": {
+        "без опции, debug": {
+          "code": "23505",
+          "db": null
+        },
+        "logDbDetail, debug": {
+          "code": "23505",
+          "db": {
+            "detail": "Key (k)=(password=*** already exists."
+          }
+        },
+        "logDbDetail, info": {
+          "code": "23505",
+          "db": null
+        }
+      },
+      "error": null,
+      "entity": [
+        {
+          "id": "da2ae002-e4bb-56a4-b4db-f8bf7c9bd380",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.811506+00"
+        },
+        {
+          "id": "44013059-f23e-5dc3-8fb3-bd9b27bb74cd",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.824173+00"
+        },
+        {
+          "id": "1541a798-8869-5e1f-8e40-5795bd69fba5",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.831476+00"
+        },
+        {
+          "id": "8d3959d6-71d5-5e03-915a-60997e09096b",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:21.028213+00"
+        }
+      ],
+      "removed": [],
+      "log": [
+        {
+          "seq": "42",
+          "id": "da2ae002-e4bb-56a4-b4db-f8bf7c9bd380",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.811506+00",
+          "tx": "1279138"
+        },
+        {
+          "seq": "43",
+          "id": "44013059-f23e-5dc3-8fb3-bd9b27bb74cd",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.824173+00",
+          "tx": "1279140"
+        },
+        {
+          "seq": "44",
+          "id": "1541a798-8869-5e1f-8e40-5795bd69fba5",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.831476+00",
+          "tx": "1279142"
+        },
+        {
+          "seq": "45",
+          "id": "8d3959d6-71d5-5e03-915a-60997e09096b",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:21.028213+00",
+          "tx": "1279159"
+        }
+      ],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": [
+        {
+          "level": "warn",
+          "key": "api.slow_op",
+          "op": "sql",
+          "ms > 300": true
+        }
+      ],
+      "error": null,
+      "entity": [
+        {
+          "id": "da2ae002-e4bb-56a4-b4db-f8bf7c9bd380",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.811506+00"
+        },
+        {
+          "id": "44013059-f23e-5dc3-8fb3-bd9b27bb74cd",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.824173+00"
+        },
+        {
+          "id": "1541a798-8869-5e1f-8e40-5795bd69fba5",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.831476+00"
+        },
+        {
+          "id": "8d3959d6-71d5-5e03-915a-60997e09096b",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:21.028213+00"
+        }
+      ],
+      "removed": [],
+      "log": [
+        {
+          "seq": "42",
+          "id": "da2ae002-e4bb-56a4-b4db-f8bf7c9bd380",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.811506+00",
+          "tx": "1279138"
+        },
+        {
+          "seq": "43",
+          "id": "44013059-f23e-5dc3-8fb3-bd9b27bb74cd",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.824173+00",
+          "tx": "1279140"
+        },
+        {
+          "seq": "44",
+          "id": "1541a798-8869-5e1f-8e40-5795bd69fba5",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.831476+00",
+          "tx": "1279142"
+        },
+        {
+          "seq": "45",
+          "id": "8d3959d6-71d5-5e03-915a-60997e09096b",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:21.028213+00",
+          "tx": "1279159"
+        }
+      ],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "db.ping()": {
+          "ok": true,
+          "ms — число": true
+        },
+        "me.ping()": {
+          "ok": true
+        },
+        "пул занят, timeoutMs 200": {
+          "code": "timeout",
+          "отказ не позже 1 с": true
+        },
+        "вход запрещён": {
+          "code": "unavailable",
+          "причина в cause": true
+        }
+      },
+      "error": null,
+      "entity": [
+        {
+          "id": "da2ae002-e4bb-56a4-b4db-f8bf7c9bd380",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.811506+00"
+        },
+        {
+          "id": "44013059-f23e-5dc3-8fb3-bd9b27bb74cd",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.824173+00"
+        },
+        {
+          "id": "1541a798-8869-5e1f-8e40-5795bd69fba5",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.831476+00"
+        },
+        {
+          "id": "8d3959d6-71d5-5e03-915a-60997e09096b",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:21.028213+00"
+        }
+      ],
+      "removed": [],
+      "log": [
+        {
+          "seq": "42",
+          "id": "da2ae002-e4bb-56a4-b4db-f8bf7c9bd380",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.811506+00",
+          "tx": "1279138"
+        },
+        {
+          "seq": "43",
+          "id": "44013059-f23e-5dc3-8fb3-bd9b27bb74cd",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.824173+00",
+          "tx": "1279140"
+        },
+        {
+          "seq": "44",
+          "id": "1541a798-8869-5e1f-8e40-5795bd69fba5",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.831476+00",
+          "tx": "1279142"
+        },
+        {
+          "seq": "45",
+          "id": "8d3959d6-71d5-5e03-915a-60997e09096b",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:21.028213+00",
+          "tx": "1279159"
+        }
+      ],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "событие setup": true,
+        "logDbDetail: 'yes'": {
+          "code": "invalid_data",
+          "key": "log.bad_db_detail"
+        }
+      },
+      "error": null,
+      "entity": [
+        {
+          "id": "da2ae002-e4bb-56a4-b4db-f8bf7c9bd380",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.811506+00"
+        },
+        {
+          "id": "44013059-f23e-5dc3-8fb3-bd9b27bb74cd",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.824173+00"
+        },
+        {
+          "id": "1541a798-8869-5e1f-8e40-5795bd69fba5",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.831476+00"
+        },
+        {
+          "id": "8d3959d6-71d5-5e03-915a-60997e09096b",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "owner": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:21.028213+00"
+        }
+      ],
+      "removed": [],
+      "log": [
+        {
+          "seq": "42",
+          "id": "da2ae002-e4bb-56a4-b4db-f8bf7c9bd380",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.811506+00",
+          "tx": "1279138"
+        },
+        {
+          "seq": "43",
+          "id": "44013059-f23e-5dc3-8fb3-bd9b27bb74cd",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.824173+00",
+          "tx": "1279140"
+        },
+        {
+          "seq": "44",
+          "id": "1541a798-8869-5e1f-8e40-5795bd69fba5",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:20.831476+00",
+          "tx": "1279142"
+        },
+        {
+          "seq": "45",
+          "id": "8d3959d6-71d5-5e03-915a-60997e09096b",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "76a948c3-e0a5-594d-8fea-26967960b38b",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "692cfa75-8db9-5696-8a08-433fb5030e26",
+          "agent": null,
+          "reason": null,
+          "at": "2026-12-16 03:10:21.028213+00",
+          "tx": "1279159"
+        }
+      ],
+      "secret": [],
+      "signals": []
+    }
+  ],
+  "output": "Шаг 1. Контекст запроса: room.with({ requestId })\n[\n  {\n    \"level\": \"info\",\n    \"event\": \"write\",\n    \"op\": \"create\",\n    \"ctx\": {\n      \"requestId\": \"req-42\",\n      \"token\": \"***\"\n    }\n  },\n  {\n    \"level\": \"info\",\n    \"event\": \"write\",\n    \"op\": \"create\",\n    \"ctx\": {\n      \"requestId\": \"req-42\",\n      \"token\": \"***\",\n      \"step\": \"сохранение\"\n    }\n  },\n  {\n    \"level\": \"info\",\n    \"event\": \"tx.commit\",\n    \"op\": \"commit\",\n    \"ctx\": {\n      \"requestId\": \"req-42\",\n      \"token\": \"***\",\n      \"step\": \"сохранение\"\n    }\n  },\n  {\n    \"level\": \"info\",\n    \"event\": \"write\",\n    \"op\": \"create\"\n  }\n]\n\nШаг 2. Свой логгер вида log(level, event, fields)\n[\n  {\n    \"level\": \"info\",\n    \"event\": \"connect\",\n    \"op\": \"connect\"\n  },\n  {\n    \"level\": \"info\",\n    \"event\": \"auth.login\",\n    \"op\": \"open\"\n  },\n  {\n    \"level\": \"info\",\n    \"event\": \"write\",\n    \"op\": \"create\"\n  }\n]\n\nШаг 3. Причина ошибки базы: logDbDetail\n{\n  \"без опции, debug\": {\n    \"code\": \"23505\",\n    \"db\": null\n  },\n  \"logDbDetail, debug\": {\n    \"code\": \"23505\",\n    \"db\": {\n      \"detail\": \"Key (k)=(password=*** already exists.\"\n    }\n  },\n  \"logDbDetail, info\": {\n    \"code\": \"23505\",\n    \"db\": null\n  }\n}\n\nШаг 4. Медленные операции: slowMs\n[\n  {\n    \"level\": \"warn\",\n    \"key\": \"api.slow_op\",\n    \"op\": \"sql\",\n    \"ms > 300\": true\n  }\n]\n\nШаг 5. Проверка здоровья: ping\n{\n  \"db.ping()\": {\n    \"ok\": true,\n    \"ms — число\": true\n  },\n  \"me.ping()\": {\n    \"ok\": true\n  },\n  \"пул занят, timeoutMs 200\": {\n    \"code\": \"timeout\",\n    \"отказ не позже 1 с\": true\n  },\n  \"вход запрещён\": {\n    \"code\": \"unavailable\",\n    \"причина в cause\": true\n  }\n}\n\nШаг 6. logDbDetail у setup()\n{\n  \"событие setup\": true,\n  \"logDbDetail: 'yes'\": {\n    \"code\": \"invalid_data\",\n    \"key\": \"log.bad_db_detail\"\n  }\n}",
+  "exitCode": 0
+}

@@ -1,0 +1,1049 @@
+{
+  "id": "logging/02-consumer",
+  "title": "Журнал для приложения: контекст запроса, причина ошибки базы, медленное, ping",
+  "summary": "room.with({ requestId }) подмешивает контекст запроса во все события журнала; logDbDetail — DETAIL и HINT ошибки PostgreSQL для разбора на dev; slowMs — предупреждение о медленной операции; db.ping() — дешёвая проверка здоровья базы с пределом времени.",
+  "tables": [
+    "entity",
+    "log"
+  ],
+  "initial": {
+    "entity": [],
+    "log": [],
+    "secret": [],
+    "counts": null
+  },
+  "steps": [
+    {
+      "title": "Контекст запроса: room.with({ requestId })",
+      "text": "`me.with(ctx)` отдаёт тот же корень квартиры (та же сессия и права), но все события журнала его операций несут поле `ctx` — по нему событие находится в журнале приложения рядом с его запросом. Транзакция `begin()` внутри наследует контекст, повторный `with` дополняет его. Поля-секреты в контексте маскируются, как везде в журнале. Исходный корень остаётся без контекста.",
+      "code": "const events: LogEvent[] = [];\nconst db = await connect(pass, { log: (e) => void events.push(e), logLevel: 'info' });\nconst anna = await db.open(annaKey);\nevents.length = 0;\nconst me = anna.with({ requestId: 'req-42', token: 'не попадёт в журнал' });\nawait me.Note().create({ text: 'из запроса 42' }).rows();\nconst tr = await me.with({ step: 'сохранение' }).begin();\nawait tr.Note().create({ text: 'в транзакции' }).rows();\nawait tr.commit();\nawait anna.Note().create({ text: 'без контекста' }).rows();\nreturn events.filter((e) => !e.event.startsWith('tx.') || e.event === 'tx.commit').map(brief);",
+      "html": "<pre class=\"shiki shiki-themes github-light github-dark\" style=\"background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8\" tabindex=\"0\"><code><span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> events</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">:</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> LogEvent</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">[] </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> [];</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> db</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> connect</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(pass, { </span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">log</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: (</span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">e</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">) </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> void</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> events.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">push</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(e), logLevel: </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'info'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> });</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> anna</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> db.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">open</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(annaKey);</span></span>\n<span class=\"line\"><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">events.</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">length</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> 0</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">;</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> me</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> anna.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">with</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">({ requestId: </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'req-42'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">, token: </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'не попадёт в журнал'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> });</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> me.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">Note</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">().</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">create</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">({ text: </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'из запроса 42'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> }).</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">rows</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">();</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> tr</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> me.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">with</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">({ step: </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'сохранение'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> }).</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">begin</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">();</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> tr.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">Note</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">().</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">create</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">({ text: </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'в транзакции'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> }).</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">rows</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">();</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> tr.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">commit</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">();</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> anna.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">Note</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">().</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">create</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">({ text: </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'без контекста'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> }).</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">rows</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">();</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">return</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> events.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">filter</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">((</span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">e</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">) </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> !</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">e.event.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">startsWith</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'tx.'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">) </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">||</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> e.event </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">===</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\"> 'tx.commit'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">).</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">map</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(brief);</span></span></code></pre>",
+      "result": [
+        {
+          "level": "info",
+          "event": "write",
+          "op": "create",
+          "ctx": {
+            "requestId": "req-42",
+            "token": "***"
+          }
+        },
+        {
+          "level": "info",
+          "event": "write",
+          "op": "create",
+          "ctx": {
+            "requestId": "req-42",
+            "token": "***",
+            "step": "сохранение"
+          }
+        },
+        {
+          "level": "info",
+          "event": "tx.commit",
+          "op": "commit",
+          "ctx": {
+            "requestId": "req-42",
+            "token": "***",
+            "step": "сохранение"
+          }
+        },
+        {
+          "level": "info",
+          "event": "write",
+          "op": "create"
+        }
+      ],
+      "error": null,
+      "entity": [
+        {
+          "id": "Note·1",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t1",
+          "$changed": [
+            "*"
+          ]
+        },
+        {
+          "id": "Note·2",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t2",
+          "$changed": [
+            "*"
+          ]
+        },
+        {
+          "id": "Note·3",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t3",
+          "$changed": [
+            "*"
+          ]
+        }
+      ],
+      "removed": [],
+      "log": [
+        {
+          "seq": "42",
+          "id": "Note·1",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t1",
+          "$new": true
+        },
+        {
+          "seq": "43",
+          "id": "Note·2",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t2",
+          "$new": true
+        },
+        {
+          "seq": "44",
+          "id": "Note·3",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t3",
+          "$new": true
+        }
+      ],
+      "secret": [],
+      "counts": null,
+      "signals": [
+        "Note"
+      ]
+    },
+    {
+      "title": "Свой логгер вида log(level, event, fields)",
+      "text": "Логгер приложения с сигнатурой `log(level, event, fields)` (не pino и не console) подключается функцией-переходником: letopis зовёт её с объектом события, а она раскладывает его на уровень, имя и поля. Отправку в Sentry делает сам логгер приложения: например, события `error` уровня `error` — `Sentry.captureMessage`.",
+      "code": "const calls: { level: string; event: string; op?: string }[] = [];\nconst appLog = (level: string, event: string, fields: Record<string, unknown>) => void calls.push({ level, event, op: fields.op as string | undefined });\nconst db = await connect(pass, { log: (e) => appLog(e.level, e.event, e), logLevel: 'info' });\nconst anna = await db.open(annaKey);\nawait anna.Note().create({ text: 'через переходник' }).rows();\nreturn calls;",
+      "html": "<pre class=\"shiki shiki-themes github-light github-dark\" style=\"background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8\" tabindex=\"0\"><code><span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> calls</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">:</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> { </span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">level</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">:</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> string</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">; </span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">event</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">:</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> string</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">; </span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">op</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">?:</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> string</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> }[] </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> [];</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> appLog</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> (</span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">level</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">:</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> string</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">, </span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">event</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">:</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> string</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">, </span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">fields</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">:</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> Record</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">&#x3C;</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">string</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">, </span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">unknown</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">>) </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> void</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> calls.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">push</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">({ level, event, op: fields.op </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">as</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> string</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> |</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> undefined</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> });</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> db</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> connect</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(pass, { </span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">log</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: (</span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">e</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">) </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> appLog</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(e.level, e.event, e), logLevel: </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'info'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> });</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> anna</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> db.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">open</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(annaKey);</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> anna.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">Note</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">().</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">create</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">({ text: </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'через переходник'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> }).</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">rows</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">();</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">return</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> calls;</span></span></code></pre>",
+      "result": [
+        {
+          "level": "info",
+          "event": "connect",
+          "op": "connect"
+        },
+        {
+          "level": "info",
+          "event": "auth.login",
+          "op": "open"
+        },
+        {
+          "level": "info",
+          "event": "write",
+          "op": "create"
+        }
+      ],
+      "error": null,
+      "entity": [
+        {
+          "id": "Note·1",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t1",
+          "$changed": []
+        },
+        {
+          "id": "Note·2",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t2",
+          "$changed": []
+        },
+        {
+          "id": "Note·3",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t3",
+          "$changed": []
+        },
+        {
+          "id": "Note·4",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t4",
+          "$changed": [
+            "*"
+          ]
+        }
+      ],
+      "removed": [],
+      "log": [
+        {
+          "seq": "42",
+          "id": "Note·1",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t1",
+          "$new": false
+        },
+        {
+          "seq": "43",
+          "id": "Note·2",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t2",
+          "$new": false
+        },
+        {
+          "seq": "44",
+          "id": "Note·3",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t3",
+          "$new": false
+        },
+        {
+          "seq": "45",
+          "id": "Note·4",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t4",
+          "$new": true
+        }
+      ],
+      "secret": [],
+      "counts": null,
+      "signals": [
+        "Note"
+      ]
+    },
+    {
+      "title": "Причина ошибки базы: logDbDetail",
+      "text": "Ошибка PostgreSQL в событии `error` — только SQLSTATE и имена объектов: её DETAIL и HINT бывают со значениями данных («Key (email)=(…) already exists»), поэтому по умолчанию в журнал не идут. Опция `logDbDetail: true` при пороге `debug` добавляет поле `db` с DETAIL и HINT — для разбора на dev-стенде; пароли и ключи в тексте маскируются. При пороге `info` поля нет и с опцией.",
+      "code": "/** Повтор уникального значения во временной таблице — ошибка 23505 с DETAIL «Key (k)=(…) already exists». */\nconst fail = async (opts: { logDbDetail?: boolean; logLevel: 'debug' | 'info' }) => {\n  const events: LogEvent[] = [];\n  const db = await connect(pass, { log: (e) => void events.push(e), ...opts });\n  const anna = await db.open(annaKey);\n  await anna.transaction(async (q) => {\n    await q`create temp table k_once (k text unique) on commit drop`;\n    await q`insert into k_once values ('password=s3cret-1'), ('password=s3cret-1')`;\n  }).catch(() => null);\n  const err = events.find((e) => e.event === 'error');\n  return { code: err?.code, db: err?.db ?? null };\n};\nreturn {\n  'без опции, debug': await fail({ logLevel: 'debug' }),\n  'logDbDetail, debug': await fail({ logDbDetail: true, logLevel: 'debug' }),\n  'logDbDetail, info': await fail({ logDbDetail: true, logLevel: 'info' }),\n};",
+      "html": "<pre class=\"shiki shiki-themes github-light github-dark\" style=\"background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8\" tabindex=\"0\"><code><span class=\"line\"><span style=\"color:#6A737D;--shiki-dark:#6A737D\">/** Повтор уникального значения во временной таблице — ошибка 23505 с DETAIL «Key (k)=(…) already exists». */</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> fail</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> async</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> (</span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">opts</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">:</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> { </span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">logDbDetail</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">?:</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> boolean</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">; </span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">logLevel</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">:</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\"> 'debug'</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> |</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\"> 'info'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> }) </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> {</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">  const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> events</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">:</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> LogEvent</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">[] </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> [];</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">  const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> db</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> connect</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(pass, { </span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">log</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: (</span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">e</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">) </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> void</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> events.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">push</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(e), </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">...</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">opts });</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">  const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> anna</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> db.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">open</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(annaKey);</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">  await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> anna.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">transaction</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">async</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> (</span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">q</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">) </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> {</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">    await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> q</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">`create temp table k_once (k text unique) on commit drop`</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">;</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">    await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> q</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">`insert into k_once values ('password=s3cret-1'), ('password=s3cret-1')`</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">;</span></span>\n<span class=\"line\"><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">  }).</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">catch</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(() </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> null</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">);</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">  const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> err</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> events.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">find</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">((</span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">e</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">) </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> e.event </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">===</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\"> 'error'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">);</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">  return</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> { code: err?.code, db: err?.db </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">??</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> null</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> };</span></span>\n<span class=\"line\"><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">};</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">return</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> {</span></span>\n<span class=\"line\"><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">  'без опции, debug'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> fail</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">({ logLevel: </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'debug'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> }),</span></span>\n<span class=\"line\"><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">  'logDbDetail, debug'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> fail</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">({ logDbDetail: </span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">true</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">, logLevel: </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'debug'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> }),</span></span>\n<span class=\"line\"><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">  'logDbDetail, info'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> fail</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">({ logDbDetail: </span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">true</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">, logLevel: </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'info'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> }),</span></span>\n<span class=\"line\"><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">};</span></span></code></pre>",
+      "result": {
+        "без опции, debug": {
+          "code": "23505",
+          "db": null
+        },
+        "logDbDetail, debug": {
+          "code": "23505",
+          "db": {
+            "detail": "Key (k)=(password=*** already exists."
+          }
+        },
+        "logDbDetail, info": {
+          "code": "23505",
+          "db": null
+        }
+      },
+      "error": null,
+      "entity": [
+        {
+          "id": "Note·1",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t1",
+          "$changed": []
+        },
+        {
+          "id": "Note·2",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t2",
+          "$changed": []
+        },
+        {
+          "id": "Note·3",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t3",
+          "$changed": []
+        },
+        {
+          "id": "Note·4",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t4",
+          "$changed": []
+        }
+      ],
+      "removed": [],
+      "log": [
+        {
+          "seq": "42",
+          "id": "Note·1",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t1",
+          "$new": false
+        },
+        {
+          "seq": "43",
+          "id": "Note·2",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t2",
+          "$new": false
+        },
+        {
+          "seq": "44",
+          "id": "Note·3",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t3",
+          "$new": false
+        },
+        {
+          "seq": "45",
+          "id": "Note·4",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t4",
+          "$new": false
+        }
+      ],
+      "secret": [],
+      "counts": null,
+      "signals": []
+    },
+    {
+      "title": "Медленные операции: slowMs",
+      "text": "`slowMs` — порог медленной операции, мс. Операция корня дольше порога (`sql`, `transaction`, `begin`, `load`, `maintain`, `ping` и др.) даёт событие `warning` с ключом `api.slow_op` и полями `op` и `ms`; у цепочек — как раньше, `onQuery` или предупреждение `api.slow_query`. Быстрая операция предупреждения не даёт.",
+      "code": "const events: LogEvent[] = [];\nconst db = await connect(pass, { log: (e) => void events.push(e), logLevel: 'info', slowMs: 100 });\nconst anna = await db.open(annaKey);\nevents.length = 0;\nawait anna.sql`select 1`;\nawait anna.sql`select pg_sleep(0.3)`;\nconst slow = events.filter((e) => e.event === 'warning' && e.key === 'api.slow_op');\nreturn slow.map((e) => ({ level: e.level, key: e.key, op: e.op, 'ms > 300': (e.ms ?? 0) > 300 }));",
+      "html": "<pre class=\"shiki shiki-themes github-light github-dark\" style=\"background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8\" tabindex=\"0\"><code><span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> events</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">:</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> LogEvent</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">[] </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> [];</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> db</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> connect</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(pass, { </span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">log</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: (</span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">e</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">) </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> void</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> events.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">push</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(e), logLevel: </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'info'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">, slowMs: </span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">100</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> });</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> anna</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> db.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">open</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(annaKey);</span></span>\n<span class=\"line\"><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">events.</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">length</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> 0</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">;</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> anna.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">sql</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">`select 1`</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">;</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> anna.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">sql</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">`select pg_sleep(0.3)`</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">;</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> slow</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> events.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">filter</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">((</span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">e</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">) </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> e.event </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">===</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\"> 'warning'</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> &#x26;&#x26;</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> e.key </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">===</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\"> 'api.slow_op'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">);</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">return</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> slow.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">map</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">((</span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">e</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">) </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> ({ level: e.level, key: e.key, op: e.op, </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'ms > 300'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: (e.ms </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">??</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> 0</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">) </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">></span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> 300</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> }));</span></span></code></pre>",
+      "result": [
+        {
+          "level": "warn",
+          "key": "api.slow_op",
+          "op": "sql",
+          "ms > 300": true
+        }
+      ],
+      "error": null,
+      "entity": [
+        {
+          "id": "Note·1",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t1",
+          "$changed": []
+        },
+        {
+          "id": "Note·2",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t2",
+          "$changed": []
+        },
+        {
+          "id": "Note·3",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t3",
+          "$changed": []
+        },
+        {
+          "id": "Note·4",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t4",
+          "$changed": []
+        }
+      ],
+      "removed": [],
+      "log": [
+        {
+          "seq": "42",
+          "id": "Note·1",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t1",
+          "$new": false
+        },
+        {
+          "seq": "43",
+          "id": "Note·2",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t2",
+          "$new": false
+        },
+        {
+          "seq": "44",
+          "id": "Note·3",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t3",
+          "$new": false
+        },
+        {
+          "seq": "45",
+          "id": "Note·4",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t4",
+          "$new": false
+        }
+      ],
+      "secret": [],
+      "counts": null,
+      "signals": []
+    },
+    {
+      "title": "Проверка здоровья: ping",
+      "text": "`db.ping()` (консьерж) и `me.ping()` (корень квартиры) — запрос `select 1` с пределом времени `timeoutMs` (по умолчанию 2000 мс). Ответ — `{ ok: true, ms }`. База не ответила за предел — `timeout`: здесь пул из одного соединения занят транзакцией, ping ждёт соединения и через 200 мс отказывает. База недоступна — `unavailable`, исходная ошибка в `cause`: здесь роли консьержа на время запретили вход и оборвали её соединения.",
+      "code": "const db = await connect(pass, { max: 1 });\nconst anna = await db.open(annaKey);\nconst ok = await db.ping();\nconst okRoom = await anna.ping({ timeoutMs: 5000 });\nconst tr = await anna.begin();\nconst t0 = Date.now();\nconst timeout = await db.ping({ timeoutMs: 200 }).then(() => 'ответил', (e: { code?: string }) => e.code);\nconst waited = Date.now() - t0;\nawait tr.rollback();\nconst role = `letopis_c_${name}`;\nawait admin.unsafe(`alter role \"${role}\" nologin`);\nlet down: unknown;\ntry {\n  await admin`select pg_terminate_backend(pid) from pg_stat_activity where usename = ${role}`;\n  down = await db.ping({ timeoutMs: 5000 }).then(() => 'ответил', (e: { code?: string; cause?: unknown }) => ({ code: e.code, 'причина в cause': e.cause !== undefined }));\n} finally {\n  await admin.unsafe(`alter role \"${role}\" login`);\n}\nreturn {\n  'db.ping()': { ok: ok.ok, 'ms — число': typeof ok.ms === 'number' },\n  'me.ping()': { ok: okRoom.ok },\n  'пул занят, timeoutMs 200': { code: timeout, 'отказ не позже 1 с': waited < 1000 },\n  'вход запрещён': down,\n};",
+      "html": "<pre class=\"shiki shiki-themes github-light github-dark\" style=\"background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8\" tabindex=\"0\"><code><span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> db</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> connect</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(pass, { max: </span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">1</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> });</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> anna</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> db.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">open</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(annaKey);</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> ok</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> db.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">ping</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">();</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> okRoom</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> anna.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">ping</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">({ timeoutMs: </span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">5000</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> });</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> tr</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> anna.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">begin</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">();</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> t0</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> Date.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">now</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">();</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> timeout</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> db.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">ping</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">({ timeoutMs: </span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">200</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> }).</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">then</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(() </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\"> 'ответил'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">, (</span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">e</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">:</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> { </span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">code</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">?:</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> string</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> }) </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> e.code);</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> waited</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> Date.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">now</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">() </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">-</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> t0;</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> tr.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">rollback</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">();</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> role</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\"> `letopis_c_${</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">name</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">}`</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">;</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> admin.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">unsafe</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">`alter role \"${</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">role</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">}\" nologin`</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">);</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">let</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> down</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">:</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> unknown</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">;</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">try</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> {</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">  await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> admin</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">`select pg_terminate_backend(pid) from pg_stat_activity where usename = ${</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">role</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">}`</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">;</span></span>\n<span class=\"line\"><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">  down </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> db.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">ping</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">({ timeoutMs: </span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">5000</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> }).</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">then</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(() </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\"> 'ответил'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">, (</span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">e</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">:</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> { </span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">code</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">?:</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> string</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">; </span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">cause</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">?:</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> unknown</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> }) </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> ({ code: e.code, </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'причина в cause'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: e.cause </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">!==</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> undefined</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> }));</span></span>\n<span class=\"line\"><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">} </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">finally</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> {</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">  await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> admin.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">unsafe</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">`alter role \"${</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">role</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">}\" login`</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">);</span></span>\n<span class=\"line\"><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">}</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">return</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> {</span></span>\n<span class=\"line\"><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">  'db.ping()'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: { ok: ok.ok, </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'ms — число'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">typeof</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> ok.ms </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">===</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\"> 'number'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> },</span></span>\n<span class=\"line\"><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">  'me.ping()'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: { ok: okRoom.ok },</span></span>\n<span class=\"line\"><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">  'пул занят, timeoutMs 200'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: { code: timeout, </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'отказ не позже 1 с'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: waited </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">&#x3C;</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> 1000</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> },</span></span>\n<span class=\"line\"><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">  'вход запрещён'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: down,</span></span>\n<span class=\"line\"><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">};</span></span></code></pre>",
+      "result": {
+        "db.ping()": {
+          "ok": true,
+          "ms — число": true
+        },
+        "me.ping()": {
+          "ok": true
+        },
+        "пул занят, timeoutMs 200": {
+          "code": "timeout",
+          "отказ не позже 1 с": true
+        },
+        "вход запрещён": {
+          "code": "unavailable",
+          "причина в cause": true
+        }
+      },
+      "error": null,
+      "entity": [
+        {
+          "id": "Note·1",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t1",
+          "$changed": []
+        },
+        {
+          "id": "Note·2",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t2",
+          "$changed": []
+        },
+        {
+          "id": "Note·3",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t3",
+          "$changed": []
+        },
+        {
+          "id": "Note·4",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t4",
+          "$changed": []
+        }
+      ],
+      "removed": [],
+      "log": [
+        {
+          "seq": "42",
+          "id": "Note·1",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t1",
+          "$new": false
+        },
+        {
+          "seq": "43",
+          "id": "Note·2",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t2",
+          "$new": false
+        },
+        {
+          "seq": "44",
+          "id": "Note·3",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t3",
+          "$new": false
+        },
+        {
+          "seq": "45",
+          "id": "Note·4",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t4",
+          "$new": false
+        }
+      ],
+      "secret": [],
+      "counts": null,
+      "signals": []
+    },
+    {
+      "title": "logDbDetail у setup()",
+      "text": "Та же опция есть у `setup()`: ошибки PostgreSQL при постройке дома попадут в журнал с DETAIL и HINT. Значение — только `true` или `false`; другое — отказ `invalid_data` сразу, до обращения к базе.",
+      "code": "const events: LogEvent[] = [];\nawait setup(ADMIN_DSN, name, { log: (e) => void events.push(e), logLevel: 'debug', logDbDetail: true });\nconst bad = await setup(ADMIN_DSN, name, { log: () => {}, logDbDetail: 'yes' as unknown as boolean }).then(\n  () => 'принято',\n  (e: { code?: string; key?: string }) => ({ code: e.code, key: e.key }),\n);\nreturn { 'событие setup': events.some((e) => e.event === 'setup'), \"logDbDetail: 'yes'\": bad };",
+      "html": "<pre class=\"shiki shiki-themes github-light github-dark\" style=\"background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8\" tabindex=\"0\"><code><span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> events</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">:</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> LogEvent</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">[] </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> [];</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> setup</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">ADMIN_DSN</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">, name, { </span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">log</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: (</span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">e</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">) </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> void</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> events.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">push</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(e), logLevel: </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'debug'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">, logDbDetail: </span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">true</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> });</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> bad</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> setup</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">ADMIN_DSN</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">, name, { </span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">log</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: () </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> {}, logDbDetail: </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'yes'</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> as</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> unknown</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> as</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> boolean</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> }).</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">then</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(</span></span>\n<span class=\"line\"><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">  () </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\"> 'принято'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">,</span></span>\n<span class=\"line\"><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">  (</span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">e</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">:</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> { </span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">code</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">?:</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> string</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">; </span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">key</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">?:</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> string</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> }) </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> ({ code: e.code, key: e.key }),</span></span>\n<span class=\"line\"><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">);</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">return</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> { </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'событие setup'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: events.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">some</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">((</span><span style=\"color:#E36209;--shiki-dark:#FFAB70\">e</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">) </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=></span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> e.event </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">===</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\"> 'setup'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">), </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">\"logDbDetail: 'yes'\"</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: bad };</span></span></code></pre>",
+      "result": {
+        "событие setup": true,
+        "logDbDetail: 'yes'": {
+          "code": "invalid_data",
+          "key": "log.bad_db_detail"
+        }
+      },
+      "error": null,
+      "entity": [
+        {
+          "id": "Note·1",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t1",
+          "$changed": []
+        },
+        {
+          "id": "Note·2",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t2",
+          "$changed": []
+        },
+        {
+          "id": "Note·3",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t3",
+          "$changed": []
+        },
+        {
+          "id": "Note·4",
+          "class": "Note",
+          "rev": 1,
+          "tenant": "Ромашка",
+          "owner": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t4",
+          "$changed": []
+        }
+      ],
+      "removed": [],
+      "log": [
+        {
+          "seq": "42",
+          "id": "Note·1",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "из запроса 42"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t1",
+          "$new": false
+        },
+        {
+          "seq": "43",
+          "id": "Note·2",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "в транзакции"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t2",
+          "$new": false
+        },
+        {
+          "seq": "44",
+          "id": "Note·3",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "без контекста"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t3",
+          "$new": false
+        },
+        {
+          "seq": "45",
+          "id": "Note·4",
+          "rev": 1,
+          "class": "Note",
+          "tenant": "Ромашка",
+          "links": {},
+          "data": {
+            "text": "через переходник"
+          },
+          "tags": [],
+          "op": "create",
+          "author": "Анна",
+          "agent": null,
+          "reason": null,
+          "at": "t4",
+          "$new": false
+        }
+      ],
+      "secret": [],
+      "counts": null,
+      "signals": []
+    }
+  ],
+  "output": "Шаг 1. Контекст запроса: room.with({ requestId })\n[\n  {\n    \"level\": \"info\",\n    \"event\": \"write\",\n    \"op\": \"create\",\n    \"ctx\": {\n      \"requestId\": \"req-42\",\n      \"token\": \"***\"\n    }\n  },\n  {\n    \"level\": \"info\",\n    \"event\": \"write\",\n    \"op\": \"create\",\n    \"ctx\": {\n      \"requestId\": \"req-42\",\n      \"token\": \"***\",\n      \"step\": \"сохранение\"\n    }\n  },\n  {\n    \"level\": \"info\",\n    \"event\": \"tx.commit\",\n    \"op\": \"commit\",\n    \"ctx\": {\n      \"requestId\": \"req-42\",\n      \"token\": \"***\",\n      \"step\": \"сохранение\"\n    }\n  },\n  {\n    \"level\": \"info\",\n    \"event\": \"write\",\n    \"op\": \"create\"\n  }\n]\n\nШаг 2. Свой логгер вида log(level, event, fields)\n[\n  {\n    \"level\": \"info\",\n    \"event\": \"connect\",\n    \"op\": \"connect\"\n  },\n  {\n    \"level\": \"info\",\n    \"event\": \"auth.login\",\n    \"op\": \"open\"\n  },\n  {\n    \"level\": \"info\",\n    \"event\": \"write\",\n    \"op\": \"create\"\n  }\n]\n\nШаг 3. Причина ошибки базы: logDbDetail\n{\n  \"без опции, debug\": {\n    \"code\": \"23505\",\n    \"db\": null\n  },\n  \"logDbDetail, debug\": {\n    \"code\": \"23505\",\n    \"db\": {\n      \"detail\": \"Key (k)=(password=*** already exists.\"\n    }\n  },\n  \"logDbDetail, info\": {\n    \"code\": \"23505\",\n    \"db\": null\n  }\n}\n\nШаг 4. Медленные операции: slowMs\n[\n  {\n    \"level\": \"warn\",\n    \"key\": \"api.slow_op\",\n    \"op\": \"sql\",\n    \"ms > 300\": true\n  }\n]\n\nШаг 5. Проверка здоровья: ping\n{\n  \"db.ping()\": {\n    \"ok\": true,\n    \"ms — число\": true\n  },\n  \"me.ping()\": {\n    \"ok\": true\n  },\n  \"пул занят, timeoutMs 200\": {\n    \"code\": \"timeout\",\n    \"отказ не позже 1 с\": true\n  },\n  \"вход запрещён\": {\n    \"code\": \"unavailable\",\n    \"причина в cause\": true\n  }\n}\n\nШаг 6. logDbDetail у setup()\n{\n  \"событие setup\": true,\n  \"logDbDetail: 'yes'\": {\n    \"code\": \"invalid_data\",\n    \"key\": \"log.bad_db_detail\"\n  }\n}"
+}

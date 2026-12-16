@@ -133,6 +133,34 @@ export const api = {
     code: 'invalid_query',
     ru: 'медленный запрос {ms} мс — {mode} {classes}',
   },
+  // log.ts, traced: операция корня (sql, transaction, begin, load, maintain, refresh, ping…) дольше slowMs —
+  // предупреждение в логгер (событие warning, поля op и ms); без логгера — ничего
+  'api.slow_op': {
+    code: 'invalid_query',
+    ru: 'медленная операция {op}: {ms} мс',
+  },
+  // core.ts, me.with(ctx): контекст — не простой объект
+  'api.with_ctx': {
+    code: 'invalid_query',
+    ru: 'me.with(ctx): ожидается простой объект контекста, например { requestId }, получено {type}',
+    hint: 'передать объект: room.with({ requestId: req.id })',
+  },
+  // core.ts, me.ping({ timeoutMs }): предел не целое число от 1 до max
+  'api.ping_timeout_arg': {
+    code: 'invalid_query',
+    ru: 'me.ping({ timeoutMs }): ожидается целое число миллисекунд от 1 до {max}, получено {value}',
+  },
+  // core.ts, me.ping(): база не ответила за timeoutMs
+  'api.ping_timeout': {
+    code: 'timeout',
+    ru: 'база не ответила на ping за {ms} мс',
+    hint: 'проверить нагрузку и сеть до сервера PostgreSQL или поднять timeoutMs',
+  },
+  // core.ts, me.ping(): соединение не открылось или сервер отказал (исходная ошибка — cause)
+  'api.ping_failed': {
+    code: 'unavailable',
+    ru: 'база недоступна: ping не выполнился',
+  },
   // chain.ts: терминал у цепочки батча с глаголами
   'api.batch_queued': {
     code: 'invalid_query',

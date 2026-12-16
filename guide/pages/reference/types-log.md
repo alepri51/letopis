@@ -30,6 +30,8 @@ interface LogEvent {
   account?: string;
   /** Метка транзакции me.begin() или me.transaction(). */
   tx?: string;
+  /** Контекст приложения из `db.with(ctx)` (id запроса, задания и т. п.); секреты замаскированы. */
+  ctx?: Record<string, unknown>;
   /** Цепочка в читаемом виде: `Shop({"name":"A"}).Product.limit(10).rows()`; данные записи — только именами полей. */
   chain?: string;
   /** Строк в ответе или затронуто. */
@@ -44,6 +46,11 @@ interface LogEvent {
   detail?: Record<string, unknown>;
   /** Причина ошибки (исходная ошибка базы и т. п.) — у error. */
   cause?: { name?: string; message: string; code?: string };
+  /**
+   * DETAIL и HINT ошибки PostgreSQL — у error, только с опцией `logDbDetail: true` и порогом `debug`; текст маскируется
+   * (пароли, ключи), значения данных в нём остаются.
+   */
+  db?: { detail?: string; hint?: string };
 }
 ```
 
@@ -114,6 +121,11 @@ interface LogOptions {
   logLevel?: LogLevel;
   /** Ещё имена полей, значения которых маскируются в событиях (пароли, токены и ключи маскируются всегда). */
   redact?: readonly string[];
+  /**
+   * DETAIL и HINT ошибок PostgreSQL в событии `error` (поле `db`) при пороге `debug`. По умолчанию выключено: в DETAIL
+   * бывают значения данных (`Key (email)=(…) already exists`) — включать для разработки и dev-стенда.
+   */
+  logDbDetail?: boolean;
 }
 ```
 

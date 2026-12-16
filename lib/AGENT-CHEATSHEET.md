@@ -388,6 +388,11 @@ function toHuman(e: unknown): string[] {
   логгер (`console`, pino); `logLevel` — `'debug' | 'info' | 'warn' | 'error' | 'off'` (по умолчанию `'info'`). Без
   кода → `LETOPIS_LOG=info` (JSON-строки в stderr); CLI → `--log[=уровень]`. Список событий и полей — README,
   «Логирование».
+- Логгер вида `log(level, event, fields)` → переходник `log: (e) => appLog(e.level, e.event, e)`. Контекст запроса
+  (`requestId`) → `me.with({ requestId })`: все события операций этого корня и его `begin()` несут поле `ctx`.
+- Медленное → `slowMs`: операция корня дольше порога — событие `warning` с ключом `api.slow_op`, `op`, `ms`.
+- Здоровье базы для `/health` → `db.ping({ timeoutMs })` или `me.ping()`: `{ ok: true, ms }`, иначе `timeout` или
+  `unavailable` (причина — в `cause`).
 - Сервер MCP по stdio → `log: console` нельзя: `console.info` пишет в stdout, а stdout — канал протокола. Туда —
   функция, которая пишет в stderr, или `LETOPIS_LOG`.
 - Событие `delete` (`detail.expect` — сколько строк сверено, `false` — без сверки; `rows`) и `restore` (`expect`,
@@ -398,8 +403,9 @@ function toHuman(e: unknown): string[] {
   `tx.rollback` с ним — запись отменена; `commit_unknown` — исход неизвестен.
 - Штатные отказы (правило 6, в том числе `invalid_data` с `err.issues`) пишутся событием `error` уровня `warn`;
   уровень `error` — у ошибок кода, базы и связи. Тревогу ставьте на уровень, разбор — по `code` и `key`.
-- Не пишутся никогда: значения параметров SQL; текст, `DETAIL`, `WHERE`, `HINT` ошибки PostgreSQL (в событии — только
-  SQLSTATE и имена ограничения, таблицы, колонки); значения полей `data` строк в `detail` ошибки (`***`); значение
+- Не пишутся никогда: значения параметров SQL; текст и `WHERE` ошибки PostgreSQL, а без `logDbDetail: true` и порога
+  `debug` — и её `DETAIL`, `HINT` (в событии — только SQLSTATE и имена ограничения, таблицы, колонки; с опцией — поле
+  `db` со значениями данных: только для разработки); значения полей `data` строк в `detail` ошибки (`***`); значение
   аргумента в тексте ошибки letopis (`***`).
 - Маскируются (`***`): поля с именами паролей, токенов, ключей, секретов, кредов, `cookie` и поля из `redact` — на
   любой глубине; строка подключения — без пользователя и пароля (`postgres://localhost:5432/app`); пароль в тексте SQL.

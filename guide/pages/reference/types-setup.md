@@ -74,6 +74,8 @@ interface DbCore {
   commit(tr?: DbTx): Promise<void>;
   rollback(tr?: DbTx): Promise<void>;
   close(): Promise<void>;
+  with(ctx: Readonly<Record<string, unknown>>): this;
+  ping(opts?: { timeoutMs?: number }): Promise<{ ok: true; ms: number }>;
 }
 ```
 
@@ -107,6 +109,7 @@ interface House<M extends readonly AnyModelLike[] = readonly AnyModelLike[]> {
   contactOf(account: string): Promise<ContactAddress | null>;
   deleteAccount(account: string): Promise<{ account: string; memberships: number; owned: number }>;
   maintain(opts?: { timeout?: number | string }): Promise<MaintainReport>;
+  ping(opts?: { timeoutMs?: number }): Promise<{ ok: true; ms: number }>;
   close(): Promise<void>;
 }
 ```

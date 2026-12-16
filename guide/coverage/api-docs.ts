@@ -697,6 +697,33 @@ const docs: Record<string, ApiDoc> = {
       invalid_query: '`reason` — не строка до 1000 символов.',
     },
   },
+  'db.with': {
+    details: 'Тот же корень квартиры (или транзакция `begin()`): та же сессия, права и транзакция, но каждое событие журнала его '
+      + 'операций несёт поле `ctx` — по нему событие letopis находится в журнале приложения рядом с запросом. `begin()` и '
+      + '`transaction()` внутри наследуют контекст, повторный `with` дополняет его; поля-секреты маскируются, как `detail`. '
+      + '`close()` такого корня подключение не закрывает: закрывает исходный корень.',
+    params: {
+      ctx: 'Контекст приложения — простой объект, например `{ requestId }`.',
+    },
+    returns: 'Корень того же вида с контекстом.',
+    errors: {
+      invalid_query: 'контекст — не простой объект (`api.with_ctx`).',
+    },
+  },
+  'db.ping': {
+    details: 'Запрос `select 1` под сессией корня с пределом времени — для `/health` сервиса. Медленнее `slowMs` — '
+      + 'предупреждение `api.slow_op`; событие журнала — `ping` (debug).',
+    params: {
+      opts: { text: 'Опции проверки.', default: '`{}`' },
+      'opts.timeoutMs': { text: 'Предел ожидания ответа базы, мс: целое от 1 до 60000.', default: '2000' },
+    },
+    returns: '`{ ok: true, ms }` — база ответила, `ms` — время ответа.',
+    errors: {
+      timeout: 'база не ответила за `timeoutMs` (`api.ping_timeout`): занят пул или база перегружена.',
+      unavailable: 'запрос не выполнился (`api.ping_failed`): сеть, база остановлена, вход роли запрещён; исходная ошибка — в `cause`.',
+      invalid_data: 'неверный `timeoutMs` (`api.ping_timeout_arg`) или неизвестная опция.',
+    },
+  },
   'db.lock': {
     details: 'Advisory-блокировка — блокировка PostgreSQL по произвольному ключу, а не по строке. Если блокировку с тем же ключом '
       + 'уже держит другая транзакция, вызов ждёт её конца. Защищает, только если её берут все, кто правит эти данные.',
@@ -1577,6 +1604,19 @@ const docs: Record<string, ApiDoc> = {
       target_not_found: 'такого аккаунта нет.',
     },
   },
+  'house.ping': {
+    details: 'То же, что `me.ping()`, но без квартиры и сессии: подключением консьержа. Подходит для `/health` сервиса.',
+    params: {
+      opts: { text: 'Опции проверки.', default: '`{}`' },
+      'opts.timeoutMs': { text: 'Предел ожидания ответа базы, мс: целое от 1 до 60000.', default: '2000' },
+    },
+    returns: '`{ ok: true, ms }`.',
+    errors: {
+      timeout: 'база не ответила за `timeoutMs` (`api.ping_timeout`).',
+      unavailable: 'база недоступна (`api.ping_failed`); исходная ошибка — в `cause`.',
+      invalid_data: 'неверный `timeoutMs` (`api.ping_timeout_arg`) или неизвестная опция.',
+    },
+  },
   'house.maintain': {
     details: 'Удаляет порциями: не больше 5000 строк одного вида за транзакцию, порция за порцией, пока работа не кончится; ' +
       'удалённое порцией остаётся удалённым, даже если следующую отменит предел, — большая очередь уменьшается от запуска к ' +
@@ -1685,6 +1725,12 @@ const docs: Record<string, ApiDoc> = {
     default: 'нет: только встроенный список',
   },
 
+  'setup.logDbDetail': {
+    details: '`true` — DETAIL и HINT ошибок PostgreSQL полем `db` события `error` при пороге `debug`. В них бывают значения '
+      + 'данных, поэтому опция — для разработки, не для прода. Не `true`/`false` — `invalid_data` (`log.bad_db_detail`).',
+    default: 'выключено',
+  },
+
   // ---------- Опции connect() (HouseOptions) ----------
   'connect.notifyIntervalMs': {
     details:
@@ -1716,7 +1762,9 @@ const docs: Record<string, ApiDoc> = {
     default: 'нет',
   },
   'connect.slowMs': {
-    details: 'Признак — поле `slow: true` в событии хука `onQuery`. Предупреждение в консоли называет длительность, вид и классы запроса.',
+    details: 'Признак — поле `slow: true` в событии хука `onQuery`. Предупреждение в консоли называет длительность, вид и классы запроса. '
+      + 'Операции корня (`sql`, `transaction`, `begin`, `load`, `maintain`, `ping` и др.) дольше порога при заданном логгере '
+      + 'дают событие `warning` с ключом `api.slow_op` и полями `op`, `ms`.',
     default: 'нет: запросы не отмечаются медленными',
   },
   'connect.models': {
@@ -1751,6 +1799,11 @@ const docs: Record<string, ApiDoc> = {
   'connect.logLevel': {
     details: 'Событие ниже порога не собирается. Уровень из `LETOPIS_LOG` берётся, только если переменная задана уровнем.',
     default: '`\'info\'`',
+  },
+  'connect.logDbDetail': {
+    details: '`true` — DETAIL и HINT ошибок PostgreSQL полем `db` события `error` при пороге `debug` (пароли и ключи в тексте '
+      + 'маскируются, значения данных — нет). Для разработки и dev-стенда. Не `true`/`false` — `invalid_data` (`log.bad_db_detail`).',
+    default: 'выключено',
   },
   'connect.redact': {
     details: 'Имена сравниваются без учёта регистра; значения в `detail` событий заменяются на `\'***\'`. Пароль в строке ' +
