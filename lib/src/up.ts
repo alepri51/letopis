@@ -6,7 +6,9 @@
  * себе роль-владельца `with inherit false, set true` и работает от неё только на время явного `set role`.
  * Повторный накат ничего не меняет. build() — оркестратор без Docker: ждёт базу (удалённую — до таймаута), создаёт её,
  * проверяет версию PostgreSQL (18+) и кодировку UTF8, ставит схему, кладёт сиды и выполняет ANALYZE только для таблиц
- * без статистики. Дом другой ревизии движка не трогает: его сносит demolish().
+ * без статистики. Дом прошлой ревизии той же мажорной линии (FIRST_REVISION ≤ N < DDL_REVISION) обновляет: миграции
+ * lib/sql/migrate/ и повторный накат — одной транзакцией под блокировкой дома. Дом ниже FIRST_REVISION не трогает: его
+ * сносит demolish().
  */
 import { readFile, readdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -26,7 +28,10 @@ import { SIGNAL_MODES, type SignalMode } from './signals.js';
 export const SYSTEM_ID = '2eba6d0a-1edd-4bb6-a85a-a703dab49035';
 export { SCHEMA_VERSION };
 
-/** Ревизия движка, с которой работает пакет: схема ниже неё или без штампа ревизии — отказ с подсказкой demolish(). */
+/**
+ * Первая ревизия движка, которую пакет открывает и обновляет: схема ниже неё или без штампа ревизии — отказ с подсказкой
+ * demolish(). Поднимается только в мажоре (README, «Версии и совместимость»).
+ */
 export const FIRST_REVISION = 12;
 
 /**
@@ -56,6 +61,13 @@ export interface InstallOptions {
    * Режим хранится в схеме: `setup()` без опции его не меняет.
    */
   signals?: SignalMode;
+  /**
+   * Только для проверки механизма обновления (scripts/check-migrate.mjs): считать ревизией схемы это число — миграции
+   * накатываются с номером выше него. Приложение опцию не задаёт: setup() считает ревизию по штампу схемы.
+   */
+  migrateFrom?: number;
+  /** Только для проверки механизма обновления: каталог миграций вместо lib/sql/migrate. */
+  migrationsDir?: string;
 }
 
 export interface InstallResult {
@@ -64,6 +76,8 @@ export interface InstallResult {
   app: string;
   /** Режим сигналов установки после наката. */
   signals: SignalMode;
+  /** Накатанные миграции (имена файлов) — при обновлении дома прошлой ревизии. */
+  migrations: string[];
 }
 
 /**
@@ -75,6 +89,7 @@ async function lockSchema(tx: postgres.TransactionSql, schema: string): Promise<
 }
 
 const SQL_DIR = fileURLToPath(new URL('../sql/', import.meta.url));
+const MIGRATE_DIR = join(SQL_DIR, 'migrate');
 const ROLE_NAME = /^[a-z_][a-z0-9_]{0,62}$/;
 const SCHEMA_NAME = /^v\d+\.[a-z_][a-z0-9_]{0,40}$/;
 
@@ -228,7 +243,9 @@ export async function install(sql: postgres.Sql, opts: InstallOptions): Promise<
   vars.ENGINE_SQL = st.sql;
 
   const files = await engineFiles(opts.upTo);
+  const migrateDir = opts.migrationsDir ?? MIGRATE_DIR;
   let found: number | null = null;
+  let migrations: string[] = [];
   let signals: SignalMode = 'class';
   await sql.begin(async (tx) => {
     // Накат схемы — под advisory-блокировкой самой схемы. Несколько экземпляров приложения зовут setup() одного дома при
@@ -238,6 +255,10 @@ export async function install(sql: postgres.Sql, opts: InstallOptions): Promise<
     // имя схемы.
     await lockSchema(tx, opts.schema);
     found = await schemaRevision(tx, opts.schema);
+    // ревизия, от которой считаются миграции, — под блокировкой дома: два setup() обновления разом не накатят их дважды
+    // (второй ждёт и видит уже новую ревизию)
+    const from = opts.migrateFrom ?? found;
+    if (found !== null && from !== null && from < DDL_REVISION) migrations = await migrationFiles(migrateDir, from);
     // Схема создаётся до set role: у владельца может не быть права CREATE в базе.
     await tx.unsafe(`create schema if not exists ${quoteIdent(opts.schema)} authorization ${quoteIdent(owner)}`);
     await tx.unsafe(`set local role ${quoteIdent(owner)}`);
@@ -250,6 +271,17 @@ export async function install(sql: postgres.Sql, opts: InstallOptions): Promise<
     }
     signals = opts.signals ?? saved ?? 'class';
     vars.SIGNALS = signals;
+    // обновление дома прошлой ревизии: структурные изменения (колонки, ограничения, перенос данных) — до повторного наката
+    // функций ядра, той же транзакцией: ошибка любой миграции или файла ядра откатывает всё, дом остаётся прежним
+    for (const m of migrations) {
+      try {
+        await tx.unsafe(substitute(await readFile(join(migrateDir, m), 'utf8'), vars));
+      } catch (e) {
+        const err = e as Error;
+        err.message = `letopis.setup: migrate/${m}: ${err.message}`;
+        throw err;
+      }
+    }
     for (const f of files) {
       const text = substitute(await readFile(join(SQL_DIR, f), 'utf8'), vars);
       try {
@@ -274,7 +306,20 @@ export async function install(sql: postgres.Sql, opts: InstallOptions): Promise<
       }
     }
   });
-  return { schema: opts.schema, owner, app, signals, found };
+  return { schema: opts.schema, owner, app, signals, migrations, found };
+}
+
+/** Миграции с номером выше ревизии from и не выше DDL_REVISION: `0013-описание.sql`, по номеру. */
+export async function migrationFiles(dir: string, from: number): Promise<string[]> {
+  let files: string[];
+  try {
+    files = await readdir(dir);
+  } catch {
+    return [];
+  }
+  return files.filter((f) => /^\d{4}-[a-z0-9.-]+\.sql$/.test(f))
+    .filter((f) => Number(f.slice(0, 4)) > from && Number(f.slice(0, 4)) <= DDL_REVISION)
+    .sort();
 }
 
 /** Опции build() — то, что передаёт ему setup(). */
@@ -301,6 +346,8 @@ interface BuildOptions extends Omit<InstallOptions, 'schema' | 'upTo'>, LogOptio
 interface BuildResult extends InstallResult {
   /** Схемы не было — поставлена. */
   created: boolean;
+  /** Ревизия дома до наката (null — дома не было). */
+  from: number | null;
   /** Ревизия движка после наката. */
   revision: number;
   /** Таблицы, у которых статистики не было и ANALYZE от роли владельца её собрал. */
@@ -415,6 +462,8 @@ async function build(opts: BuildOptions, lg: Log): Promise<BuildResult> {
       throw new Error(`letopis.setup: ${lmsg('boot.schema_newer', { schema, rev: before, known: DDL_REVISION })}`);
     }
     if (before !== null) refuseOld(schema, before);
+    // обновление дома прошлой ревизии: в журнал — с какой на какую; резервную копию делают до setup() (README)
+    if (before !== null && before < DDL_REVISION) log(lmsg('boot.log_upgrading', { schema, from: before, to: DDL_REVISION }));
     const { dsn: _d, schema: _sc, quiet: _q, waitTimeoutMs: _w, pglite: _p, log: _lg, logLevel: _ll, redact: _rd, ...rest } = opts;
     const { found, ...res } = await install(sql, { ...rest, schema });
     // ANALYZE — только там, где статистики ещё нет: на повторном накате это самая дорогая часть. От роли владельца, как у
@@ -452,8 +501,9 @@ async function build(opts: BuildOptions, lg: Log): Promise<BuildResult> {
       warn(w);
     }
     const revision = (await schemaRevision(sql, schema)) ?? 0;
-    log(lmsg(found === null ? 'boot.log_installed' : 'boot.log_reapplied', { schema, revision }));
-    return { ...res, created: found === null, revision, analyzed, warnings, ...(lite ? { pglite: lite } : {}) };
+    log(lmsg(found === null ? 'boot.log_installed' : found < revision ? 'boot.log_upgraded' : 'boot.log_reapplied',
+      { schema, revision, from: found ?? 0, migrations: res.migrations.join(', ') || '—' }));
+    return { ...res, created: found === null, from: found, revision, analyzed, warnings, ...(lite ? { pglite: lite } : {}) };
   } catch (e) {
     if (lite) await sql.end({ timeout: 1 }).then(() => lite.close(), () => lite.close());
     throw e;
@@ -552,6 +602,11 @@ export interface SetupResult {
   schema: string;
   /** Дома не было — построен. */
   created: boolean;
+  /**
+   * Дом прошлой ревизии движка обновлён: `{ from, to, migrations }` — ревизия до и после и накатанные миграции. Нет поля —
+   * дом построен или накат той же ревизии.
+   */
+  upgraded?: { from: number; to: number; migrations: string[] };
   revision: number;
   analyzed: string[];
   warnings: string[];
@@ -822,7 +877,9 @@ async function setupCore(adminDsn: string, schema: string, role: string, app: st
         await house.close();
       }
     }
-    return { pass: pass!, schema, created: r.created, revision: r.revision, analyzed: r.analyzed, warnings,
+    return { pass: pass!, schema, created: r.created,
+      ...(r.from !== null && r.from < r.revision ? { upgraded: { from: r.from, to: r.revision, migrations: r.migrations } } : {}),
+      revision: r.revision, analyzed: r.analyzed, warnings,
       ...(models ? { models } : {}), ...(r.pglite ? { pglite: r.pglite } : {}) };
   } catch (e) {
     if (r.pglite) await r.pglite.close().catch(() => {});

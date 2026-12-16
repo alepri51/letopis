@@ -449,6 +449,10 @@
     {
       "module": "up",
       "message": "letopis.setup: <…>: <…>"
+    },
+    {
+      "module": "up",
+      "message": "letopis.setup: migrate/<…>: <…>"
     }
   ]
 }

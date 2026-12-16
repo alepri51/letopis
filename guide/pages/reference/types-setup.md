@@ -384,6 +384,11 @@ interface SetupResult {
   schema: string;
   /** Дома не было — построен. */
   created: boolean;
+  /**
+   * Дом прошлой ревизии движка обновлён: `{ from, to, migrations }` — ревизия до и после и накатанные миграции. Нет поля —
+   * дом построен или накат той же ревизии.
+   */
+  upgraded?: { from: number; to: number; migrations: string[] };
   revision: number;
   analyzed: string[];
   warnings: string[];
