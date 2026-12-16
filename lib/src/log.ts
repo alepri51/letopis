@@ -22,6 +22,7 @@
  *
  * Каталог событий (имя, уровень, описание) — lib/src/messages/log.ts (LOG_EVENTS).
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { LetopisError, lerr, lmsg, setEnvWarnSink, type MsgKey } from './errors.js';
 import { LOG_EVENTS, type LogEventLevel, type LogEventName } from './messages/index.js';
 import type { LogEvent, LogFn, LogLevel, LogOptions, Logger } from './types.js';
@@ -277,6 +278,11 @@ export class Log {
     return this.tuning.slowMs;
   }
 
+  /** Контекст приложения из me.with(ctx) (undefined — без контекста). */
+  get ctx(): Readonly<Record<string, unknown>> | undefined {
+    return this.bound.ctx;
+  }
+
   /** Хоть одно событие может уйти (есть приёмник и порог не off). */
   get enabled(): boolean {
     return this.sink !== null && this.min <= RANK.error;
@@ -481,7 +487,7 @@ export function makeLog(o: LogOptions = {}, tuning: Omit<LogTuning, 'dbDetail'> 
   const sink = logger !== undefined ? sinkOf(logger) : env !== undefined ? sinkOf(stderrLog) : null;
   if (!sink) return NOLOG;
   const level = logLevel ?? env ?? 'info';
-  const slowMs = typeof tuning.slowMs === 'number' && Number.isFinite(tuning.slowMs) && tuning.slowMs >= 0 ? tuning.slowMs : undefined;
+  const slowMs = typeof tuning.slowMs === 'number' && Number.isFinite(tuning.slowMs) ? tuning.slowMs : undefined;
   return new Log(sink, level === 'off' ? Infinity : RANK[level], new Set((redact ?? []).map((k) => k.toLowerCase())), {},
     { ...(slowMs !== undefined ? { slowMs } : {}), ...(logDbDetail ? { dbDetail: true } : {}) });
 }
@@ -514,6 +520,26 @@ export const maskDsn = (dsn: string | undefined): string | undefined => {
   }
 };
 
+/** Контекст me.with(ctx) текущей операции: события sql исполнителя (общего для подключения) берут его отсюда. */
+const ctxStore = new AsyncLocalStorage<Readonly<Record<string, unknown>>>();
+
+/** fn в контексте логгера фасада (если он есть): запросы SQL внутри получают ctx в событиях sql. */
+export function withCtx<T>(log: Log, fn: () => T): T {
+  const c = log.ctx;
+  return c ? ctxStore.run(c, fn) : fn();
+}
+
+/** Предупреждение api.slow_op, если операция op шла дольше порога slowMs логгера. */
+export function slowOp(log: Log, op: string | undefined, ms: number): void {
+  const slow = log.slowMs;
+  if (slow === undefined || op === undefined || !(ms > slow)) return;
+  try {
+    log.emit('warning', { op, ms, key: 'api.slow_op', msg: `letopis: ${lmsg('api.slow_op', { op, ms: ms.toFixed(0) })}` });
+  } catch {
+    // предупреждение не собралось — операция всё равно удалась
+  }
+}
+
 /**
  * Операция с событием: время, событие успеха (done может дополнить поля, сменить событие или вернуть null — без
  * события) и error при отказе. Выключенный логгер — сам вызов без обёртки.
@@ -524,22 +550,12 @@ export async function traced<T>(log: Log, event: LogEventName | null, f: LogFiel
   const t0 = performance.now();
   let r: T;
   try {
-    r = await fn();
+    r = await withCtx(log, fn);
   } catch (e) {
     log.error(e, { ...f, ms: performance.now() - t0 });
     throw e;
   }
-  const slow = log.slowMs;
-  if (slow !== undefined) {
-    const ms = performance.now() - t0;
-    if (ms > slow && f.op !== undefined) {
-      try {
-        log.emit('warning', { op: f.op, ms, key: 'api.slow_op', msg: `letopis: ${lmsg('api.slow_op', { op: f.op, ms: ms.toFixed(0) })}` });
-      } catch {
-        // предупреждение не собралось — операция всё равно удалась
-      }
-    }
-  }
+  slowOp(log, f.op, performance.now() - t0);
   if (event || done) {
     try {
       const extra = done ? done(r) : undefined;
@@ -640,8 +656,10 @@ function rowsOf(x: unknown): number | undefined {
 /** Запрос postgres.js: событие sql по его завершении (время от постановки), без значений параметров. */
 function watchQuery(log: Log, q: unknown, text: string, params: number): void {
   const t0 = performance.now();
+  const ctx = ctxStore.getStore();
+  const sink = ctx ? log.child({ ctx }) : log;
   const query = q as { resolve?: (x: unknown) => unknown; reject?: (e: unknown) => unknown } | null;
-  const send = (rows: number | undefined, sqlstate?: unknown) => log.emit('sql', {
+  const send = (rows: number | undefined, sqlstate?: unknown) => sink.emit('sql', {
     ms: performance.now() - t0, ...(rows !== undefined ? { rows } : {}),
     detail: { text: sqlText(text), params, ...(typeof sqlstate === 'string' ? { sqlstate } : {}) },
   });

@@ -7,7 +7,7 @@ import postgres from 'postgres';
 import { tlsRisk } from './tls.js';
 import { apiKeyParam } from './auth.js';
 import { LetopisError, badArg, checkOptions, fromDbError, lerr, lwarn, noExtraArgs, optionsArg, warnText } from './errors.js';
-import { guarded, instrument, makeLog, maskDsn, nextTx, safeErrorText, sqlText, traceSql, traced, type Log } from './log.js';
+import { guarded, instrument, makeLog, maskDsn, nextTx, safeErrorText, slowOp, sqlText, traceSql, traced, withCtx, type Log } from './log.js';
 import { Registry } from './registry.js';
 import { AclPasses, ExplicitTx, Notifier, poolExecutor, runTx, type Executor, type Tx, type TxContext } from './tx.js';
 import { checkReason } from './write.js';
@@ -165,13 +165,11 @@ export interface DbCore {
   close(): Promise<void>;
   /**
    * Тот же фасад (подключение, квартира, сессия, транзакция) с контекстом приложения: все события журнала его операций —
-   * и транзакций `begin()`, `transaction()` внутри — несут поле `ctx` (секреты маскируются, как в `detail`). Повторный
+   * и транзакций `begin()`, `transaction()` внутри, и запросов `sql` — несут поле `ctx` (копия объекта; секреты
+   * маскируются, как в `detail`). Повторный
    * `with` дополняет контекст. `close()` такого фасада подключение не закрывает (в `begin()` — откатывает транзакцию, как
-   * у исходного).
-   * ```ts
-   * const me = room.with({ requestId: req.id });
-   * await me.Shop({ name: 'Ромашка' }).rows(); // событие read — с ctx.requestId
-   * ```
+   * у исходного). Пример: `room.with({ requestId: req.id }).Shop({ name: 'Ромашка' }).rows()` — событие `read` с
+   * `ctx.requestId`.
    */
   with(ctx: Readonly<Record<string, unknown>>): this;
   /**
@@ -294,6 +292,15 @@ function closedApi<T extends object>(api: T): T {
 }
 
 /** Фасад db: пул (exec — исполнитель пула) или явная транзакция (tx). */
+/** Заморозка объекта контекста на всю глубину: контекст в журнале не меняется после with(). */
+function deepFreeze<T>(o: T): T {
+  if (o && typeof o === 'object' && !Object.isFrozen(o)) {
+    Object.freeze(o);
+    for (const v of Object.values(o as Record<string, unknown>)) deepFreeze(v);
+  }
+  return o;
+}
+
 function makeDb(sh: Shared, scope: Scope, raw: Executor, owner?: string, tx?: ExplicitTx): Db {
   const txc = scope.txc;
   // после close() корня цепочки (и созданные до него), acl, sql — отказ api.closed
@@ -352,9 +359,11 @@ function makeDb(sh: Shared, scope: Scope, raw: Executor, owner?: string, tx?: Ex
       const tl = log.child({ tx: nextTx('t') });
       tl.emit('tx.begin', { op: 'transaction', detail: { isolation: 'read committed' } });
       const t0 = performance.now();
-      return exec.run(fn).then((r) => {
+      return withCtx(tl, () => exec.run(fn)).then((r) => {
         // сырой SQL: была ли запись, не знаем — фиксация такой транзакции всегда info (доказательство фиксации)
-        tl.emit('tx.commit', { op: 'transaction', ms: performance.now() - t0, level: 'info', detail: { raw: true } });
+        const ms = performance.now() - t0;
+        tl.emit('tx.commit', { op: 'transaction', ms, level: 'info', detail: { raw: true } });
+        slowOp(tl, 'transaction', ms);
         return r;
       }, (e: unknown) => {
         tl.error(e, { op: 'transaction', ms: performance.now() - t0 });
@@ -468,12 +477,19 @@ function makeDb(sh: Shared, scope: Scope, raw: Executor, owner?: string, tx?: Ex
         || (Object.getPrototypeOf(ctx) !== Object.prototype && Object.getPrototypeOf(ctx) !== null)) {
         throw lerr('api.with_ctx', { type: ctx === null ? 'null' : Array.isArray(ctx) ? 'array' : typeof ctx === 'object' ? 'object' : typeof ctx });
       }
-      return makeDb(sh, { ...scope, root: false, ctx: Object.freeze({ ...scope.ctx, ...(ctx as Record<string, unknown>) }) }, raw, owner, tx);
+      // глубокая копия: правка объекта приложения после with() контекст в журнале не меняет
+      let copy: Record<string, unknown>;
+      try {
+        copy = structuredClone(ctx as Record<string, unknown>);
+      } catch {
+        throw lerr('api.with_ctx', { type: 'объект с функцией или экземпляром класса' });
+      }
+      return makeDb(sh, { ...scope, root: false, ctx: deepFreeze({ ...scope.ctx, ...copy }) }, raw, owner, tx);
     }) as never,
     ping: (o, ...more: unknown[]) => traced(log, 'ping', { op: 'ping' }, async () => {
       noExtraArgs('me.ping({ timeoutMs })', more, 0);
       optionsArg('ping', 'me.ping({ timeoutMs })', o, PING_OPTIONS);
-      const lim = o?.timeoutMs ?? PING_DEFAULT_MS;
+      const lim = o?.timeoutMs === undefined ? PING_DEFAULT_MS : o.timeoutMs;
       if (typeof lim !== 'number' || !Number.isInteger(lim) || lim < 1 || lim > PING_MAX_MS) {
         throw lerr('api.ping_timeout_arg', { value: typeof lim === 'number' ? String(lim) : typeof lim, max: PING_MAX_MS });
       }

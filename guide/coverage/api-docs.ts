@@ -707,7 +707,7 @@ const docs: Record<string, ApiDoc> = {
     },
     returns: 'Корень того же вида с контекстом.',
     errors: {
-      invalid_query: 'контекст — не простой объект (`api.with_ctx`).',
+      invalid_data: 'контекст — не простой объект или в нём функция, экземпляр класса (`api.with_ctx`).',
     },
   },
   'db.ping': {

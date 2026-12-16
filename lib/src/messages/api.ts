@@ -141,13 +141,13 @@ export const api = {
   },
   // core.ts, me.with(ctx): контекст — не простой объект
   'api.with_ctx': {
-    code: 'invalid_query',
+    code: 'invalid_data',
     ru: 'me.with(ctx): ожидается простой объект контекста, например { requestId }, получено {type}',
     hint: 'передать объект: room.with({ requestId: req.id })',
   },
   // core.ts, me.ping({ timeoutMs }): предел не целое число от 1 до max
   'api.ping_timeout_arg': {
-    code: 'invalid_query',
+    code: 'invalid_data',
     ru: 'me.ping({ timeoutMs }): ожидается целое число миллисекунд от 1 до {max}, получено {value}',
   },
   // core.ts, me.ping(): база не ответила за timeoutMs

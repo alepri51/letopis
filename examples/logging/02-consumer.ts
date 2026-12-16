@@ -4,13 +4,15 @@
  * Вход: дом примера, Анна в «Ромашке», свой логгер-функция.
  * Ожидаемое:
  * 1. `room.with({ requestId })` — все события его операций (и `begin()` внутри) несут `ctx` с requestId; события
- *    исходного корня — без `ctx`; повторный `with` дополняет контекст; поле-секрет в контексте — `***`.
+ *    исходного корня — без `ctx`; повторный `with` дополняет контекст; поле-секрет в контексте — `***`; при пороге
+ *    `debug` события `sql` его запросов тоже несут `ctx`; правка объекта приложения после `with` (и вложенного поля)
+ *    контекст в журнале не меняет; не простой объект — `invalid_data` (`api.with_ctx`).
  * 2. Логгер вида `log(level, event, fields)` подключается функцией-переходником: вызовы получают уровень и имя события.
  * 3. Ошибка базы (повтор уникального значения): без `logDbDetail` событие `error` без поля `db`; с `logDbDetail` и
  *    порогом `debug` — `db.detail` с «Key (k)=(…) already exists», пароль в тексте замаскирован; с `logDbDetail` и порогом
  *    `info` — без `db`.
  * 4. `slowMs: 100`: `me.sql` с `pg_sleep(0.3)` — событие `warning` с ключом `api.slow_op`, `op: 'sql'`, `ms` > 300;
- *    быстрый `me.sql` — без предупреждения.
+ *    `me.transaction` с тем же запросом — такое же с `op: 'transaction'`; быстрый `me.sql` — без предупреждения.
  * 5. `db.ping()` и `me.ping()` — `{ ok: true, ms }`; пул из одного соединения занят транзакцией — `ping({ timeoutMs: 200 })`
  *    отказ `timeout` не позже чем за 1 с; роль консьержа без права входа и с оборванными соединениями — `unavailable` с
  *    причиной в `cause` (обрыв соединения или отказ входа 28000 — по тому, что случится первым; код причины в снимок не
@@ -57,10 +59,28 @@ export default example({
         await tr.Note().create({ text: 'в транзакции' }).rows();
         await tr.commit();
         await anna.Note().create({ text: 'без контекста' }).rows();
-        return events.filter((e) => !e.event.startsWith('tx.') || e.event === 'tx.commit').map(brief);
+        const main = events.filter((e) => !e.event.startsWith('tx.') || e.event === 'tx.commit').map(brief);
+        // порог debug: события sql запросов фасада — тоже с ctx; копия контекста не зависит от объекта приложения
+        const dbg: LogEvent[] = [];
+        const db2 = await connect(pass, { log: (e) => void dbg.push(e), logLevel: 'debug' });
+        const anna2 = await db2.open(annaKey);
+        const src = { requestId: 'req-43', user: { role: 'staff' } };
+        const me2 = anna2.with(src);
+        src.requestId = 'изменён';
+        src.user.role = 'изменён';
+        dbg.length = 0;
+        await me2.sql`select 1`;
+        const sql = dbg.filter((e) => e.event === 'sql').map(brief);
+        const bad = await Promise.resolve().then(() => anna2.with([] as never)).then(() => 'принято', (e: { code?: string; key?: string }) => ({ code: e.code, key: e.key }));
+        return { 'события': main, 'события sql при debug': sql, 'with([])': bad };
       },
       expect: {
-        check: (r: Record<string, unknown>[]) => {
+        check: (res: { 'события': Record<string, unknown>[]; 'события sql при debug': Record<string, unknown>[]; 'with([])': unknown }) => {
+          const r = res['события'];
+          const sql = res['события sql при debug'];
+          if (!sql.length || !sql.every((e) => (e.ctx as { requestId?: string } | undefined)?.requestId === 'req-43')) throw new Error(`sql без ctx: ${JSON.stringify(sql)}`);
+          if (!sql.every((e) => (e.ctx as { user?: { role?: string } }).user?.role === 'staff')) throw new Error('правка объекта после with попала в журнал');
+          if (JSON.stringify(res['with([])']) !== JSON.stringify({ code: 'invalid_data', key: 'api.with_ctx' })) throw new Error(`with([]): ${JSON.stringify(res['with([])'])}`);
           const withCtx = r.filter((e) => e.ctx);
           if (withCtx.length < 3) throw new Error('событий с ctx меньше трёх');
           if (!withCtx.every((e) => (e.ctx as Record<string, unknown>).requestId === 'req-42')) throw new Error('ctx без requestId');
@@ -132,12 +152,13 @@ export default example({
         events.length = 0;
         await anna.sql`select 1`;
         await anna.sql`select pg_sleep(0.3)`;
+        await anna.transaction((q) => q`select pg_sleep(0.3)`);
         const slow = events.filter((e) => e.event === 'warning' && e.key === 'api.slow_op');
         return slow.map((e) => ({ level: e.level, key: e.key, op: e.op, 'ms > 300': (e.ms ?? 0) > 300 }));
       },
       expect: {
         check: (r: { op?: string; 'ms > 300': boolean }[]) => {
-          if (r.length !== 1 || r[0].op !== 'sql' || !r[0]['ms > 300']) throw new Error(`ожидалось одно предупреждение sql: ${JSON.stringify(r)}`);
+          if (r.length !== 2 || r[0].op !== 'sql' || r[1].op !== 'transaction' || !r.every((x) => x['ms > 300'])) throw new Error(`ожидались предупреждения sql и transaction: ${JSON.stringify(r)}`);
         },
       },
     },

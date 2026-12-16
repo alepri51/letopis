@@ -3306,7 +3306,7 @@ const db = await connect(process.env.LETOPIS_PASS!, { log: (e) => appLog(e.level
 транзакция, — но все события журнала его операций несут поле `ctx`: по нему событие letopis находится в журнале
 приложения рядом с его запросом. Транзакция `begin()` и `transaction()` внутри наследуют контекст, повторный `with`
 дополняет его; `ctx` маскируется, как `detail`. `close()` такого фасада подключение не закрывает. Контекст — простой
-объект, иначе `invalid_query` (`api.with_ctx`).
+объект, иначе `invalid_data` (`api.with_ctx`).
 
 ```ts
 app.use(async (req, res, next) => {
