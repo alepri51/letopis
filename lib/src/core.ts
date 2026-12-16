@@ -563,7 +563,8 @@ async function open(opts: ConnectOptions, base: Log, info: Record<string, unknow
   // timestamptz — строкой: Date в JS режет микросекунды, а на них держатся asOf и курсоры по времени
   const types = { timestamptz: { to: 1184, from: [1184], serialize: (v: unknown) => (v instanceof Date ? v.toISOString() : v), parse: (v: string) => v } };
   // порог debug — каждый запрос пула даёт событие sql (traceSql); иначе пул как есть
-  const sql = traceSql(postgres(opts.dsn, { max: opts.max ?? 10, onnotice: () => {}, types }) as unknown as postgres.Sql<Record<string, unknown>>, base);
+  const pool = (connection?: Record<string, string>) => traceSql(postgres(opts.dsn!, { max: opts.max ?? 10, onnotice: () => {}, types, ...(connection ? { connection } : {}) }) as unknown as postgres.Sql<Record<string, unknown>>, base);
+  let sql = pool();
   const S = quote(opts.schema);
   const owner = 'letopis_owner';
   try {
@@ -579,6 +580,14 @@ async function open(opts: ConnectOptions, base: Log, info: Record<string, unknow
       throw lerr('api.connect_bypass_rls');
     }
     if (bypass) lwarn('api.admin_connection', undefined, { log: base });
+    // мастер-ключ без суперпользователя (CREATEROLE, облачный PostgreSQL): setup() выдаёт ему роль владельца с
+    // inherit false, set true — своих прав на схему дома у него нет, и первый же вызов функции схемы дал бы 42501.
+    // Пул открывается сразу ролью владельца (параметр запуска role — то же, что SET ROLE, право SET у роли есть);
+    // наследование остаётся выключенным (#43)
+    if (bypass && !role.rolsuper && !role.rolbypassrls && !role.inherits && role.can_set) {
+      await sql.end({ timeout: 5 });
+      sql = pool({ role: owner });
+    }
     // ревизия движка — до первого вызова функций схемы (вход по ключу): дом старой ревизии — отказ с подсказкой demolish
     const [rv] = await sql`select obj_description(n.oid, 'pg_namespace') as c from pg_namespace n where n.nspname = ${opts.schema}`;
     if (!rv) throw lerr('api.connect_no_schema', { schema: opts.schema });
