@@ -84,7 +84,10 @@ create table if not exists @SCHEMA@.secret (
   id          uuid primary key default gen_random_uuid(),
   account     uuid not null constraint secret_account_fkey references @SCHEMA@.entity (id) on delete cascade,
   tenant      uuid not null default '@SYSTEM@'::uuid,
-  kind        text not null,       -- IDENT, PASSWORD, APIKEY, KEYSECRET, OTP, TOTP, внешний вход (GOOGLE…), INVITE, SESSION
+  -- вид строки. Креды и входы: IDENT (контакт), PASSWORD, APIKEY, KEYSECRET, TOTP, внешний вход (GOOGLE…); одноразовые
+  -- коды: OTP и OTP_<вид> (например OTP_CONTACT — смена контакта); INVITE — приглашение; SESSION — сессия. Служебные:
+  -- KEY — ключ дома (режим сигналов в meta), CONCIERGE — пропуск консьержа, LOCK — строка-замок (60-write.sql: lock_row)
+  kind        text not null,
   ident       text,                -- контакт `<вид>:<адрес>`, префикс ключа, внешний id
   material    bytea,               -- хэш пароля, ключа, кода, токена или приглашения; секрет TOTP; у внешнего входа — null
   meta        jsonb not null default '{}'::jsonb,

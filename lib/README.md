@@ -3024,7 +3024,11 @@ lost }`), `warnings` (предупреждения; без `quiet` они печ
 
 Мастер-ключ — суперпользователь или роль с `CREATEROLE`, правом `CREATE` в базе (схема и расширение pgcrypto) и
 `CREATEDB`, если базы ещё нет. Роль `letopis_owner` заводит первый `setup()` в кластере; если её завёл кто-то другой, мастер-ключу нужен `ADMIN OPTION` на неё: без него — `admin_required` (`boot.owner_no_admin`) или
-`invalid_data` (`boot.login_grant_denied`) с командой `grant`, которая это исправит.
+`invalid_data` (`boot.login_grant_denied`) с командой `grant`, которая это исправит. Служебным командам (`letopis load`,
+`maintain`, `types`) мастер-ключ нужен с правом стать владельцем дома (`SET` на `letopis_owner`); `setup()` этой ролью
+выдаёт его сам. Роль, у которой есть `ADMIN OPTION`, но нет `SET`, — отказ `admin_required` (`api.owner_no_set`) с
+командой `grant letopis_owner to <роль> with inherit false, set true` до первого обращения к схеме (пример
+`install/08-master-key-no-set`).
 
 `setup()` зовёт администратор или шаг развёртывания — один процесс, а не каждый экземпляр приложения: экземплярам
 нужен только пропуск (`LETOPIS_PASS`), мастер-ключ им не дают. Накат схемы идёт под блокировкой схемы: повторный
@@ -4002,7 +4006,7 @@ try {
 | `no_key`<a id="no_key"></a> | `upsert` или `idOf` у класса без ключа |
 | `no_path`<a id="no_path"></a> | между классами соседних шагов нет перехода |
 | `invalid_query`<a id="invalid_query"></a> | цепочку или API используют неверно (поле фильтра, `sort()` или агрегата не описано ни в одном классе шага — похожие в `err.params.similar`; `delete({ confirm: true })` без `expect` и без `all: true` (`write.confirm_without_expect`); `restore()` без `expect` и без `all: true`, в том числе по явному id (`write.restore_without_expect`); `update()` или `delete({ confirm: true, expect })` без фильтра, id, `tags()`, `owner()` и `limit()` у шагов и без `{ all: true }` (`write.no_filter`); метод цепочки у результата `versions()` (`api.versions_terminal`), `after()` перед `count()` и агрегатами, модификатор шага `deep`, `exact`, `alias`, `tags` или `owner` после глагола, модификатор выборки между глаголом и терминалом `rows`, `first`, `ids`, `count` или `paths`, слот не после глагола, курсор `after()` со значением не того типа, что поле `sort`, без `v` или с `id` не uuid; id шага, `{ id }` или конца — не uuid (`query.bad_uuid`); свойство массива у цепочки — `.length`, `.map()`, `[0]`, перебор (`api.chain_not_rows`), а у цепочки с глаголом записи без терминала — `api.verb_not_run`; `expect` без `confirm: true` или не списком строк `{ id, rev }`; `restore({ partial: true })` без `expect`, и с `all: true` тоже (`write.partial_without_expect`); `me.begin(аргумент)` — не объект опций `{ reason }`: функция, строка, число, массив (`api.begin_arg`); `withDeleted()` в цепочке записи, кроме `restore()`; `create()` или `upsert()` после шага, который сам держит ссылку на новую строку, — строка записалась бы без привязки (`write.create_forward`); ключи, смена контакта, выписка и удаление аккаунта у корня консьержа (`api.resident_only`); свойство корня квартиры у транзакции `me.begin()` (`api.room_only`); вызов после `db.close()` (`api.closed`); значение не того типа в запросе — SQLSTATE `22P02` из базы, в том числе у `me.sql` (`api.db_bad_value`, исходная ошибка — `err.cause`) и т. п.) |
-| `admin_required`<a id="admin_required"></a> | нужен мастер-ключ — роль, которая может стать владельцем схемы: загрузчику и установщику; `setup()` от роли без ADMIN OPTION на уже существующую роль владельца (`boot.owner_no_admin`) |
+| `admin_required`<a id="admin_required"></a> | нужен мастер-ключ — роль, которая может стать владельцем схемы: загрузчику и установщику; `setup()` от роли без ADMIN OPTION на уже существующую роль владельца (`boot.owner_no_admin`); служебная команда мастер-ключом без права SET на роль владельца (`api.owner_no_set`) |
 | `not_empty`<a id="not_empty"></a> | первая заливка (`--initial`) — только в пустую квартиру дома |
 | `class_not_loadable`<a id="class_not_loadable"></a> | строки `Class` загрузчик не принимает |
 | `bypass_rls`<a id="bypass_rls"></a> | роль подключения обходит RLS: пропуск с привилегированной ролью; `createMcpServer` на подключении в обход RLS |

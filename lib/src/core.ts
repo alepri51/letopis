@@ -654,10 +654,14 @@ async function open(opts: ConnectOptions, base: Log, info: Record<string, unknow
     // роли владельца нет (дом в этой базе не строили) — понятная ошибка, а не сырая 42704 PostgreSQL
     const [known] = await sql`select exists (select 1 from pg_roles where rolname = ${owner}) as ok`;
     if (!known.ok) throw lerr('api.connect_no_owner', { owner });
-    const [role] = await sql`select r.rolsuper, r.rolbypassrls,
+    const [role] = await sql`select r.rolsuper, r.rolbypassrls, r.rolname as me,
         pg_has_role(current_user, ${owner}, 'USAGE') as inherits, pg_has_role(current_user, ${owner}, 'SET') as can_set
       from pg_roles r where r.rolname = current_user`;
     const bypass = role.rolsuper || role.rolbypassrls || role.inherits || role.can_set;
+    // мастер-ключ (командная строка, бенчи), который не может стать владельцем схемы — например, роли выдали ADMIN OPTION
+    // на владельца, но не SET (облачный PostgreSQL): первый же вызов функции схемы дал бы сырую 42501 «permission denied
+    // for schema» — понятный отказ с подсказкой, какое право выдать
+    if (opts.allowBypassRls && !bypass) throw lerr('api.owner_no_set', { owner, role: String(role.me) });
     if (bypass && !opts.allowBypassRls) {
       throw lerr('api.connect_bypass_rls');
     }
