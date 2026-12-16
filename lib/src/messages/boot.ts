@@ -153,6 +153,15 @@ export const boot = {
     code: 'invalid_query',
     ru: 'повторный накат: {schema}, ревизия {revision}',
   },
+  // обновление дома прошлой ревизии: до наката (from → to) и итог (миграции — имена файлов или «—»)
+  'boot.log_upgrading': {
+    code: 'invalid_query',
+    ru: 'обновление дома {schema}: ревизия {from} → {to}, одной транзакцией (резервная копия — до setup())',
+  },
+  'boot.log_upgraded': {
+    code: 'invalid_query',
+    ru: 'дом обновлён: {schema}, ревизия {from} → {revision}, миграции: {migrations}',
+  },
   // up.ts, setup(), demolish(): name — переданное имя дома
   'boot.setup_name': {
     code: 'invalid_data',

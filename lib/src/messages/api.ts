@@ -415,6 +415,11 @@ export const api = {
     code: 'invalid_data',
     ru: 'движок схемы {schema} ревизии {rev} новее библиотеки (она знает {known}) — обновите пакет letopis',
   },
+  // connect(): дом прошлой ревизии той же мажорной линии — setup() обновит его без потери данных
+  'api.schema_older': {
+    code: 'invalid_data',
+    ru: 'движок схемы {schema} ревизии {rev} старше библиотеки ({known}) — обновите дом: резервная копия, затем setup()',
+  },
   // chain.ts, versions(): у результата versions() вызвали метод цепочки (rows, first, sort…); method — его имя
   'api.versions_terminal': {
     code: 'invalid_query',

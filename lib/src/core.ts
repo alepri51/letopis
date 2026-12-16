@@ -678,6 +678,9 @@ async function open(opts: ConnectOptions, base: Log, info: Record<string, unknow
     // дом обновил более новый пакет (во время раскатки старые экземпляры ещё работают): подключаемся, но предупреждаем —
     // этот пакет может не знать функций и колонок новой ревизии; setup() такой дом не трогает и отказывает
     if (rev > DDL_REVISION) lwarn('api.schema_newer', { schema: opts.schema, rev, known: DDL_REVISION }, { log: base });
+    // дом прошлой ревизии (пакет обновили, setup() ещё не накатывали): подключаемся, но предупреждаем — новых функций и
+    // колонок в нём нет, пока setup() не обновит дом
+    else if (rev < DDL_REVISION) lwarn('api.schema_older', { schema: opts.schema, rev, known: DDL_REVISION }, { log: base });
     else {
       // ревизия та же, а функции схемы ставила другая версия движка — штамп в комментарии схемы (99-revision.sql)
       const drift = await stampDrift(opts.schema, String(rv.c ?? ''));
