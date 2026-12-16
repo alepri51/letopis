@@ -304,10 +304,14 @@ function deepFreeze<T>(o: T): T {
 function makeDb(sh: Shared, scope: Scope, raw: Executor, owner?: string, tx?: ExplicitTx): Db {
   const txc = scope.txc;
   // после close() корня цепочки (и созданные до него), acl, sql — отказ api.closed
-  const exec = openOnly(sh, raw);
+  const opened = openOnly(sh, raw);
   // логгер фасада: квартира и аккаунт — в момент события, метка транзакции — от begin()
   const who = (): string | null => scope.account?.() ?? txc.account ?? sh.root.account;
   const log = (txc.log ?? sh.log).child({ who: () => ({ tenant: scope.tenant(), account: who() }), ...(scope.ctx ? { ctx: scope.ctx } : {}) });
+  // фасад me.with(ctx): всё, что он исполняет (цепочки, запись, батч, sql), идёт в его контексте — события sql с ctx
+  const exec: Executor = scope.ctx && log.enabled
+    ? { get explicit() { return opened.explicit; }, run: (fn, o) => withCtx(log, () => opened.run(fn, o)) }
+    : opened;
   const chainCtx: ChainCtx = {
     reg: scope.registry(), schema: sh.schema, exec, tenant: scope.tenant, account: who, owner, onQuery: sh.onQuery, slowMs: sh.slowMs,
     reason: txc.reason ?? '', txReason: txc.reason ?? '', log,
@@ -482,7 +486,7 @@ function makeDb(sh: Shared, scope: Scope, raw: Executor, owner?: string, tx?: Ex
       try {
         copy = structuredClone(ctx as Record<string, unknown>);
       } catch {
-        throw lerr('api.with_ctx', { type: 'объект с функцией или экземпляром класса' });
+        throw lerr('api.with_ctx', { type: 'объект с функцией' });
       }
       return makeDb(sh, { ...scope, root: false, ctx: deepFreeze({ ...scope.ctx, ...copy }) }, raw, owner, tx);
     }) as never,

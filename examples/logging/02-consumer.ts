@@ -5,7 +5,7 @@
  * Ожидаемое:
  * 1. `room.with({ requestId })` — все события его операций (и `begin()` внутри) несут `ctx` с requestId; события
  *    исходного корня — без `ctx`; повторный `with` дополняет контекст; поле-секрет в контексте — `***`; при пороге
- *    `debug` события `sql` его запросов тоже несут `ctx`; правка объекта приложения после `with` (и вложенного поля)
+ *    `debug` события `sql` его запросов (`me.sql` и цепочки) тоже несут `ctx`; правка объекта приложения после `with` (и вложенного поля)
  *    контекст в журнале не меняет; не простой объект — `invalid_data` (`api.with_ctx`).
  * 2. Логгер вида `log(level, event, fields)` подключается функцией-переходником: вызовы получают уровень и имя события.
  * 3. Ошибка базы (повтор уникального значения): без `logDbDetail` событие `error` без поля `db`; с `logDbDetail` и
@@ -70,6 +70,7 @@ export default example({
         src.user.role = 'изменён';
         dbg.length = 0;
         await me2.sql`select 1`;
+        await me2.Note().rows();
         const sql = dbg.filter((e) => e.event === 'sql').map(brief);
         const bad = await Promise.resolve().then(() => anna2.with([] as never)).then(() => 'принято', (e: { code?: string; key?: string }) => ({ code: e.code, key: e.key }));
         return { 'события': main, 'события sql при debug': sql, 'with([])': bad };
