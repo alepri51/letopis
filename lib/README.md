@@ -3013,6 +3013,7 @@ npx letopis load shops.ndjson products.ndjson --dsn "$ADMIN_DSN" --schema shop -
 | `quiet`, `waitTimeoutMs` | без сообщений в консоль; сколько ждать базу (по умолчанию 60 000 мс) |
 | `timeouts` | пределы времени роли консьержа: `{ statement, lock, idleInTransaction }` — оператор (по умолчанию 60 с), ожидание блокировки (30 с), транзакция без запросов (2 мин); значение — миллисекунды числом или `'500ms'`, `'30s'`, `'5min'`, `'1h'`, 0 — без предела; `false` — снять все три. Применяются при каждом `setup()`, действуют с нового соединения (ниже, «Пределы времени») |
 | `syncTimeout` | предел времени записи моделей `models` — оператора и ожидания блокировки её транзакции; значение — как у `timeouts`; по умолчанию без предела: пределы роли консьержа на запись моделей не действуют (ужесточение класса проверяет все его строки) |
+| `jit` | компиляция планов (JIT) для соединений пропуска: `false` — выключить (`jit = off` роли консьержа), `true` или без опции — как на сервере. Без JIT быстрее первые запросы больших таблиц (замер на 10⁵ лотов: таблица 674 → 420 мс), но медленнее тяжёлые срезы на дату (937 → 2 269 мс). Применяется при каждом `setup()`, действует с нового соединения; у PGlite не действует (пример `install/09-jit`) |
 | `log`, `logLevel`, `redact` | журнал событий установки (`setup`, `setup.step`), как у `connect()` ([«Логирование»](#логирование)) |
 
 Результат: `pass` (пропуск консьержа), `schema` (полное имя, `v2.shop`), `created` (дома не было — построен),
@@ -3819,7 +3820,7 @@ await client.close()
 
 | Функция | Параметры → результат |
 |---|---|
-| `setup(мастер-ключ, имя, опции?)` | опции `{ models, seeds, defaultRule, rotate, signals, pglite, quiet, waitTimeoutMs, log, logLevel, redact, logDbDetail }` → `{ pass, schema, created, upgraded?, revision, analyzed, warnings, models?, pglite? }` ([«Построить и достроить»](#построить-и-достроить-setup)) |
+| `setup(мастер-ключ, имя, опции?)` | опции `{ models, seeds, defaultRule, rotate, signals, pglite, quiet, waitTimeoutMs, timeouts, syncTimeout, jit, log, logLevel, redact, logDbDetail }` → `{ pass, schema, created, upgraded?, revision, analyzed, warnings, models?, pglite? }` ([«Построить и достроить»](#построить-и-достроить-setup)) |
 | `demolish(мастер-ключ, имя, { quiet? })` | → `{ schema, dropped }`; дома не было — `dropped: false`, не ошибка; `quiet: true` — без строки `letopis.demolish: …` в stdout; неизвестная опция — `invalid_data` (`api.unknown_option`) |
 | `connect(пропуск, опции?)` | опции `{ postman, models, max, listen, cache, notifyIntervalMs, onQuery, slowMs, log, logLevel, redact, logDbDetail }` → консьерж `House`; `postman` — [почтальон](#почтальон); с `models` или `connect<Models>(пропуск)` — корни квартир со строгими типами |
 

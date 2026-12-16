@@ -1,0 +1,61 @@
+{
+  "id": "install/09-jit",
+  "initial": {
+    "entity": [],
+    "log": [],
+    "secret": []
+  },
+  "steps": [
+    {
+      "result": {
+        "настройка роли": null,
+        "jit в соединении": "on"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "настройка роли": "jit=off",
+        "jit в соединении": "off"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "настройка роли": null,
+        "jit в соединении": "on"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "code": "invalid_data",
+        "key": "boot.setup_jit",
+        "настройка роли": null
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    }
+  ],
+  "output": "Шаг 1. По умолчанию — как на сервере\n{\n  \"настройка роли\": null,\n  \"jit в соединении\": \"on\"\n}\n\nШаг 2. Выключить: jit: false\n{\n  \"настройка роли\": \"jit=off\",\n  \"jit в соединении\": \"off\"\n}\n\nШаг 3. Вернуть умолчание: setup() без опции\n{\n  \"настройка роли\": null,\n  \"jit в соединении\": \"on\"\n}\n\nШаг 4. Неверное значение\n{\n  \"code\": \"invalid_data\",\n  \"key\": \"boot.setup_jit\",\n  \"настройка роли\": null\n}",
+  "exitCode": 0
+}
