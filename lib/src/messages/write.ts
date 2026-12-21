@@ -561,6 +561,16 @@ export const write = {
     ru: 'конец Tenant прописки — квартира строки',
   },
   // check: $tags — не список строк
+  // load(): $reason строки — не строка или длиннее 1000 символов
+  'write.load_row_reason': {
+    code: 'invalid_data',
+    ru: '$reason — строка до 1000 символов',
+  },
+  // load(): $agent строки — не строка, пустая или длиннее 200 символов
+  'write.load_row_agent': {
+    code: 'invalid_data',
+    ru: '$agent — непустая строка до 200 символов',
+  },
   'write.load_tags': {
     code: 'invalid_data',
     ru: '$tags — список строк',

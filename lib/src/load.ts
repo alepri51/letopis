@@ -14,7 +14,7 @@
  *
  * Строка — объект: поля данных и роли концов на верхнем уровне; $class — класс строки, $ext —
  * внешний ключ класса без ключа (повторяемый импорт), $tags — теги, $owner — владелец (аккаунт; не
- * с { as }: там владелец по ownerDefault). Значение конца — id, { $key: [...] } или { $ext: '…' }, у
+ * с { as }: там владелец по ownerDefault), $reason и $agent — причина и источник версии этой строки. Значение конца — id, { $key: [...] } или { $ext: '…' }, у
  * полиморфного конца — с $class цели. Ключи на $ внутри данных — обычные данные.
  */
 import { randomUUID } from 'node:crypto';
@@ -270,6 +270,10 @@ interface Shaped {
   tags?: string[];
   /** $owner строки (по умолчанию — квартира или ownerDefault). */
   owner?: string;
+  /** $reason строки — причина её версии (по умолчанию — без причины). */
+  reason?: string;
+  /** $agent строки — источник её версии (по умолчанию — agent загрузки). */
+  agent?: string;
   error?: { code: string; message: string; issues?: Issue[] };
 }
 
@@ -832,6 +836,23 @@ export async function load(env: LoadEnv, input: LoadInput, opts: LoadOptions = {
       sh.owner = own.toLowerCase();
       if (lastVersion && sh.owner !== tenant && !owners.has(sh.owner)) owners.set(sh.owner, i + 1);
     }
+    // источник значения строки (#54): причина и источник её версии — как reason и agent у записи глаголами
+    const why = raw.$reason;
+    if (why !== undefined && why !== null) {
+      if (typeof why !== 'string' || why.length > 1000) {
+        issues.add({ line: i + 1, code: 'invalid_data', message: lmsg('write.load_row_reason'), id: p1[i]!.id, class: cls.name });
+        return null;
+      }
+      sh.reason = why;
+    }
+    const who = raw.$agent;
+    if (who !== undefined && who !== null) {
+      if (typeof who !== 'string' || !who || who.length > 200) {
+        issues.add({ line: i + 1, code: 'invalid_data', message: lmsg('write.load_row_agent'), id: p1[i]!.id, class: cls.name });
+        return null;
+      }
+      sh.agent = who;
+    }
     // концы прошлых версий — часть снимка: их цели могли удалить позже
     if (!lastVersion) return sh;
     for (const [role, v] of Object.entries(sh.links)) {
@@ -909,7 +930,7 @@ export async function load(env: LoadEnv, input: LoadInput, opts: LoadOptions = {
   type Prepared = {
     ent: string[];
     log: string[];
-    updates: { id: string; data: Raw; links: Raw; tags: string[] | null; line: number }[];
+    updates: { id: string; data: Raw; links: Raw; tags: string[] | null; agent: string | null; reason: string | null; line: number }[];
     rowsAcl: { i: number; class: string; id: string; owner: string; tags: string[]; data: Raw; links: Raw }[];
     inDb: DbRow[];
   };
@@ -990,7 +1011,7 @@ export async function load(env: LoadEnv, input: LoadInput, opts: LoadOptions = {
           issues.add({ line: i + 1, code: 'exists', message: lmsg('write.load_other_class', { was, cls: cls.name }), id, class: cls.name });
           continue;
         }
-        updates.push({ id, data: sh.data, links: sh.links, tags: sh.tags ?? null, line: i + 1 });
+        updates.push({ id, data: sh.data, links: sh.links, tags: sh.tags ?? null, agent: sh.agent ?? null, reason: sh.reason ?? null, line: i + 1 });
         continue;
       }
       const cur = reg.find(cls.name) ?? cls;
@@ -1004,8 +1025,8 @@ export async function load(env: LoadEnv, input: LoadInput, opts: LoadOptions = {
       if (acl) rowsAcl.push({ i, class: cls.name, id, owner, tags, data: sh.data, links: sh.links });
       // общая голова строк entity и log — одной сборкой и одним экранированием
       const head = [id, rev, cls.name, cur.rev, tenant, owner, JSON.stringify(sh.links), JSON.stringify(sh.data), pgArray(tags), atv].map(esc).join('\t');
-      ent.push(`${head}\t${esc(atv)}\t${esc(author)}\t${esc(agent)}\tcreate\t\\N\t\\N\n`);
-      if (cur.history !== false) log.push(`${head}\t${esc(author)}\t${esc(agent)}\tcreate\t\\N\t${esc(xid)}\n`);
+      ent.push(`${head}\t${esc(atv)}\t${esc(author)}\t${esc(sh.agent ?? agent)}\tcreate\t${esc(sh.reason)}\t\\N\n`);
+      if (cur.history !== false) log.push(`${head}\t${esc(author)}\t${esc(sh.agent ?? agent)}\tcreate\t${esc(sh.reason)}\t${esc(xid)}\n`);
       report.loaded++;
       report.byClass[cls.name] = (report.byClass[cls.name] ?? 0) + 1;
       touched.add(cls.name);
@@ -1050,11 +1071,11 @@ export async function load(env: LoadEnv, input: LoadInput, opts: LoadOptions = {
     await copyLines(conn, `copy ${S}.entity (${ENTITY_COLS}) from stdin${ini?.freeze ? ' with (freeze)' : ''}`, ent);
     if (updates.length) {
       // новая версия из заблокированных значений — одним оператором; без изменений — без версии
-      const res = await conn.unsafe(`with u as (select * from jsonb_to_recordset($1::jsonb) as x(id uuid, data jsonb, links jsonb, tags text[])),
+      const res = await conn.unsafe(`with u as (select * from jsonb_to_recordset($1::jsonb) as x(id uuid, data jsonb, links jsonb, tags text[], agent text, reason text)),
           up as (
             update ${S}.entity e set data = u.data, links = u.links, tags = coalesce(u.tags, e.tags), rev = e.rev + 1,
-              at = greatest($2::timestamptz, e.at + interval '1 microsecond'), author = $3::uuid, agent = $4::text, op = 'update',
-              reason = null, cv = coalesce((${S}.class_row(e.class, e.tenant)).rev, e.cv)
+              at = greatest($2::timestamptz, e.at + interval '1 microsecond'), author = $3::uuid, agent = coalesce(u.agent, $4::text), op = 'update',
+              reason = u.reason, cv = coalesce((${S}.class_row(e.class, e.tenant)).rev, e.cv)
             from u where e.id = u.id and (e.data is distinct from u.data or e.links is distinct from u.links
               or e.tags is distinct from coalesce(u.tags, e.tags))
             returning e.*),
@@ -1062,7 +1083,7 @@ export async function load(env: LoadEnv, input: LoadInput, opts: LoadOptions = {
             insert into ${S}.log (id, rev, class, cv, tenant, owner, links, data, tags, at, author, agent, op, reason)
             select id, rev, class, cv, tenant, owner, links, data, tags, at, author, agent, op, reason from up
             where ${S}.history_on(up.class, up.tenant) order by up.id)
-        select up.id, up.class from up`, [updates.map((u) => ({ id: u.id, data: u.data, links: u.links, tags: u.tags })), ts, author, agent]);
+        select up.id, up.class from up`, [updates.map((u) => ({ id: u.id, data: u.data, links: u.links, tags: u.tags, agent: u.agent, reason: u.reason })), ts, author, agent]);
       report.updated += res.length;
       report.skipped += updates.length - res.length;
       for (const r of res) touched.add(r.class as string);
@@ -1107,9 +1128,9 @@ export async function load(env: LoadEnv, input: LoadInput, opts: LoadOptions = {
     const flush = async (): Promise<void> => {
       if (!items.length) return;
       await conn.unsafe(`insert into ${S}.log (${LOG_COLS})
-        select x.id, x.rev, x.class, x.cv, x.tenant, x.owner, x.links, x.data, x.tags, x.at, x.author, x.agent, x.op, null, x.tx::xid8
+        select x.id, x.rev, x.class, x.cv, x.tenant, x.owner, x.links, x.data, x.tags, x.at, x.author, x.agent, x.op, x.reason, x.tx::xid8
         from jsonb_to_recordset($1::jsonb) as x(id uuid, rev int, class text, cv int, tenant uuid, owner uuid, tags text[], links jsonb,
-               data jsonb, at timestamptz, author uuid, agent text, op text, tx text)`, [items.splice(0) as never]);
+               data jsonb, at timestamptz, author uuid, agent text, op text, reason text, tx text)`, [items.splice(0) as never]);
     };
     for (let w = 0; w < waves; w++) {
       for (const l of lists) {
@@ -1122,7 +1143,7 @@ export async function load(env: LoadEnv, input: LoadInput, opts: LoadOptions = {
         const sh = shaped.get(i)!;
         const op = typeof r.$op === 'string' ? r.$op : w === 0 ? 'create' : 'update';
         items.push({ id, rev: w + 1, class: cls.name, cv: cur.rev, tenant, owner: sh.owner ?? tenant, tags: sh.tags ?? [], links: sh.links,
-          data: sh.data, at: r.$at, author: SYSTEM_ID, agent, op, tx: xid });
+          data: sh.data, at: r.$at, author: SYSTEM_ID, agent: sh.agent ?? agent, op, reason: sh.reason ?? null, tx: xid });
         touched.add(cls.name);
         if (items.length >= 5000) await flush();
       }
@@ -1139,7 +1160,7 @@ export async function load(env: LoadEnv, input: LoadInput, opts: LoadOptions = {
       const sh = shaped.get(last)!;
       const op = typeof r.$op === 'string' ? r.$op : l.length === 1 ? 'create' : 'update';
       ent.push([id, l.length, cls.name, cur.rev, tenant, sh.owner ?? tenant, JSON.stringify(sh.links), JSON.stringify(sh.data), pgArray(sh.tags ?? []), r.$at,
-        rows[l[0]].$at, SYSTEM_ID, agent, op, null, null].map(esc).join('\t') + '\n');
+        rows[l[0]].$at, SYSTEM_ID, sh.agent ?? agent, op, sh.reason ?? null, null].map(esc).join('\t') + '\n');
       report.loaded++;
       report.byClass[cls.name] = (report.byClass[cls.name] ?? 0) + 1;
     }
