@@ -5,7 +5,7 @@
 ## Превью (без изменений)
 1. [N] `lib/src/write.ts:deleteOp` — цели `targetIds` (путь и модификаторы до глагола).
 2. [P] `lib/sql/60-write.sql:delete_preview` — функция владельца (индекс `ends` без RLS); цели и выдача — только видимые актору (`row_visible` с планом READ, как политика чтения): уровни каскада по правилу `ref_action()` (cascade > restrict > unset), затем кто останется ссылаться — `unset` или `restrict`; невидимые строки замыкания — в конце сводкой по действию (`hidden:<действие>`, число); строки `rule`/`Resource` замыкания — `lib/sql/50-acl.sql:acl_delete_guard` (правило по умолчанию, чужое правило или ресурс — `acl_denied`; консьерж и владелец строки — можно).
-3. [N] `lib/src/write.ts:previewOf` — строки по id под RLS: `$action` (`delete` | `unset` | `restrict`), `$depth` — уровень каскада (0 — цель; у `restrict` и `unset` — null); сводки — строки `$action: 'hidden'` с `$hidden` и `$count` (`hiddenRow`).
+3. [N] `lib/src/write.ts:previewOf` — строки по id под RLS: `$action` (`delete` | `unset` | `restrict`), `$depth` — уровень каскада (0 — цель; у `restrict` и `unset` ключа нет); сводки — строки `$action: 'hidden'` с `$hidden` и `$count` (`hiddenRow`).
 
 ## Удаление
 4. [N] `lib/src/write.ts:deleteOp` — с `expect`: превью, `lockIds` замыкания (`for update`, порядок id), превью заново; не совпало с `expect` (`samePreview`) — `write.preview_changed` (`conflict`, в `detail` — свежее превью); restrict — `delete_restricted` до удаления (`checkRestrict`); затем метка `max(seq)` журнала этой транзакции (`log.tx = pg_current_xact_id()`), затем `delete from entity where id = any(…) returning …`; меньше строк, чем целей, — `explainMissing`.

@@ -9,7 +9,7 @@ synced: 0bb10f1
 **Инварианты и грабли**
 - Узел обратного перехода в срезе `asOf()` и с надгробиями `withDeleted()` строится из пар переходов `(источник, цель)` через `logPart` — пары берутся `distinct` по `(id, rev)`, иначе `rows()`, `count()` и итоги удвоятся. `min`/`max` по листу `boolean` — `bool_and`/`bool_or`: у `boolean` в PostgreSQL нет `min` и `max`.
 - Функции владельца (`find_*`) идут без RLS и фильтруют сами: `row_visible(…)` с планом `acl_actor('READ')` — копия условия политик `entity_select` и `log_select` (`lib/sql/50-acl.sql`). Меняешь видимость — политики и `row_visible` вместе, здесь — колонки для `row_visible`. Режим `direct` (под RLS) — для сверки, вызовов нет.
-- `find_ids` по классу, данным и концам берёт строки только квартиры сессии (колонка `tenant`) и System (`v_tenants`), свои прописки в других квартирах — ветками `member` (аккаунт в концах; в срезе журнала — любая `member`, отбирает `row_visible`): это повтор правила квартир из `row_visible`. Расширишь межквартирную видимость там — поправь эти ветки, иначе строки пропадут молча (37bc6c4; индекс `log_class_tenant_at`).
+- `find_ids` по классу, данным и концам берёт строки только квартиры сессии (колонка `tenant`) и System (`v_tenants`), свои прописки в других квартирах — ветками `member` (аккаунт в концах; в срезе журнала по концам — любая `member`, отбирает `row_visible`): это повтор правила квартир из `row_visible`. Расширишь межквартирную видимость там — поправь эти ветки, иначе строки пропадут молча (37bc6c4; индекс `log_class_tenant_at`).
 - Поле фильтра (и внутри `or()`), `sort('data.…')` и агрегата `checkField` ищет в описаниях всех классов шага (`typingOf`: потомки без `exact()`, у роли — цели; в фильтре — и роль конца; первый ключ пути); нет ни в одном — `invalid_query` (`query.unknown_field`) с похожими. Поля строк `Class` — `CLASS_ROW_FIELDS` (их `data` проверяет метасхема). `{ поле: undefined }` снимает условие с предупреждением `query.filter_undefined`; `sort('code')` без `data.` — `query.sort_field_data`.
 - Тип поля в семействе шага разный (`leafMixed`) — `castLeaf` через `pg_input_is_valid`: неприводимое в фильтре, `sort`, курсоре, агрегате — null, а не ошибка запроса.
 - id проверяются до запроса (код `invalid_query`): строка не uuid или фильтр `null`/число — `query.bad_uuid` (`idCheck`, `PG_UUID_RE`); `{ id: 5 }`, `{ id: null }` — `query.filter_id`; число в конце — `query.end_value`, в списке — `query.id_list`; `{ роль: null }` — условие «конец пуст».
@@ -30,7 +30,7 @@ synced: 0bb10f1
 - Время в ответах — UTC: пояс ставит `lib/src/tx.ts:setupSql`, построитель отдаёт `at` как есть.
 
 **Проверка**
-- Примеры на PostgreSQL 18: `cd examples && npx tsx run.ts --check <фильтр>` (`ENTITY_DSN`) — `examples/read` (операторы, курсоры, итоги, deep, paths), `examples/history/01-versions-asof.ts` (`asof-reverse-once`), `examples/security/01-deep-graph.ts`, `examples/errors/01-api-errors.ts` (`bad_uuid`), `examples/errors/03-strict-mcp-errors.ts` (`unknown-field`). Всё — `cd lib && npm run prerelease`.
+- Примеры на PostgreSQL 18: `cd examples && npx tsx run.ts --check <фильтр>` (`ENTITY_DSN`) — `examples/read` (операторы, курсоры, итоги, deep, paths), `examples/history/01-versions-asof.ts` (`asof-reverse-once`), `examples/security/01-deep-graph.ts`, `examples/errors/01-api-errors.ts` (`bad_uuid`), `examples/errors/03-strict-mcp-errors.ts` (`unknown-field`).
 - Скорость: `cd lib && BENCH_SCALE=0.1 npx tsx bench/chain-read.mjs` (широкий — не медленнее владельца вдвое).
 
 **Точки входа**

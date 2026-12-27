@@ -34,11 +34,11 @@ synced: 0bb10f1
 - `setup({ pglite })` оставляет PGlite работать (без `dataDir` — в памяти): пропуск с `letopis_bypass=1` под новый порт, `boot.pglite_no_rls`, без `timeouts`; остановить — `r.pglite.close()`.
 
 **Неимпортные связи**
-- Комментарий схемы `letopis ddl_revision=N engine=<версия> sql=<хэш>` пишет `lib/sql/99-revision.sql` (`@ENGINE_VERSION@`, `@ENGINE_SQL@`); разбирают регэкспами `schemaRevision`, `stampDrift`, `open()` в `lib/src/core.ts`, `lib/scripts/check-docs.mjs`, снимки (`examples/_runner/runner.ts`, `sql=`) и `examples/install/05-engine-stamp.ts`. Меняешь формат — правь всех; без `engine=` — `boot.stamp_unknown`.
+- Комментарий схемы `letopis ddl_revision=N engine=<версия> sql=<хэш>` пишет `lib/sql/99-revision.sql` (`@ENGINE_VERSION@`, `@ENGINE_SQL@`); разбирают регэкспами `schemaRevision`, `stampDrift`, `open()` в `lib/src/core.ts`, `lib/scripts/check-docs.mjs`, снимки (`examples/_runner/runner.ts`, `program.ts`, `sql=`) и `examples/install/05-engine-stamp.ts`. Меняешь формат — правь всех; без `engine=` — `boot.stamp_unknown`.
 - `db/apply.mjs` грузит `lib/src/index.ts` (иначе сборку): `--fresh` — `demolish` и `setup`, `--demolish`, `--rotate`, `--default-rule`; печатает JSON с `pass` (секрет).
 
 **Проверка**
-- Примеры со снимками (`examples/README.md`): `examples/install/` 01–07; `examples/security/02-timeouts.ts`, `examples/security/04-secrets.ts` (пропуск, TLS).
+- Примеры со снимками (`examples/README.md`): `examples/install/` 01–07; `examples/security/` 02-timeouts, 04-secrets (пропуск, TLS).
 - Сигналы: предупреждение `stampDrift` при подключении; `SetupResult.warnings`.
 
 **Точки входа**
@@ -52,4 +52,4 @@ synced: 0bb10f1
 - `lib/sql/95-seed.system.sql:bootstrap_service` — аккаунт и ключ консьержа
 
 **Не здесь**
-- Системный сид → M-SEEDS; файлы ядра — владельцы по `paths:` (M-ENGINE — 10, 15, 40, 60, 99); сигналы → M-TIME; `connect()` (ядро), `checkOptions` → M-API; консьерж → M-HOUSE; журнал → M-LOG.
+- Системный сид → M-SEEDS; файлы ядра — владельцы по `paths:` (M-ENGINE — 10, 15, 40, 60, 99); сигналы → M-TIME; `lib/src/core.ts`, `checkOptions` → M-API; консьерж → M-HOUSE; журнал → M-LOG.

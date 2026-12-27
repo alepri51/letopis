@@ -7,7 +7,7 @@ synced: 0bb10f1
 # M-ENGINE — таблицы, триггеры записи, классы, журнал
 
 **Инварианты и грабли**
-- Триггеры движка — `when (current_user <> владелец)`; без него (`enable always`, и при записи владельца) — `entity_bd_account` (гасит сессии), `entity_member_owner`, `entity_member_ad` (`lib/sql/80-auth.sql`). Суперпользователь без `set role letopis_owner` — не владелец.
+- Триггеры движка — `when (current_user <> владелец)`; без него (и при записи владельца) — `entity_bd_account` (гасит сессии; `lib/sql/60-write.sql`), `entity_member_owner`, `entity_member_ad` (`lib/sql/80-auth.sql`). Суперпользователь без `set role letopis_owner` — не владелец.
 - Пустая правка (`trg_entity_bu`) возвращает OLD: без версии и сигнала.
 - Блокировки семейства (`family_lock`): писатель — разделяемые всех `family_names` (у класса квартиры с корнем из System — ещё семейство System) и перечитывает `class_row`; ужесточение и удаление класса — исключительная своего `family_name`. `Class` с `parent` — разделяемая семейства родителя. Пройденный шлюз — `family_mark` (HMAC ключом `house_key`) в `letopis.family_locks`, справку клиента не принимает.
 - Класс по имени — как `class_row`: свой класс квартиры, иначе System. Строки, потомки и история класса System — все квартиры, кроме тех, у кого одноимённый свой класс (`class_has_history`, `class_orphan_history`, `trg_entity_ad`; права `class_rows_admit` — потомки только своей квартиры).
