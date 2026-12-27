@@ -26,6 +26,12 @@ export const log = {
     ru: 'redact: ожидается массив имён полей (строк)',
     hint: "передать redact списком имён полей, например ['email', 'phone']",
   },
+  // log.ts, makeLog: logDbDetail — не true и не false
+  'log.bad_db_detail': {
+    code: 'invalid_data',
+    ru: 'logDbDetail {value}: ожидается true или false',
+    hint: 'передать logDbDetail: true (DETAIL и HINT ошибок базы в журнал при пороге debug) или не задавать',
+  },
   // log.ts, errorFields и causeOf: ошибка PostgreSQL в событии — только SQLSTATE и имена объектов схемы; её текст,
   // DETAIL, WHERE и HINT могут нести значения параметров и данных и в журнал не идут (полный текст — у самой ошибки)
   'log.db_error': {
@@ -115,9 +121,11 @@ export const LOG_EVENTS = {
   'maintain': { level: 'info', ru: 'maintain(): обслуживание выполнено или пропущено' },
   // MCP
   'mcp.call': { level: 'info', ru: 'вызов инструмента MCP' },
+  // здоровье
+  'ping': { level: 'debug', ru: 'me.ping(): база ответила, detail.ms — время ответа' },
   // общее
   'warning': { level: 'warn', ru: 'предупреждение letopis' },
-  'error': { level: 'error', ru: 'ошибка операции letopis: код, ключ каталога, подробности, причина; штатный отказ (exists, conflict, target_not_found, нарушения данных и т. п.) — уровень warn; у ошибки PostgreSQL — только SQLSTATE и имена объектов схемы' },
+  'error': { level: 'error', ru: 'ошибка операции letopis: код, ключ каталога, подробности, причина; штатный отказ (exists, conflict, target_not_found, нарушения данных и т. п.) — уровень warn; у ошибки PostgreSQL — только SQLSTATE и имена объектов схемы (DETAIL и HINT — полем db, только с logDbDetail и порогом debug)' },
   'sql': { level: 'debug', ru: 'SQL-запрос: текст без значений параметров, время, число строк' },
 } as const satisfies Record<string, LogEventInfo>;
 

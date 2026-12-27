@@ -166,23 +166,35 @@ return case
 
 -- Новая сессия: 256 случайных бит, в базе — только хэш токена (token_hash). tenant — квартира ключа (у консьержа — System). В
 -- meta — время и способы входа (без них не проверить «недавний вход»), кред, которым вошли. Срок без запросов (ttl) —
--- не больше 30 дней.
+-- не больше 30 дней; у сессии ключа API или пары ключ + секрет — ещё и не позже срока самого ключа (session_end): ttl
+-- входа больше остатка ключа сессию дольше ключа не держит.
 create or replace function @SCHEMA@.new_session(p_account uuid, p_tenant uuid, p_ttl interval, p_meta jsonb) returns text
 language plpgsql volatile security definer
 set search_path = pg_catalog, @SCHEMA@, pg_temp
 as $$
 declare
   tok text := encode(@PGCRYPTO@.gen_random_bytes(32), 'hex');
+  meta jsonb := coalesce(p_meta, '{}'::jsonb);
+  e timestamptz := clock_timestamp() + coalesce(p_ttl, interval '7 days');
 begin
   if p_ttl > interval '30 days' then
     perform @SCHEMA@.lt_fail('sql-access.session_ttl_max', jsonb_build_object('max', '30 days'));
   end if;
+  if meta->'methods' ?| array['APIKEY', 'KEYSECRET'] then
+    e := least(e, @SCHEMA@.session_end(meta));
+  end if;
   insert into @SCHEMA@.secret (account, tenant, kind, material, meta, expires_at)
   values (p_account, coalesce(p_tenant, '@SYSTEM@'::uuid), 'SESSION', @SCHEMA@.token_hash(tok),
-          coalesce(p_meta, '{}'::jsonb) || jsonb_build_object('login_at', clock_timestamp(), 'ttl', coalesce(p_ttl, interval '7 days')::text),
-          clock_timestamp() + coalesce(p_ttl, interval '7 days'));
+          meta || jsonb_build_object('login_at', clock_timestamp(), 'ttl', coalesce(p_ttl, interval '7 days')::text), e);
   return tok;
 end $$;
+
+-- Сессии ключей API и пар ключ + секрет, открытые прежними выпусками, — тоже не позже срока ключа: поправка идёт при
+-- каждом setup() (накат ядра), повторный прогон ничего не меняет. Пока после обновления пакета setup() не запущен,
+-- в доме действуют прежние функции и прежние сроки.
+update @SCHEMA@.secret s set expires_at = @SCHEMA@.session_end(s.meta)
+where s.kind = 'SESSION' and s.deleted_at is null and s.meta->'methods' ?| array['APIKEY', 'KEYSECRET']
+  and (s.expires_at is null or s.expires_at > @SCHEMA@.session_end(s.meta));
 
 -- Вход по ключу API (APIKEY): префикс ищется в ident, ключ сверяется по хэшу (token_hash). Ключ консьержа открывает дом (сессия
 -- без квартиры), ключ жильца — свою квартиру, если он там прописан. Сессия помнит ключ (meta.cred): отзыв ключа гасит

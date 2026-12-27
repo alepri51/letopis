@@ -6,7 +6,7 @@ outline: [2, 2]
 
 # Справочник API
 
-Все методы и функции letopis: сигнатура с типами, что делает, параметры и опции (тип, значение по умолчанию, смысл), что возвращает, какие коды ошибок бросает и где на сайте живой пример. Пунктов — 192, опций — 47.
+Все методы и функции letopis: сигнатура с типами, что делает, параметры и опции (тип, значение по умолчанию, смысл), что возвращает, какие коды ошибок бросает и где на сайте живой пример. Пунктов — 195, опций — 49.
 
 Справочник собран из исходников пакета: сигнатуры и типы — из кода, описания — из комментариев к коду и дополнений сайта. Коды ошибок — в главе [Ошибки](../errors/), объявления типов — на странице [Типы](./types).
 
@@ -26,7 +26,7 @@ outline: [2, 2]
 
 `me` — корень квартиры (тип в коде — `Room`): с него начинаются цепочки (`me.Класс(фильтр)`), остальное — служебные методы и свойства. Жильцу корень дают `db.open(ключ)`, `db.resume(токен)` и `db.accept(token)` — с правами жильца; консьержу — `db.in(квартира)` (полный доступ) и `db.as(аккаунт, квартира)` (права жильца); `db` — консьерж из `connect(pass)`. Транзакция `me.begin()` — такой же корень с цепочками, транзакциями и сырым SQL, но без приглашений, ключей и выписки. Загрузки и обслуживания у корня квартиры нет: загрузка — команда `letopis load` мастер-ключом, обслуживание — `db.maintain()` консьержа или `letopis maintain`.
 
-[me.schema](./db#db-schema) · [me.token](./db#db-token) · [me.tenant](./db#db-tenant) · [me.tenantName](./db#db-tenantname) · [me.account](./db#db-account) · [me.concierge](./db#db-concierge) · [me.registry](./db#db-registry) · [me.deleteTenant()](./db#db-deletetenant) · [me.begin()](./db#db-begin) · [me.commit()](./db#db-commit) · [me.rollback()](./db#db-rollback) · [me.lock()](./db#db-lock) · [me.transaction()](./db#db-transaction) · [me.sql()](./db#db-sql) · [me.batch()](./db#db-batch) · [batch.run()](./db#batch-run) · [batch.discard()](./db#batch-discard) · [batch.size()](./db#batch-size) · [me.entity()](./db#db-entity) · [me.idOf()](./db#db-idof) · [me.refresh()](./db#db-refresh) · [me.flushSignals()](./db#db-flushsignals) · [me.close()](./db#db-close)
+[me.schema](./db#db-schema) · [me.token](./db#db-token) · [me.tenant](./db#db-tenant) · [me.tenantName](./db#db-tenantname) · [me.account](./db#db-account) · [me.concierge](./db#db-concierge) · [me.registry](./db#db-registry) · [me.deleteTenant()](./db#db-deletetenant) · [me.begin()](./db#db-begin) · [me.commit()](./db#db-commit) · [me.rollback()](./db#db-rollback) · [me.lock()](./db#db-lock) · [me.transaction()](./db#db-transaction) · [me.sql()](./db#db-sql) · [me.batch()](./db#db-batch) · [batch.run()](./db#batch-run) · [batch.discard()](./db#batch-discard) · [batch.size()](./db#batch-size) · [me.entity()](./db#db-entity) · [me.idOf()](./db#db-idof) · [me.refresh()](./db#db-refresh) · [me.with()](./db#db-with) · [me.ping()](./db#db-ping) · [me.flushSignals()](./db#db-flushsignals) · [me.close()](./db#db-close)
 
 ## [Вход, приглашения и ключи](./auth)
 
@@ -56,7 +56,7 @@ outline: [2, 2]
 
 `setup()` мастер-ключом строит или достраивает дом и отдаёт пропуск консьержа, `demolish()` сносит дом. `connect(pass, { postman })` подключает консьержа — `db`: квартиры, вход по ключам и кодам, приглашения, обслуживание; письма (ссылки приглашений и коды) доставляет почтальон — функция приложения. В квартиру консьерж входит `db.in()` или `db.as()`. Неизвестную опцию `setup()` и `connect()` отклоняют с `invalid_data` и похожими именами до подключения.
 
-[setup()](./setup#export-setup) · [demolish()](./setup#export-demolish) · [connect()](./setup#export-connect) · [db.schema](./setup#house-schema) · [db.createTenant()](./setup#house-createtenant) · [db.tenants()](./setup#house-tenants) · [db.in()](./setup#house-in) · [db.as()](./setup#house-as) · [db.contactOf()](./setup#house-contactof) · [db.deleteAccount()](./setup#house-deleteaccount) · [db.maintain()](./setup#house-maintain) · [db.close()](./setup#house-close) · [loose()](./setup#export-loose)
+[setup()](./setup#export-setup) · [demolish()](./setup#export-demolish) · [connect()](./setup#export-connect) · [db.schema](./setup#house-schema) · [db.createTenant()](./setup#house-createtenant) · [db.tenants()](./setup#house-tenants) · [db.in()](./setup#house-in) · [db.as()](./setup#house-as) · [db.contactOf()](./setup#house-contactof) · [db.deleteAccount()](./setup#house-deleteaccount) · [db.maintain()](./setup#house-maintain) · [db.ping()](./setup#house-ping) · [db.close()](./setup#house-close) · [loose()](./setup#export-loose)
 
 ## [Модели: letopis/model](./model)
 

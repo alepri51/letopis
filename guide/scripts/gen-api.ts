@@ -610,6 +610,7 @@ const PAGES: Page[] = [
       { title: 'Транзакции и сырой SQL', ids: ['db.begin', 'db.commit', 'db.rollback', 'db.lock', 'db.transaction', 'db.sql'] },
       { title: 'Батч', ids: ['db.batch', 'batch.run', 'batch.discard', 'batch.size'] },
       { title: 'Модель и id', ids: ['db.entity', 'db.idOf', 'db.refresh'] },
+      { title: 'Журнал и здоровье базы', ids: ['db.with', 'db.ping'] },
       { title: 'Сигналы и закрытие', ids: ['db.flushSignals', 'db.close'] },
     ],
   },
@@ -647,7 +648,7 @@ const PAGES: Page[] = [
     intro: '`setup()` мастер-ключом строит или достраивает дом и отдаёт пропуск консьержа, `demolish()` сносит дом. `connect(pass, { postman })` подключает консьержа — `db`: квартиры, вход по ключам и кодам, приглашения, обслуживание; письма (ссылки приглашений и коды) доставляет почтальон — функция приложения. В квартиру консьерж входит `db.in()` или `db.as()`. Неизвестную опцию `setup()` и `connect()` отклоняют с `invalid_data` и похожими именами до подключения.',
     sections: [
       { title: 'Дом', ids: ['export.setup', 'export.demolish'] },
-      { title: 'Консьерж', ids: ['export.connect', 'house.schema', 'house.createTenant', 'house.tenants', 'house.in', 'house.as', 'house.contactOf', 'house.deleteAccount', 'house.maintain', 'house.close'] },
+      { title: 'Консьерж', ids: ['export.connect', 'house.schema', 'house.createTenant', 'house.tenants', 'house.in', 'house.as', 'house.contactOf', 'house.deleteAccount', 'house.maintain', 'house.ping', 'house.close'] },
       { title: 'Строгие типы', intro: '`connect(pass, { models })` с моделями `letopis/model` или `connect<Models>(pass)` с объявлениями `letopis types` дают корни квартир со строгими типами: шаг — только известный класс, переход — по концам, шаг конца — конец записываемого класса. Без моделей корень принимает шагом любое имя (`me.Order()`) и проверяет его во время выполнения. Имя, известное только во время выполнения, — через `loose(me)`.', ids: ['export.loose'] },
     ],
   },

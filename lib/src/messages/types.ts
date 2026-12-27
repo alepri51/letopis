@@ -17,7 +17,7 @@ export type ErrorCode =
   | 'commit_unknown' | 'tx_rolled_back' | 'no_key' | 'no_path' | 'invalid_query' | 'admin_required'
   | 'not_empty' | 'class_not_loadable' | 'bypass_rls'
   | 'user_session_required' | 'confirmation_required' | 'postman_failed' | 'no_postman' | 'tenant_required' | 'timeout'
-  | 'lock_timeout' | 'internal';
+  | 'lock_timeout' | 'unavailable' | 'internal';
 
 /**
  * Запись каталога: код ошибки, шаблон текста (`ru`), `{имя}` в шаблоне — параметр. `hint` — своя подсказка «что делать»;

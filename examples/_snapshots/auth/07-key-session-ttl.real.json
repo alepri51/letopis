@@ -1,0 +1,416 @@
+{
+  "id": "auth/07-key-session-ttl",
+  "initial": {
+    "entity": [],
+    "log": [],
+    "secret": [
+      {
+        "account": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+        "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+        "kind": "INVITE",
+        "ident": "email:anna@romashka.ru",
+        "meta": {
+          "roles": [
+            "owner"
+          ],
+          "status": "used",
+          "contact": {
+            "kind": "email",
+            "address": "anna@romashka.ru"
+          },
+          "attempts": 0
+        },
+        "material": "d0fe542732df21721744f7a62778ea42e314943b28b4b7177c2d4f436c6cc644",
+        "expires_at": "2027-01-03 12:34:50.434074+00",
+        "created_at": "2026-12-27 12:34:50.435153+00",
+        "deleted_at": "2026-12-27 12:34:50.514806+00"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "result": {
+        "сессия ключа API не дольше ключа": true,
+        "сессия пары не дольше ключа": true,
+        "refreshSession 7 дней — не дальше ключа": true,
+        "вход паролем на 7 дней, часов": 168
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [
+        {
+          "account": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "INVITE",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "roles": [
+              "owner"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "anna@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "d0fe542732df21721744f7a62778ea42e314943b28b4b7177c2d4f436c6cc644",
+          "expires_at": "2027-01-03 12:34:50.434074+00",
+          "created_at": "2026-12-27 12:34:50.435153+00",
+          "deleted_at": "2026-12-27 12:34:50.514806+00"
+        },
+        {
+          "account": "4d0dbfa1-643d-54cb-86e9-c5a815acdb9f",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "APIKEY",
+          "ident": "lts_d4194cbd",
+          "meta": {
+            "name": "на минуту"
+          },
+          "material": "0c96d0f9cd6bc239561dc1af7e8303df1189e28a76a4078e48147aa1d8cba73c",
+          "expires_at": "2026-12-27 12:34:55.544335+00",
+          "created_at": "2026-12-27 12:34:50.544335+00",
+          "deleted_at": null
+        },
+        {
+          "account": "4d0dbfa1-643d-54cb-86e9-c5a815acdb9f",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "KEYSECRET",
+          "ident": "ff06b30516dfd713",
+          "meta": {
+            "name": "касса на минуту"
+          },
+          "material": "bb278a9b387417955324e07885d804e5e1749c995302f2290fc19b0be6da41c5",
+          "expires_at": "2026-12-27 12:34:55.54701+00",
+          "created_at": "2026-12-27 12:34:50.54701+00",
+          "deleted_at": null
+        },
+        {
+          "account": "4d0dbfa1-643d-54cb-86e9-c5a815acdb9f",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "68dd2be7-f4e0-4acd-8bf9-bc55dfe27d70",
+            "methods": [
+              "APIKEY"
+            ],
+            "login_at": "2026-12-27T12:34:50.550255+00:00"
+          },
+          "material": "50c78722d61dbf8d5ab49fede2bba460ae1717972fd859c01d73ffa4f1afe2c4",
+          "expires_at": "2026-12-27 12:34:55.544335+00",
+          "created_at": "2026-12-27 12:34:50.55026+00",
+          "deleted_at": null
+        },
+        {
+          "account": "4d0dbfa1-643d-54cb-86e9-c5a815acdb9f",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "d01aea82-2831-4ad7-9c15-c939e1b51c56",
+            "methods": [
+              "KEYSECRET"
+            ],
+            "login_at": "2026-12-27T12:34:50.556224+00:00"
+          },
+          "material": "28a8ef3bfa071261c12537951f9c0835bf0ae1d6fbf37e0078b77f7981116b53",
+          "expires_at": "2026-12-27 12:34:55.54701+00",
+          "created_at": "2026-12-27 12:34:50.556229+00",
+          "deleted_at": null
+        },
+        {
+          "account": "4d0dbfa1-643d-54cb-86e9-c5a815acdb9f",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "959e6c2d-352f-4679-b223-e1b24d59f957",
+            "methods": [
+              "PASSWORD"
+            ],
+            "login_at": "2026-12-27T12:34:50.651207+00:00"
+          },
+          "material": "608d0bae430602f88ba6c0f6af3ab182868c6d6dda3d78f1d062beaf328d898d",
+          "expires_at": "2027-01-03 12:34:50.656743+00",
+          "created_at": "2026-12-27 12:34:50.651212+00",
+          "deleted_at": null
+        }
+      ],
+      "signals": []
+    },
+    {
+      "result": {
+        "чтение: сессия ключа API": "no_session",
+        "чтение: сессия пары": "no_session",
+        "продлить: сессия ключа API": "no_session",
+        "продлить: сессия пары": "no_session",
+        "новый вход ключом API": "auth_failed",
+        "новый вход парой": "auth_failed"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [
+        {
+          "account": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "INVITE",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "roles": [
+              "owner"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "anna@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "d0fe542732df21721744f7a62778ea42e314943b28b4b7177c2d4f436c6cc644",
+          "expires_at": "2027-01-03 12:34:50.434074+00",
+          "created_at": "2026-12-27 12:34:50.435153+00",
+          "deleted_at": "2026-12-27 12:34:50.514806+00"
+        },
+        {
+          "account": "4d0dbfa1-643d-54cb-86e9-c5a815acdb9f",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "APIKEY",
+          "ident": "lts_d4194cbd",
+          "meta": {
+            "name": "на минуту"
+          },
+          "material": "0c96d0f9cd6bc239561dc1af7e8303df1189e28a76a4078e48147aa1d8cba73c",
+          "expires_at": "2026-12-27 12:34:55.544335+00",
+          "created_at": "2026-12-27 12:34:50.544335+00",
+          "deleted_at": null
+        },
+        {
+          "account": "4d0dbfa1-643d-54cb-86e9-c5a815acdb9f",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "KEYSECRET",
+          "ident": "ff06b30516dfd713",
+          "meta": {
+            "name": "касса на минуту"
+          },
+          "material": "bb278a9b387417955324e07885d804e5e1749c995302f2290fc19b0be6da41c5",
+          "expires_at": "2026-12-27 12:34:55.54701+00",
+          "created_at": "2026-12-27 12:34:50.54701+00",
+          "deleted_at": null
+        },
+        {
+          "account": "4d0dbfa1-643d-54cb-86e9-c5a815acdb9f",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "68dd2be7-f4e0-4acd-8bf9-bc55dfe27d70",
+            "methods": [
+              "APIKEY"
+            ],
+            "login_at": "2026-12-27T12:34:50.550255+00:00"
+          },
+          "material": "50c78722d61dbf8d5ab49fede2bba460ae1717972fd859c01d73ffa4f1afe2c4",
+          "expires_at": "2026-12-27 12:34:55.544335+00",
+          "created_at": "2026-12-27 12:34:50.55026+00",
+          "deleted_at": null
+        },
+        {
+          "account": "4d0dbfa1-643d-54cb-86e9-c5a815acdb9f",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "d01aea82-2831-4ad7-9c15-c939e1b51c56",
+            "methods": [
+              "KEYSECRET"
+            ],
+            "login_at": "2026-12-27T12:34:50.556224+00:00"
+          },
+          "material": "28a8ef3bfa071261c12537951f9c0835bf0ae1d6fbf37e0078b77f7981116b53",
+          "expires_at": "2026-12-27 12:34:55.54701+00",
+          "created_at": "2026-12-27 12:34:50.556229+00",
+          "deleted_at": null
+        },
+        {
+          "account": "4d0dbfa1-643d-54cb-86e9-c5a815acdb9f",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "959e6c2d-352f-4679-b223-e1b24d59f957",
+            "methods": [
+              "PASSWORD"
+            ],
+            "login_at": "2026-12-27T12:34:50.651207+00:00"
+          },
+          "material": "608d0bae430602f88ba6c0f6af3ab182868c6d6dda3d78f1d062beaf328d898d",
+          "expires_at": "2027-01-03 12:34:50.656743+00",
+          "created_at": "2026-12-27 12:34:50.651212+00",
+          "deleted_at": null
+        }
+      ],
+      "signals": []
+    },
+    {
+      "result": {
+        "сессия ключа на 365 дней, часов": 168,
+        "чтение после отзыва": "no_session",
+        "вход отозванным ключом": "auth_failed"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [
+        {
+          "account": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "INVITE",
+          "ident": "email:anna@romashka.ru",
+          "meta": {
+            "roles": [
+              "owner"
+            ],
+            "status": "used",
+            "contact": {
+              "kind": "email",
+              "address": "anna@romashka.ru"
+            },
+            "attempts": 0
+          },
+          "material": "d0fe542732df21721744f7a62778ea42e314943b28b4b7177c2d4f436c6cc644",
+          "expires_at": "2027-01-03 12:34:50.434074+00",
+          "created_at": "2026-12-27 12:34:50.435153+00",
+          "deleted_at": "2026-12-27 12:34:50.514806+00"
+        },
+        {
+          "account": "4d0dbfa1-643d-54cb-86e9-c5a815acdb9f",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "APIKEY",
+          "ident": "lts_d4194cbd",
+          "meta": {
+            "name": "на минуту"
+          },
+          "material": "0c96d0f9cd6bc239561dc1af7e8303df1189e28a76a4078e48147aa1d8cba73c",
+          "expires_at": "2026-12-27 12:34:55.544335+00",
+          "created_at": "2026-12-27 12:34:50.544335+00",
+          "deleted_at": null
+        },
+        {
+          "account": "4d0dbfa1-643d-54cb-86e9-c5a815acdb9f",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "KEYSECRET",
+          "ident": "ff06b30516dfd713",
+          "meta": {
+            "name": "касса на минуту"
+          },
+          "material": "bb278a9b387417955324e07885d804e5e1749c995302f2290fc19b0be6da41c5",
+          "expires_at": "2026-12-27 12:34:55.54701+00",
+          "created_at": "2026-12-27 12:34:50.54701+00",
+          "deleted_at": null
+        },
+        {
+          "account": "4d0dbfa1-643d-54cb-86e9-c5a815acdb9f",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "68dd2be7-f4e0-4acd-8bf9-bc55dfe27d70",
+            "methods": [
+              "APIKEY"
+            ],
+            "login_at": "2026-12-27T12:34:50.550255+00:00"
+          },
+          "material": "50c78722d61dbf8d5ab49fede2bba460ae1717972fd859c01d73ffa4f1afe2c4",
+          "expires_at": "2026-12-27 12:34:55.544335+00",
+          "created_at": "2026-12-27 12:34:50.55026+00",
+          "deleted_at": null
+        },
+        {
+          "account": "4d0dbfa1-643d-54cb-86e9-c5a815acdb9f",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "d01aea82-2831-4ad7-9c15-c939e1b51c56",
+            "methods": [
+              "KEYSECRET"
+            ],
+            "login_at": "2026-12-27T12:34:50.556224+00:00"
+          },
+          "material": "28a8ef3bfa071261c12537951f9c0835bf0ae1d6fbf37e0078b77f7981116b53",
+          "expires_at": "2026-12-27 12:34:55.54701+00",
+          "created_at": "2026-12-27 12:34:50.556229+00",
+          "deleted_at": null
+        },
+        {
+          "account": "4d0dbfa1-643d-54cb-86e9-c5a815acdb9f",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "959e6c2d-352f-4679-b223-e1b24d59f957",
+            "methods": [
+              "PASSWORD"
+            ],
+            "login_at": "2026-12-27T12:34:50.651207+00:00"
+          },
+          "material": "608d0bae430602f88ba6c0f6af3ab182868c6d6dda3d78f1d062beaf328d898d",
+          "expires_at": "2027-01-03 12:34:50.656743+00",
+          "created_at": "2026-12-27 12:34:50.651212+00",
+          "deleted_at": null
+        },
+        {
+          "account": "4d0dbfa1-643d-54cb-86e9-c5a815acdb9f",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "APIKEY",
+          "ident": "lts_58f38150",
+          "meta": {
+            "name": "склад"
+          },
+          "material": "f4adfc215a85b745a2374f24abc995daf2e134f24a8e4490d8ab7f2fff8f3c22",
+          "expires_at": "2027-12-27 12:34:56.713179+00",
+          "created_at": "2026-12-27 12:34:56.71318+00",
+          "deleted_at": "2026-12-27 12:34:56.723122+00"
+        },
+        {
+          "account": "4d0dbfa1-643d-54cb-86e9-c5a815acdb9f",
+          "tenant": "6f8900be-a6bf-5876-9b2f-ccf7ba97abe7",
+          "kind": "SESSION",
+          "ident": null,
+          "meta": {
+            "ttl": "7 days",
+            "cred": "b6baa67a-2e74-4c8f-91ab-b49e73e4c726",
+            "methods": [
+              "APIKEY"
+            ],
+            "login_at": "2026-12-27T12:34:56.715211+00:00"
+          },
+          "material": "8162c4f34d69d6b13e7e72002f184490374ddbcf091f84fb9a0f15d3facaf9d6",
+          "expires_at": "2027-01-03 12:34:56.720988+00",
+          "created_at": "2026-12-27 12:34:56.715217+00",
+          "deleted_at": "2026-12-27 12:34:56.723394+00"
+        }
+      ],
+      "signals": [
+        "session:8162c4f34d69d6b1"
+      ]
+    }
+  ],
+  "output": "Шаг 1. Ключ на 5 секунд, вход на 7 дней: сессия — не дольше ключа\n{\n  \"сессия ключа API не дольше ключа\": true,\n  \"сессия пары не дольше ключа\": true,\n  \"refreshSession 7 дней — не дальше ключа\": true,\n  \"вход паролем на 7 дней, часов\": 168\n}\n\nШаг 2. Ключ истёк: сессия погасла, продлить и войти снова нельзя\n{\n  \"чтение: сессия ключа API\": \"no_session\",\n  \"чтение: сессия пары\": \"no_session\",\n  \"продлить: сессия ключа API\": \"no_session\",\n  \"продлить: сессия пары\": \"no_session\",\n  \"новый вход ключом API\": \"auth_failed\",\n  \"новый вход парой\": \"auth_failed\"\n}\n\nШаг 3. Ключ, выданный без ttl, и отзыв\n{\n  \"сессия ключа на 365 дней, часов\": 168,\n  \"чтение после отзыва\": \"no_session\",\n  \"вход отозванным ключом\": \"auth_failed\"\n}",
+  "exitCode": 0
+}

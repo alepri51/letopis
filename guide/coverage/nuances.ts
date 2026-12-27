@@ -529,6 +529,13 @@ const nuances: Nuance[] = [
     source: 'lib/sql/80-auth.sql:session_refresh',
   },
   {
+    id: 'key-session-ends-with-key',
+    topic: 'auth',
+    caught: 'no_session',
+    text: 'Сессия, открытая ключом API или парой ключ + секрет, кончается не позже самого ключа: ttl входа больше остатка срока ключа — сессия всё равно гаснет вместе с ключом, refreshSession за срок ключа её не продлит. Ключ истёк — открытый корень отвечает no_session, новый вход этим ключом — auth_failed.',
+    source: 'lib/sql/20-context.sql:new_session, session_end; lib/sql/80-auth.sql:session_refresh; пример auth/07-key-session-ttl',
+  },
+  {
     id: 'revoked-session-empty',
     topic: 'auth',
     caught: 'no_session',

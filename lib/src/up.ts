@@ -564,7 +564,7 @@ export interface SetupResult {
 const DEMOLISH_OPTIONS = { quiet: true } as const;
 const SETUP_OPTIONS = {
   models: true, seeds: true, pglite: true, signals: true, defaultRule: true, rotate: true, waitTimeoutMs: true, quiet: true,
-  timeouts: true, syncTimeout: true, log: true, logLevel: true, redact: true,
+  timeouts: true, syncTimeout: true, log: true, logLevel: true, redact: true, logDbDetail: true,
 } satisfies Record<keyof SetupOptions, true>;
 const TIMEOUT_FIELDS = { statement: true, lock: true, idleInTransaction: true } as const;
 
@@ -691,7 +691,7 @@ export async function setup(adminDsn: string, name: string, opts: SetupOptions =
   }
   if (!opts.pglite && (typeof adminDsn !== 'string' || !adminDsn)) throw lerr('boot.no_connection');
   // события setup, setup.step, warning, error, sql — в логгер opts.log (или LETOPIS_LOG)
-  const lg = makeLog({ log: opts.log, logLevel: opts.logLevel, redact: opts.redact });
+  const lg = makeLog({ log: opts.log, logLevel: opts.logLevel, redact: opts.redact, logDbDetail: opts.logDbDetail });
   return traced(lg, 'setup', { op: 'setup' }, () => setupCore(adminDsn, schema, role, app, opts, lg), (r) => ({
     detail: {
       schema: r.schema, created: r.created, revision: r.revision, ...(opts.pglite ? { pglite: true } : { dsn: maskDsn(adminDsn) }),
