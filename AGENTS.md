@@ -19,11 +19,11 @@ npm-пакет `letopis` (каталог `lib/`, ESM, Node ≥ 22, TypeScript) �
 | Процесс | Где | Режим | Вход |
 |---|---|---|---|
 | Примеры со снимками | `cd examples && npm run check` (`npm run snapshots` — записать) | каждый `examples/<раздел>/NN-имя.ts` запускается сам, вывод сверяется со снимком `examples/_snapshots/`; база — `ENTITY_DSN`; сайт `guide/` их только читает; unit-тестов нет — правило владельца (CLAUDE.md); устройство — M-EXAMPLES | `examples/run.ts` |
-| Сверка документов | `cd lib && npm run check:docs` | без БД: версия, ссылки и якоря, контракт API, шаг версии, ревизия, структура и раздел «Тесты» README, `ops` (таблицы операторов == `lib/src/ops.ts`; обновить — `npm run ops:tables`), `literals` и `messages` (тексты ошибок — только ключи каталога `lib/src/messages`); полный список — M-RELEASE | `lib/scripts/check-docs.mjs` |
+| Сверка документов | `cd lib && npm run check:docs` | без БД: версия, ссылки и якоря, контракт API, шаг версии, ревизия, нумерация и оглавление README, `ops` (таблицы операторов == `lib/src/ops.ts`; обновить — `npm run ops:tables`), `literals` и `messages` (тексты ошибок — только ключи каталога `lib/src/messages`); полный список — M-RELEASE | `lib/scripts/check-docs.mjs` |
 | Шаг версии | `cd lib && npm run check:semver` (`-- --release` — в release.yml) | контракт API и ревизия движка против тега прошлого выпуска; шаг не меньше нужного (README, «Версии и совместимость»); входит в `check:docs` | `lib/scripts/check-semver.mjs` |
 | Проверка перед выпуском | `cd lib && npm run prerelease` (база — `ENTITY_DSN`) | шаги по очереди: typecheck, check:docs, typecheck сайта и примеров, примеры со снимками, ER, покрытие, сборка сайта, песочница, сборка `lib`, программа памятки (`cheatsheet`), резервная копия (`backup`), сценарии четырёх сервисов, `soak` 15 минут, `check:package` с живым прогоном; первый красный шаг останавливает прогон (`--only=шаг` — повтор, `--skip=шаг` — пропуск); итог — таблица в `checkpoint.md` каталога логов или в файле `--report` | `lib/scripts/prerelease.mjs` |
 | Долгий прогон | `cd lib && npm run soak` (`SOAK_HOURS`, по умолчанию 24; `0.25` — шаг prerelease) | смешанная нагрузка одного процесса: заказ и `inc` суммы магазина одним планом, `inc` счётчиков, читатели, подписки, `maintain()` раз в минуту, консьерж: вход по паролю, коду и токену с выходом `closeAll()`, приглашения, `as()`; заведение и удаление классов; в конце сверка журнала запросом; база — `ENTITY_DSN` (мастер-ключ), дом `m_soak` строится заново; замеры → results/soak.csv, критерии §7.7 → results/soak.md (каталог — `SOAK_OUT`); код 1 — критерий нарушен | `lib/bench/soak.mjs` |
-| Проверка пакета | `cd lib && npm run check:package` | тарбол → чистая папка → импорт экспортов из контракта; живой прогон на `ENTITY_DSN` (`LETOPIS_PKG_LIVE=1` — обязателен) | `lib/scripts/check-package.mjs` |
+| Проверка пакета | `cd lib && npm run check:package` | тарбол → чистая папка → импорт экспортов из контракта; живой прогон на `ENTITY_DSN` (без переменной — если база отвечает; `LETOPIS_PKG_LIVE=1` — обязателен, `0` — без него) | `lib/scripts/check-package.mjs` |
 | GitHub Actions | `.github/workflows/` | ci — push в dev и PR в dev и main: `test` (typecheck, `npm audit --include=dev`, check:docs с check:semver, check:package без живого прогона), `guide` (сайт: typecheck, ER, покрытие, генераторы, термины), `live` (`prerelease --skip=soak` на PostgreSQL 18); Node — из `.nvmrc`; tag — push в main; release — published (check:semver, npm, dist-tag `next` для версий с дефисом, проверка пакета из реестра) | `docs/atlas/F-RELEASE.md` |
 
 ## Модули
@@ -55,7 +55,7 @@ npm-пакет `letopis` (каталог `lib/`, ESM, Node ≥ 22, TypeScript) �
 - удаление аккаунта — не глагол цепочки (`purge()` нет): консьерж `db.deleteAccount(account)`, жилец `me.deleteAccount()` (`lib/sql/80-auth.sql:account_delete`); удаление квартиры — `me.deleteTenant()`.
 - `account` — аккаунт жильца, один на весь дом; квартира (`tenant`) — где он сейчас работает; переход в другую квартиру — новый вход (`House.open`, `House.in`/`as` у консьержа), шага цепочки `.account()` нет — это имя ищется среди классов и ролей.
 - `connect` — в пакете только `connect(pass)` консьержа (`lib/src/house.ts:connect`); прежнее подключение по строке и ключу — внутреннее `lib/src/core.ts:openDb`.
-- `LOCK`, замок — строки-замки `secret` вида `LOCK` (семейство класса, `maintain`: `lib/sql/60-write.sql:lock_row`, `:lock_try`); `lock()` цепочки — пользовательская advisory-блокировка.
+- `LOCK`, замок — строки-замки `secret` вида `LOCK` (семейство класса, `maintain`: `lib/sql/60-write.sql:lock_row`, `:lock_try`); `lock()` у `me` и транзакции `me.begin()` (не шаг цепочки) — пользовательская advisory-блокировка.
 - `cache` — кэш результатов: `.cache()` в цепочке, `connect(pass, { cache })` (опция подключения), `me.cache` — у корня квартиры (`lib/src/core.ts:DbCore`; у консьержа `House` поля `cache` нет), свойство класса `cache { ttl }`; `meta` — свободные метаданные класса и связи в реестре, база их не толкует.
 
 ## Общие файлы
@@ -66,7 +66,7 @@ npm-пакет `letopis` (каталог `lib/`, ESM, Node ≥ 22, TypeScript) �
 ## Сквозные правила
 - Деплой (CLAUDE.md): пуш только в dev → PR dev→main → merge → тег (tag.yml) → публикация Release → npm. Выпуск — только по команде владельца.
 - Утверждения о поведении — только по коду; история решений — `lib/CHANGELOG.md`, оценка готовности 4.0 — `reports/ASSESSMENT.md`, старые планы `reports/PLAN-LETOPIS-*.md` — история.
-- Новое поведение и исправленная ошибка — примером со снимком в том же PR; существующий снимок меняется только с согласия владельца и отдельным PR (M-EXAMPLES).
+- Новое поведение и исправленная ошибка — в том же PR программой, которая без правки падает (пример со снимком, шаг сценария сервиса или блок памятки); существующий снимок меняется только с согласия владельца и отдельным PR (M-EXAMPLES).
 - Атлас (карточки, трассы, этот файл) обновляет только скилл `atlas-sync` по команде владельца. В одном коммите с кодом — контракт API (`cd lib && npm run api:contract`), если изменились экспорты, методы или тексты ошибок; связность ловит `cd lib && npm run check:docs`.
 - Документация пакета — `lib/README.md`, `lib/AGENT-CHEATSHEET.md`, `lib/llms.txt`, только на русском и только о нынешней версии: прошлые версии и совместимость с ними не описываются (история — `lib/CHANGELOG.md`).
 

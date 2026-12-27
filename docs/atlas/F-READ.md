@@ -12,7 +12,7 @@
 5. [N] `lib/src/sql.ts:stepClasses` — класс (роль — её цели) и потомки, если не `exact()`.
 6. [N] `lib/src/sql.ts:compileFilter` — id → первичный ключ (не uuid — `invalid_query` до запроса); скаляры → вложение `data @> $` (поиск по GIN и перепроверка); роли → `ends @> $` и `role_has`; операторы и `or` — только перепроверка под RLS; поле с разным типом в семействе — приведение через `pg_input_is_valid` (неприводимое — null); поле `undefined` — условие снято с предупреждением; поле вне описаний классов шага — `invalid_query` (`checkField`).
 7. [N] `lib/src/sql.ts:buildRead#«if (i === 0)»` — старт: класс — индекс (class, tenant) под RLS; вложение или концы — `find_ids()`, строки по первичному ключу; asOf — `find_ids(…, момент)`, строки журнала по (id, rev); `withDeleted()` шага (и `versions()` по id) — ещё надгробия.
-8. [N] `lib/src/sql.ts:resolveHop` — роль своим концом; иначе концами обоих семейств: своё семейство — назад к детям, хаб → связь — назад, иначе вперёд.
+8. [N] `lib/src/sql.ts:resolveHop` — роль своим концом; иначе концами обоих семейств: предпочтительно: своё семейство — назад к детям, хаб → связь — назад, иначе вперёд; переходов нет — другое направление.
 9. [N] `lib/src/sql.ts:buildRead#«hop.dir === 'forward'»` — вперёд: пары из `role_ids(links, роли)` строк предыдущего узла (asOf — версии этих id через `find_ids`); назад: `find_hop()` по развёрнутому списку id; `deep()` — `find_deep()` (по узлам уровень за уровнем, найденные пары — набор jsonb, глубина ≤ 1000). Момент asOf уходит в find_* параметром.
 10. [P] `lib/sql/70-read.sql:find_hop` — функция владельца без RLS: текущее состояние — проба `entity_ends` на каждый id (`lateral … offset 0`), затем класс, `row_visible()` (то же, что политики), data, роли.
 11. [P] `lib/sql/70-read.sql:log_refs_at` — срез журнала: версии, ссылавшиеся на id, по GIN `log_ends` (`lib/sql/10-core.sql`, `link_ids(links)`), затем последняя версия каждого кандидата не позже момента по `log_id_rev`; класс и ссылку проверяет она. Ею пользуются `find_hop` (asOf, withDeleted), `find_deep` (asOf, уровень за уровнем) и `find_ids` с концами — без перебора всех версий класса.
@@ -21,7 +21,7 @@
 
 ## Исполнение
 14. [N] `lib/src/chain.ts:exec` — с кэшем (`cacheTtl`) — F-WATCH «Кэш результатов»; иначе `ctx.exec.run(…, { read: true })`.
-15. [P] `lib/src/tx.ts:runTx` — транзакция `read committed`: `begin`, `set_config` (токен, пропуск прав, UTC; у корня жильца — ещё `session_required()`) и запрос (`prepare: true`) одним конвейером; чтение фиксируется без опроса `letopis.changed`; 40P01/40001 — до 3 повторов. В `me.begin()` — `ExplicitTx.run`, без повторов. `onQuery {mode, classes, ms, rows, slow}`.
+15. [P] `lib/src/tx.ts:runTx` — транзакция `read committed`: `begin`, `set_config` (токен, пропуск прав, UTC; у корня жильца — ещё `session_required()`) и запрос (`prepare: true`) одним конвейером; чтение фиксируется без опроса `letopis.changed`; 40P01/40001 — до 3 повторов. В `me.begin()` — `ExplicitTx.run`, без повторов. После запроса `report` цепочки (`lib/src/chain.ts`) зовёт `onQuery {mode, classes, ms, rows, slow}`.
 16. [N] `lib/src/sql.ts:toRow` — `op = 'delete'` → `$deleted`, глубина → `$depth`, пустые `agent/reason` без ключа.
 
 Состояние: БД не меняется.
