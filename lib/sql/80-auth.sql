@@ -1721,6 +1721,10 @@ begin
            + least(coalesce(p_ttl, interval '7 days'), coalesce((s.meta->>'ttl')::interval, interval '7 days'))),
            @SCHEMA@.session_end(s.meta))
   where s.id = c.session returning s.expires_at into e;
+  -- предел уже позади (у сессии ключа — ключ истёк): отказ, а не срок из прошлого
+  if e is null or e <= clock_timestamp() then
+    perform @SCHEMA@.lt_fail('sql-access.no_session');
+  end if;
   return e;
 end $$;
 
