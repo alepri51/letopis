@@ -1712,6 +1712,7 @@ as $$
 declare
   c record;
   e timestamptz;
+  k boolean;
 begin
   select * into c from @SCHEMA@.ctx();
   perform @SCHEMA@.auth_session_required(c.account);
@@ -1720,7 +1721,11 @@ begin
      set expires_at = least(greatest(s.expires_at, clock_timestamp()
            + least(coalesce(p_ttl, interval '7 days'), coalesce((s.meta->>'ttl')::interval, interval '7 days'))),
            @SCHEMA@.session_end(s.meta))
-  where s.id = c.session returning s.expires_at into e;
+  where s.id = c.session returning s.expires_at, s.meta->'methods' ?| array['APIKEY', 'KEYSECRET'] into e, k;
+  -- ключ сессии уже истёк: отказ, а не срок из прошлого (у прочих сессий за пределом 30 дней — прежний ответ)
+  if k and (e is null or e <= clock_timestamp()) then
+    perform @SCHEMA@.lt_fail('sql-access.no_session');
+  end if;
   return e;
 end $$;
 
