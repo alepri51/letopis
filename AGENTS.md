@@ -56,7 +56,7 @@ npm-пакет `letopis` (каталог `lib/`, ESM, Node ≥ 22, TypeScript) �
 - `account` — аккаунт жильца, один на весь дом; квартира (`tenant`) — где он сейчас работает; переход в другую квартиру — новый вход (`House.open`, `House.in`/`as` у консьержа), шага цепочки `.account()` нет — это имя ищется среди классов и ролей.
 - `connect` — в пакете только `connect(pass)` консьержа (`lib/src/house.ts:connect`); прежнее подключение по строке и ключу — внутреннее `lib/src/core.ts:openDb`.
 - `LOCK`, замок — строки-замки `secret` вида `LOCK` (семейство класса, `maintain`: `lib/sql/60-write.sql:lock_row`, `:lock_try`); `lock()` цепочки — пользовательская advisory-блокировка.
-- `cache` — кэш результатов: `.cache()` в цепочке, `connect({ cache })`, `db.cache`, свойство класса `cache { ttl }`; `meta` — свободные метаданные класса и связи в реестре, база их не толкует.
+- `cache` — кэш результатов: `.cache()` в цепочке, `connect(pass, { cache })` (опция подключения), `me.cache` — у корня квартиры (`lib/src/core.ts:DbCore`; у консьержа `House` поля `cache` нет), свойство класса `cache { ttl }`; `meta` — свободные метаданные класса и связи в реестре, база их не толкует.
 
 ## Общие файлы
 - `lib/src/types.ts` — общие типы, списки методов цепочки, корня и батча (`CHAIN_METHODS`, `DB_METHODS`, `BATCH_METHODS`), `DDL_REVISION`; правит один исполнитель.
