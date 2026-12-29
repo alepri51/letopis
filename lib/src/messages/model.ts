@@ -322,7 +322,6 @@ export const model = {
     code: 'invalid_query',
     ru: 'лишний аргумент {arg}; см. letopis --help',
   },
-  // cli.ts, letopis demolish: снос необратим — имя дома ещё раз флагом --confirm
   // export.ts, exportTenant: схемы нет в базе
   'model.export_no_house': {
     code: 'target_not_found',
@@ -334,6 +333,7 @@ export const model = {
     ru: 'дом {schema} ревизии движка {rev}: выгрузка читает дома ревизий {known}',
     hint: 'выгрузите дом пакетом той версии letopis, которая его построила, или обновите пакет',
   },
+  // cli.ts, letopis demolish: снос необратим — имя дома ещё раз флагом --confirm
   'model.cli_demolish_confirm': {
     code: 'invalid_query',
     ru: 'снос дома {house} удаляет все его данные без возврата: повторите имя дома флагом --confirm {house}',

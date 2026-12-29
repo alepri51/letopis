@@ -68,6 +68,7 @@
 13. [Массовая загрузка](#13-массовая-загрузка) — `letopis load`
 14. [Установка и эксплуатация дома](#14-установка-и-эксплуатация-дома) — `setup()`, [модули](#модули-что-ставить),
     [чистый SQL](#дом-из-чистого-sql-setupsql), [клиент без консьержа](#клиент-без-консьержа-connectroom),
+    [сервис на доме без входа](#сервис-на-доме-без-входа-от-пустой-базы-до-программы),
     [пропуск](#консьерж-и-пропуск),
     [PGlite](#разработка-без-postgresql-pglite), [обслуживание](#обслуживание-maintain),
     [командная строка](#командная-строка), [логирование](#логирование)
@@ -3107,7 +3108,7 @@ lost }`), `warnings` (предупреждения; без `quiet` они печ
 
 | Нужно | Что ставить |
 |---|---|
-| Данные из SQL или из своей программы по ключам API; людей заводит служба | `setup(…, { auth: false })` или `letopis setup --no-auth` — только база |
+| Данные из SQL или из своей программы по ключам API; людей заводит служба | `setup(…, { auth: false })` или `letopis setup --no-auth` — только база; путь от пустой базы до программы — [«Сервис на доме без входа»](#сервис-на-доме-без-входа-от-пустой-базы-до-программы) |
 | То же без Node на сервере базы | SQL-файл `setupSql(имя, { auth: false })` или `letopis sql --no-auth` и `psql` ([ниже](#дом-из-чистого-sql-setupsql)) |
 | Люди входят паролем или кодом, их зовут приглашениями | `setup()` без опции — база и вход |
 
@@ -3230,22 +3231,30 @@ await db.revokeKey(robot, keys.find((k) => k.meta.name === 'основной')!.
 Шаги 1–4 — у администратора или в CI, с мастер-ключом:
 
 ```sh
-npx letopis setup --dsn "$ADMIN_DSN" --schema shop --no-auth        # JSON { …, pass }: pass — пропуск консьержа, секрет
+# пропуск консьержа — секрет: из ответа setup (JSON { …, pass }) берём только pass, на экран его не выводим
+export LETOPIS_PASS=$(npx letopis setup --dsn "$ADMIN_DSN" --schema shop --no-auth | node -e \
+  'let s = ""; process.stdin.on("data", (d) => s += d).on("end", () => process.stdout.write(JSON.parse(s).pass))')
 npx letopis sync ./models.mjs --dsn "$ADMIN_DSN" --schema shop --apply
 npx letopis tenant create Склад --dsn "$ADMIN_DSN" --schema shop --if-missing
-psql "$ADMIN_DSN" -c "create role app_shop login password 'ПАРОЛЬ'" -c 'grant letopis_a_shop to app_shop'
+psql "$ADMIN_DSN" -c 'create role app_shop login' -c 'grant letopis_a_shop to app_shop'
+# пароль пользователя программы — не в тексте команды: в CI из секрета APP_PASSWORD через стандартный ввод
+printf "alter role app_shop password '%s';\n" "$APP_PASSWORD" | psql "$ADMIN_DSN" -q
 ```
 
 Повторный `setup` отдаёт тот же пропуск, `sync` без изменений модели ничего не меняет, `tenant create --if-missing`
 отвечает кодом 0. Пользователь `app_shop` — пользователь PostgreSQL программы: служебная роль дома
 `letopis_a_<имя>` даёт ему только вход ключом и цепочки под RLS, мастер-ключ программе не нужен. Создавать
-пользователя повторно не надо: `create role` второй раз ответит «уже есть».
+пользователя повторно не надо: `create role` второй раз ответит «уже есть». Пароль не стоит в тексте команды: `printf`
+— встроенная команда оболочки, и пароль уходит в `psql` стандартным вводом, а не аргументом, который видно в списке
+процессов. Вручную — `\password app_shop` в `psql`: он спросит пароль и пошлёт серверу только его хэш. `demolish`
+сносит роли дома, а пользователя программы — нет: после сноса удалите его сами (`drop role app_shop`).
 
 Шаг 5 — маленькая программа службы с пропуском консьержа. Аккаунт, прописку и ключ она заводит, только если их ещё нет,
 поэтому её можно запускать при каждом старте сервиса (`start.ts`):
 
 <!-- проверено: два запуска подряд на PostgreSQL 18, второй ничего не создаёт -->
 ```ts
+import { writeFileSync } from 'node:fs'
 import { connect } from 'letopis'
 
 const TENANT = 'Склад', ROBOT = 'Робот склада', KEY_NAME = 'основной'
@@ -3260,13 +3269,15 @@ if (!robot) {
 }
 if (!(await db.keysOf(robot)).some((k) => k.meta.name === KEY_NAME)) {
   const { key } = await db.issueKey(robot, TENANT, { name: KEY_NAME, ttl: '90 days' })
-  console.log('новый ключ робота — сохраните в хранилище секретов:', key)   // показывается один раз
+  writeFileSync('robot.key', key, { mode: 0o600 })               // ключ показывается один раз: не в консоль и журнал
+  console.log('новый ключ робота записан в robot.key — перенесите его в хранилище секретов')
 } else console.log('всё уже есть: квартира, робот и его ключ')
 await db.close()
 ```
 
-Первый запуск печатает ключ, второй — «всё уже есть». Ключ показывается один раз: положите его в хранилище секретов
-сервиса. Потеряли — отзовите старый (`db.revokeKey`) и запустите программу снова, она выпустит новый. Роль `owner` даёт
+Первый запуск записывает ключ в файл `robot.key` с правами только владельца, второй — «всё уже есть». Ключ
+показывается один раз: перенесите его в хранилище секретов сервиса и удалите файл; в консоль и журнал CI он не
+попадает. Потеряли — отзовите старый (`db.revokeKey`) и запустите программу снова, она выпустит новый. Роль `owner` даёт
 роботу всё в его квартире; узкие права — правилами ([«Права»](#11-права)).
 
 Сама программа входит своим пользователем и ключом:
@@ -3279,7 +3290,7 @@ console.log(me.tenantName, await me.Item().count())   // Склад 0
 await me.close()
 ```
 
-`ROBOT_DSN` — `postgres://app_shop:ПАРОЛЬ@адрес:5432/letopis`. Пропуск консьержа в `ROBOT_DSN` не годится — отказ
+`ROBOT_DSN` — `postgres://app_shop:<пароль APP_PASSWORD>@адрес:5432/letopis`, `ROBOT_KEY` — ключ из `robot.key`. Пропуск консьержа в `ROBOT_DSN` не годится — отказ
 `invalid_data` (`api.connect_dsn_is_pass`). То же без Node — функциями базы из SQL ([«Дом из чистого SQL»](#дом-из-чистого-sql-setupsql)).
 
 ### Консьерж и пропуск
@@ -4087,7 +4098,7 @@ await client.close()
 | `letopis/client` | `connectRoom`, `or`, `loose`, операторы фильтров, `inc`, `isInc`, `cursorOf`, `uuidv5`, `v5Name`, `v5Id`, `idOf`, `LetopisError`, `ValidationError`; типы `RoomConnectOptions`, `Db`, `TypedDb`, `Chain`, `Row`, `Filter` и другие ([«Клиент без консьержа»](#клиент-без-консьержа-connectroom)) |
 | `letopis/model` | `hub`, `link`, `one`, `many`, `End`, типы `Infer`, `InferLinks`, `Model`, `ClassDef`, `ClassMeta`; `normalizeSchema`, `translatePattern`, тип `JsonSchema` |
 | `letopis/mcp` | `createMcpServer(me, опции)` — сервер MCP SDK с инструментами letopis на корне квартиры жильца; тип `McpOptions`: `write` — инструмент `letopis_write` (по умолчанию его нет), `maxRows` — строк в ответе (100, от 1 до 10 000), `maxBytes` — байт в ответе (50 000, от 1 000 до 50 000 000); `timeoutMs` — предел оператора одного вызова инструмента (10 000 мс, от 100 до 300 000), ожидание блокировки — половина его; `allowAclWrite` — `letopis_write` пишет и классы прав (по умолчанию — `acl_denied`); значение вне пределов — `invalid_data`. Нужен пакет `@modelcontextprotocol/server` ([раздел 15](#15-агенты-и-mcp)) |
-| CLI `letopis` | `setup`, `demolish`, `sync`, `types`, `load`, `maintain` — с мастер-ключом (`--dsn`, `--schema`), `mcp` — с пропуском и ключом жильца; `sql` — без подключения ([«Командная строка»](#командная-строка)); у всех — `--log[=уровень]` ([«Логирование»](#логирование)) |
+| CLI `letopis` | `setup`, `demolish`, `sync`, `types`, `tenant`, `load`, `export`, `maintain` — с мастер-ключом (`--dsn`, `--schema`), `mcp` — с пропуском и ключом жильца; `sql` — без подключения ([«Командная строка»](#командная-строка)); у всех — `--log[=уровень]` ([«Логирование»](#логирование)) |
 
 ### Дом: `setup`, `demolish`, `connect`
 
