@@ -288,7 +288,7 @@ declare
   b int := least(greatest(coalesce(p_batch, 5000), 1), 1000000);
   fam text := '@SCHEMA_NAME@:family:';
   -- момент уборки — значением, а не clock_timestamp() в условии: с изменчивой функцией в условии планировщик не берёт
-  -- индекс secret_sweep и перебирает всю таблицу
+  -- индексы secret_sweep_session и secret_sweep_code и перебирает всю таблицу
   n timestamptz := clock_timestamp();
 begin
   if not @SCHEMA@.letopis_allowed('letopis.maintain') then
@@ -301,8 +301,8 @@ begin
   end if;
   with d as (delete from @SCHEMA@.secret x
              where x.ctid = any (array(select y.ctid from @SCHEMA@.secret y
-                                       -- то же, что «погашена или истекла», в форме индекса secret_sweep (10-core.sql)
-                                       where y.kind = 'SESSION'
+                                       -- то же, что «погашена или истекла», в форме индекса secret_sweep_session (10-core.sql)
+                                       where y.kind = 'SESSION' and (y.deleted_at is not null or y.expires_at < 'infinity')
                                          and (case when y.deleted_at is not null then '-infinity'::timestamptz else y.expires_at end) <= n
                                        limit b for update skip locked))
              returning 1)
@@ -313,15 +313,25 @@ begin
   -- одноразовые коды (OTP — вход, OTP_CONTACT — смена контакта; шаблон вида общий): использованные, заменённые,
   -- исчерпавшие попытки (deleted_at) и истёкшие. Приглашения (INVITE) — только истёкшие: погашенное до срока хранит
   -- свой статус для того, у кого ссылка (invite_view)
+  -- коды и приглашения — двумя запросами: условие «или» планировщик не сводит к частичному индексу и читает всю таблицу
   with d as (delete from @SCHEMA@.secret x
              where x.ctid = any (array(select y.ctid from @SCHEMA@.secret y
-                                       -- диапазон вида OTP… перед шаблоном — чтобы шёл индекс secret_sweep
-                                       where (y.kind >= 'OTP' and y.kind < 'OTQ' and y.kind ~ '^OTP(_[A-Z0-9]{1,27})?$'
-                                              and (case when y.deleted_at is not null then '-infinity'::timestamptz else y.expires_at end) <= n)
-                                          or (y.kind = 'INVITE' and y.expires_at <= n)
+                                       -- диапазон вида OTP… перед шаблоном — чтобы шёл частичный индекс secret_sweep_code
+                                       where y.kind >= 'OTP' and y.kind < 'OTQ' and y.kind ~ '^OTP(_[A-Z0-9]{1,27})?$'
+                                         and (y.deleted_at is not null or y.expires_at < 'infinity')
+                                         and (case when y.deleted_at is not null then '-infinity'::timestamptz else y.expires_at end) <= n
                                        limit b for update skip locked))
              returning 1)
   select count(*)::int into o from d;
+  if o < b then
+    with d as (delete from @SCHEMA@.secret x
+               where x.ctid = any (array(select y.ctid from @SCHEMA@.secret y
+                                         -- приглашений немного: их частичный индекс secret_invite
+                                         where y.kind = 'INVITE' and y.expires_at <= n
+                                         limit b - o for update skip locked))
+               returning 1)
+    select o + count(*)::int into o from d;
+  end if;
   if o >= b then
     return jsonb_build_object('sessions', s, 'codes', o, 'deleted', s + o, 'queue', pg_notification_queue_usage(), 'more', true);
   end if;

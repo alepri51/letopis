@@ -109,11 +109,21 @@ create index if not exists secret_account on @SCHEMA@.secret (account, tenant);
 -- креды и сессии квартиры: удаление квартиры и выписка
 create index if not exists secret_tenant on @SCHEMA@.secret (tenant);
 -- уборка maintain() (90-time.sql): истёкшие и погашенные сессии и коды — по сроку уборки (погашенная строка —
--- -infinity, иначе expires_at), затем по виду. Без него порция перебирала всю таблицу: 10⁶ живых сессий и 10⁶ живых
--- кодов — 5,5 с на порцию (#51). Срок — первым: индекс с видом первым подходил и поиску сессии по токену (ctx(),
--- kind = 'SESSION'), и без свежей статистики планировщик брал его вместо secret_material — перебор всех сессий
-create index if not exists secret_sweep on @SCHEMA@.secret
-  ((case when deleted_at is not null then '-infinity'::timestamptz else expires_at end), kind);
+-- -infinity, иначе expires_at). Без них порция перебирала всю таблицу: 10⁶ живых сессий и 10⁶ живых кодов — 5,5 с на
+-- порцию (#51). Два частичных индекса, а не один общий: со сроком первым уборка кодов просматривала в общем индексе
+-- все истёкшие сессии. Условие «погашена или срок конечен» — для поиска строки по токену или коду (ctx(), вход):
+-- его условия (deleted_at is null, expires_at > now()) условия индекса не доказывают, и без свежей статистики
+-- планировщик не возьмёт индекс уборки вместо secret_material, перебирая все сессии. Уборка пишет это условие дословно
+drop index if exists @SCHEMA@.secret_sweep;
+create index if not exists secret_sweep_session on @SCHEMA@.secret
+  ((case when deleted_at is not null then '-infinity'::timestamptz else expires_at end))
+  where kind = 'SESSION' and (deleted_at is not null or expires_at < 'infinity');
+create index if not exists secret_sweep_code on @SCHEMA@.secret
+  ((case when deleted_at is not null then '-infinity'::timestamptz else expires_at end))
+  where kind >= 'OTP' and kind < 'OTQ' and (deleted_at is not null or expires_at < 'infinity');
+-- строки-замки (kind = 'LOCK'): их уборка в maintain() — замки семейств без корня и истёкшие замки входа. Без индекса
+-- обе выборки перебирали всю таблицу секретов: 2·10⁶ сессий и кодов — 0,3 с на порцию даже при пустой очереди (#51)
+create index if not exists secret_lock on @SCHEMA@.secret (account) where kind = 'LOCK';
 
 alter table @SCHEMA@.entity owner to @OWNER@;
 alter table @SCHEMA@.log owner to @OWNER@;
