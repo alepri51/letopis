@@ -1,0 +1,82 @@
+{
+  "id": "install/15-rerun-and-errors",
+  "initial": {
+    "entity": [],
+    "log": [],
+    "secret": []
+  },
+  "steps": [
+    {
+      "result": {
+        "первый запуск: ключ": true,
+        "второй запуск: ключ": null,
+        "второй запуск: сообщение": "ключ службы дома v2.g_install_15_rerun_and_errors уже выдан и действует — новый не выпущен (concierge_key пуст); новый ключ с отзывом прежних — letopis sql --rotate-key",
+        "ключей службы после второго": 1,
+        "с rotateKey: новый ключ": true,
+        "ключей службы после rotateKey": 1,
+        "старый ключ": "не вошёл",
+        "новый ключ": "вошёл"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "не прописан": "target_not_found (sql-access.account_not_member): аккаунт не прописан в этой квартире: ключ выдаётся только жильцу квартиры",
+        "после прописки": "выдан"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "member"
+      ]
+    },
+    {
+      "result": {
+        "квартира": "Склад",
+        "аккаунт — id": true,
+        "ключей": 1,
+        "invite": "invalid_query (api.client_room_only)"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "session:fdad0d1840701e6c"
+      ]
+    },
+    {
+      "result": {
+        "пропуск вместо dsn": "invalid_data (api.connect_dsn_is_pass): dsn — это пропуск консьержа, а не строка подключения: пропуск передают в connect(пропуск)"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "дом снесён": true
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    }
+  ],
+  "output": "Шаг 1. Повторный запуск файла: ключ не копится\n{\n  \"первый запуск: ключ\": true,\n  \"второй запуск: ключ\": null,\n  \"второй запуск: сообщение\": \"ключ службы дома v2.example_install_15_rerun_and_errors уже выдан и действует — новый не выпущен (concierge_key пуст); новый ключ с отзывом прежних — letopis sql --rotate-key\",\n  \"ключей службы после второго\": 1,\n  \"с rotateKey: новый ключ\": true,\n  \"ключей службы после rotateKey\": 1,\n  \"старый ключ\": \"не вошёл\",\n  \"новый ключ\": \"вошёл\"\n}\n\nШаг 2. Ключ непрописанному: «не прописан», а не «не найден»\n{\n  \"не прописан\": \"target_not_found (sql-access.account_not_member): аккаунт не прописан в этой квартире: ключ выдаётся только жильцу квартиры\",\n  \"после прописки\": \"выдан\"\n}\n\nШаг 3. Подключение по ключу: квартира, аккаунт, ключи\n{\n  \"квартира\": \"Склад\",\n  \"аккаунт — id\": true,\n  \"ключей\": 1,\n  \"invite\": \"invalid_query (api.client_room_only)\"\n}\n\nШаг 4. Пропуск вместо строки подключения\n{\n  \"пропуск вместо dsn\": \"invalid_data (api.connect_dsn_is_pass): dsn — это пропуск консьержа, а не строка подключения: пропуск передают в connect(пропуск)\"\n}\n\nШаг 5. Уборка\n{\n  \"дом снесён\": true\n}",
+  "exitCode": 0
+}

@@ -67,6 +67,7 @@
         "v5Name"
       ],
       "types": [
+        "AccountKeyInfo",
         "AclApi",
         "AclCandidate",
         "AclDataDecision",
@@ -181,6 +182,7 @@
         "totpCode"
       ],
       "types": [
+        "AccountKeyInfo",
         "Contact",
         "ContactAddress",
         "House",
@@ -377,18 +379,23 @@
   ],
   "house": [
     "accept",
+    "addMember",
     "as",
     "close",
     "contactOf",
+    "createAccount",
     "createTenant",
     "deleteAccount",
     "in",
     "invitation",
+    "issueKey",
+    "keysOf",
     "maintain",
     "open",
     "ping",
     "requestCode",
     "resume",
+    "revokeKey",
     "schema",
     "tenants",
     "tenantsOf"

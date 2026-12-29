@@ -65,6 +65,7 @@ const ACCEPT_OPTIONS = { password: true, name: true, ttl: true } as const;
 const INVITE_OPTIONS = { ttl: true } as const;
 const CODE_OPTIONS = { ttl: true, digits: true, maxAttempts: true } as const;
 const REFRESH_OPTIONS = { ttl: true } as const;
+const ISSUE_KEY_OPTIONS = { name: true, ttl: true } as const;
 
 /**
  * Ключ жильца: контакт и пароль (+TOTP; tenant — проверка: пароль должен открывать именно эту квартиру, иначе отказ как у
@@ -79,6 +80,8 @@ export type Key =
   | { external: { kind: string; identifier: string }; totp?: string; ttl?: string | number };
 
 export interface KeyInfo { id: string; kind: string; ident: string | null; enabled: boolean; meta: Record<string, unknown>; createdAt: string; expiresAt: string | null }
+/** Ключ аккаунта глазами службы (`db.keysOf`): ключ API или пара ключ + секрет, без секретного материала. */
+export interface AccountKeyInfo { id: string; kind: 'APIKEY' | 'KEYSECRET'; ident: string; tenant: string | null; meta: Record<string, unknown>; createdAt: string; expiresAt: string | null }
 
 /** Ключи жильца — только в квартире, куда он вошёл, и только сам (после недавнего интерактивного входа). */
 export interface KeysApi {
@@ -198,6 +201,28 @@ export interface House<M extends readonly AnyModelLike[] = readonly AnyModelLike
    * Ответ: аккаунт, сколько прописок снято, сколько строк перешло квартирам.
    */
   deleteAccount(account: string): Promise<{ account: string; memberships: number; owned: number }>;
+  /**
+   * Завести человека (аккаунт вида person) без контакта и пароля — так дом без модуля входа заводит людей и программы.
+   * Ответ — id аккаунта; прописать его в квартиру — `db.addMember`, выдать ключ — `db.issueKey`. Имя — от 1 до 200 знаков.
+   */
+  createAccount(name: string): Promise<string>;
+  /**
+   * Прописать существующий аккаунт в квартиру (имя или id) с ролями, без приглашения. Уже прописан — already_member;
+   * аккаунта нет или он отключён — target_not_found.
+   */
+  addMember(account: string, tenant: string, roles?: string[]): Promise<{ id: string; account: string; tenant: string; roles: string[] }>;
+  /**
+   * Выдать аккаунту ключ API в квартире (имя или id), где он прописан: `{ key, id }`, ключ показывается один раз, в базе —
+   * только его хэш. Срок — `ttl` (по умолчанию 365 дней). Войти по ключу — `connectRoom({ dsn, schema, apiKey })`.
+   */
+  issueKey(account: string, tenant: string, opts?: { name?: string; ttl?: string | number }): Promise<{ key: string; id: string }>;
+  /** Действующие ключи аккаунта (ключи API и пары ключ + секрет) во всех квартирах — без секретов; свои — `db.keysOf(аккаунт службы)`. */
+  keysOf(account: string): Promise<AccountKeyInfo[]>;
+  /**
+   * Отозвать ключ аккаунта по id из `db.keysOf`: вместе с ключом гаснут сессии, открытые по нему, — следующий запрос
+   * программы с этим ключом получает отказ. Ключа нет или он уже отозван — false. Недавний вход паролем не нужен.
+   */
+  revokeKey(account: string, id: string): Promise<boolean>;
   /**
    * Обслуживание: истёкшие и погашенные сессии, использованные и истёкшие коды, истёкшие приглашения — порциями по 5000
    * строк, каждая своей транзакцией. `timeout` — предел времени порции (по умолчанию без предела: пределы роли
@@ -345,6 +370,16 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
       if (!cached || !(e instanceof LetopisError) || e.code !== 'tenant_denied') throw e;
       return fn(await tenantId(t, true));
     }
+  };
+
+  /** Запрос службы в квартире (имя или id): одна транзакция без повторов, квартира — выбранная (member_add, key_issue_for). */
+  const inService = (tenant: string, text: string, params: unknown[]) => inTenant(tenant, async (id) => {
+    const r = await roomOf(root, { tenant: id });
+    if (!r) throw lerr('api.tenant_unknown', { tenant });
+    return r.once((tx) => tx(text, params));
+  });
+  const accountArg = (account: unknown, method: string) => {
+    if (!str(account) || !UUID.test(account)) throw lerr('api.account_form', { method });
   };
 
   const room = async (how: { token?: string; tenant?: string; account?: string }): Promise<Room> => {
@@ -727,6 +762,38 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
       const v = r.r as { account: string; memberships: number; owned: number };
       return { account: String(v.account), memberships: Number(v.memberships), owned: Number(v.owned) };
     }, (r) => ({ account: r.account, detail: { memberships: r.memberships, owned: r.owned } })),
+    createAccount: (name) => tr(hlog, 'auth.credential', 'createAccount', async () => {
+      // имя проверяет база (name_args): пустое, из одних пробелов или длиннее 200 знаков
+      const [r] = await q(`select ${S}.account_create($1) as id`, [typeof name === 'string' ? name : '']);
+      return String(r.id);
+    }, (id) => ({ account: id, detail: { action: 'createAccount' } })),
+    addMember: (account, tenant, roles) => tr(hlog, 'acl.change', 'addMember', async () => {
+      accountArg(account, 'addMember');
+      // роли проверяет база (roles_args): массив имён ролей
+      const v = (await inService(tenant, `select ${S}.member_add($1::uuid, $2::text::jsonb) as r`, [account, JSON.stringify(roles ?? [])]))[0].r as
+        { id: string; account: string; tenant: string; roles: string[] };
+      return { id: String(v.id), account: String(v.account), tenant: String(v.tenant), roles: v.roles.map(String) };
+    }, (r) => ({ tenant: r.tenant, account: r.account, detail: { action: 'addMember', roles: r.roles } })),
+    issueKey: (account, tenant, o) => tr(hlog, 'auth.credential', 'issueKey', async () => {
+      accountArg(account, 'issueKey');
+      checkOptions('issueKey', o, ISSUE_KEY_OPTIONS);
+      const ttl = ttlOf(o?.ttl, 'issueKey');
+      const [r] = await ttlGuard(inService(tenant, `select * from ${S}.key_issue_for($1::uuid, $2, $3::interval)`, [account, o?.name ?? null, ttl]), o?.ttl, 'issueKey');
+      return { key: String(r.key), id: String(r.id) };
+    }, (r) => ({ account, detail: { action: 'issueKey', kind: 'APIKEY', id: r.id } })),
+    keysOf: async (account) => {
+      accountArg(account, 'keysOf');
+      return (await q(`select id, kind, ident, tenant, meta, to_jsonb(created_at) #>> '{}' as "createdAt",
+        to_jsonb(expires_at) #>> '{}' as "expiresAt" from ${S}.key_list_for($1::uuid)`, [account]))
+        .map((r) => ({ id: String(r.id), kind: r.kind, ident: String(r.ident), tenant: r.tenant == null ? null : String(r.tenant),
+          meta: (r.meta ?? {}) as Record<string, unknown>, createdAt: String(r.createdAt), expiresAt: r.expiresAt == null ? null : String(r.expiresAt) }));
+    },
+    revokeKey: (account, id) => tr(hlog, 'auth.revoke', 'revokeKey', async () => {
+      accountArg(account, 'revokeKey');
+      if (!str(id) || !UUID.test(id)) return false; // не id ключа — такого ключа нет
+      const [r] = await q(`select ${S}.key_revoke_for($1::uuid, $2::uuid) as ok`, [account, id]);
+      return Boolean(r.ok);
+    }, (ok) => ({ account, detail: { target: 'key', id, ok } })),
     maintain: (opts) => root.maintain(opts),
     ping: (opts) => root.ping(opts),
     close: () => root.close(),

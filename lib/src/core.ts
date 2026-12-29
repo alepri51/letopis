@@ -568,7 +568,7 @@ const onceOf = (ctx: TxContext): Once => (fn) =>
  * Фасад квартиры на пуле консьержа: по токену жильца (open, resume, accept) или консьержем в квартире (in) и от имени
  * прописанного жильца (as). Контекст проверяет база сразу (session_whoami): не открылось — null.
  */
-export async function roomOf(root: Db, how: { token?: string; tenant?: string; account?: string }): Promise<{ db: Db; who: RoomWho; once: Once } | null> {
+export async function roomOf(root: Db, how: { token?: string; tenant?: string; account?: string; checked?: boolean }): Promise<{ db: Db; who: RoomWho; once: Once } | null> {
   const r = ROOTS.get(root);
   if (!r) throw lerr('api.closed');
   const { sh, ctx } = r;
@@ -588,7 +588,9 @@ export async function roomOf(root: Db, how: { token?: string; tenant?: string; a
   if (!registry) return null;
   // корень жильца: каждая его транзакция первым оператором сверяет сессию (session_required) — погашенная или истёкшая
   // сессия (выписка, выход, смена пароля) даёт no_session сразу, а не тихий пустой ответ под RLS
-  if (how.token !== undefined) txc.session = sh.S;
+  // то же у корня по ключу API (connectRoom, checked): ключ отозван службой (key_revoke_for) — сессия погашена, и следующий
+  // вызов программы получает no_session (новый обмен ключа не проходит), а не пустой ответ чтения (#81)
+  if (how.token !== undefined || how.checked) txc.session = sh.S;
   const db = makeDb(sh, { txc, tenant: () => tenant, account: () => who.account, registry: () => sh.registryOf(tenant, registry, txc), root: false },
     poolExecutor(txc));
   return { db, who, once: onceOf(txc) };
@@ -632,6 +634,12 @@ async function open(opts: ConnectOptions, base: Log, info: Record<string, unknow
   if (typeof opts.schema === 'string' && !opts.schema.includes('.')) opts = { ...opts, schema: `${SCHEMA_VERSION}.${opts.schema}` };
   if (!SCHEMA_NAME.test(opts.schema)) throw lerr('api.connect_schema', { schema: opts.schema });
   if (!opts.dsn) throw lerr('api.connect_no_dsn');
+  // пропуск консьержа вместо строки подключения (в нём letopis_schema и letopis_key): драйвер отправил бы их серверу
+  // параметрами запуска и вернул сырую ошибку PostgreSQL — понятный отказ раньше (проверка 5.0 по сценариям, #85).
+  // Пропуск PGlite (letopis_bypass) сюда приходит от connect() — его не трогаем
+  if (typeof opts.dsn === 'string' && /[?&]letopis_(schema|key)=/.test(opts.dsn) && !/[?&]letopis_bypass=/.test(opts.dsn)) {
+    throw lerr('api.connect_dsn_is_pass');
+  }
   // ключ передан, но пуст (null, '', не строка): отказ сразу, а не подключение без сессии и no_session на первой записи.
   // undefined — ключа нет (служебное подключение CLI)
   const kv: unknown = opts.apiKey;

@@ -6,7 +6,7 @@ outline: [2, 2]
 
 # Справочник API
 
-Все методы и функции letopis: сигнатура с типами, что делает, параметры и опции (тип, значение по умолчанию, смысл), что возвращает, какие коды ошибок бросает и где на сайте живой пример. Пунктов — 200, опций — 51.
+Все методы и функции letopis: сигнатура с типами, что делает, параметры и опции (тип, значение по умолчанию, смысл), что возвращает, какие коды ошибок бросает и где на сайте живой пример. Пунктов — 207, опций — 51.
 
 Справочник собран из исходников пакета: сигнатуры и типы — из кода, описания — из комментариев к коду и дополнений сайта. Коды ошибок — в главе [Ошибки](../errors/), объявления типов — на странице [Типы](./types).
 
@@ -56,7 +56,7 @@ outline: [2, 2]
 
 `setup()` мастер-ключом строит или достраивает дом и отдаёт пропуск консьержа, `demolish()` сносит дом. `connect(pass, { postman })` подключает консьержа — `db`: квартиры, вход по ключам и кодам, приглашения, обслуживание; письма (ссылки приглашений и коды) доставляет почтальон — функция приложения. В квартиру консьерж входит `db.in()` или `db.as()`. Неизвестную опцию `setup()` и `connect()` отклоняют с `invalid_data` и похожими именами до подключения.
 
-[setup()](./setup#export-setup) · [demolish()](./setup#export-demolish) · [setupSql()](./setup#export-setupsql) · [connectRoom()](./setup#export-connectroom) · [connect()](./setup#export-connect) · [db.schema](./setup#house-schema) · [db.createTenant()](./setup#house-createtenant) · [db.tenants()](./setup#house-tenants) · [db.in()](./setup#house-in) · [db.as()](./setup#house-as) · [db.contactOf()](./setup#house-contactof) · [db.deleteAccount()](./setup#house-deleteaccount) · [db.maintain()](./setup#house-maintain) · [db.ping()](./setup#house-ping) · [db.close()](./setup#house-close) · [loose()](./setup#export-loose)
+[setup()](./setup#export-setup) · [demolish()](./setup#export-demolish) · [setupSql()](./setup#export-setupsql) · [connectRoom()](./setup#export-connectroom) · [connect()](./setup#export-connect) · [db.schema](./setup#house-schema) · [db.createTenant()](./setup#house-createtenant) · [db.tenants()](./setup#house-tenants) · [db.in()](./setup#house-in) · [db.as()](./setup#house-as) · [db.contactOf()](./setup#house-contactof) · [db.deleteAccount()](./setup#house-deleteaccount) · [db.createAccount()](./setup#house-createaccount) · [db.addMember()](./setup#house-addmember) · [db.issueKey()](./setup#house-issuekey) · [db.keysOf()](./setup#house-keysof) · [db.revokeKey()](./setup#house-revokekey) · [db.maintain()](./setup#house-maintain) · [db.ping()](./setup#house-ping) · [db.close()](./setup#house-close) · [loose()](./setup#export-loose)
 
 ## [Модели: letopis/model](./model)
 
@@ -84,10 +84,10 @@ outline: [2, 2]
 
 ## [Командная строка](./cli)
 
-Команда `letopis` ставится вместе с пакетом. Служебные команды `setup`, `demolish`, `sync`, `types`, `load` и `maintain` работают мастер-ключом; `sql` печатает SQL-файл установки и к базе не подключается (обслуживание без мастер-ключа — `db.maintain()` консьержа): `--dsn` — строка подключения администратора PostgreSQL, `--schema` — имя дома из `setup()` (`shop` — это `v2.shop`). `letopis mcp` — сервер MCP для ИИ-агента: пропуск консьержа и ключ API жильца. У любой команды есть `--log[=уровень]` — события JSON-строками в stderr: `debug`, `info`, `warn`, `error` или `off`, без значения — `info`; без флага действует переменная `LETOPIS_LOG`. Загрузка `letopis load` — на странице [Загрузка](./load).
+Команда `letopis` ставится вместе с пакетом. Служебные команды `setup`, `demolish`, `tenant`, `sync`, `types`, `load`, `export` и `maintain` работают мастер-ключом; `sql` печатает SQL-файл установки и к базе не подключается (обслуживание без мастер-ключа — `db.maintain()` консьержа): `--dsn` — строка подключения администратора PostgreSQL, `--schema` — имя дома из `setup()` (`shop` — это `v2.shop`). `letopis mcp` — сервер MCP для ИИ-агента: пропуск консьержа и ключ API жильца. У любой команды есть `--log[=уровень]` — события JSON-строками в stderr: `debug`, `info`, `warn`, `error` или `off`, без значения — `info`; без флага действует переменная `LETOPIS_LOG`. Загрузка `letopis load` — на странице [Загрузка](./load).
 
-[letopis setup](./cli#cli-setup) · [letopis demolish](./cli#cli-demolish) · [letopis sql](./cli#cli-sql) · [letopis sync](./cli#cli-sync) · [letopis types](./cli#cli-types) · [letopis maintain](./cli#cli-maintain) · [letopis mcp](./cli#cli-mcp)
+[letopis setup](./cli#cli-setup) · [letopis demolish](./cli#cli-demolish) · [letopis sql](./cli#cli-sql) · [letopis tenant](./cli#cli-tenant) · [letopis sync](./cli#cli-sync) · [letopis types](./cli#cli-types) · [letopis export](./cli#cli-export) · [letopis maintain](./cli#cli-maintain) · [letopis mcp](./cli#cli-mcp)
 
 ## [Типы](./types)
 
-99 экспортированных типов с объявлениями: [цепочка и запись](./types-chain) · [модели](./types-model) · [строгие типы](./types-typed) · [права](./types-access) · [подписка, кэш, загрузка, MCP](./types-watch) · [журнал](./types-log) · [дом, консьерж, ключи, ошибки](./types-setup).
+100 экспортированных типов с объявлениями: [цепочка и запись](./types-chain) · [модели](./types-model) · [строгие типы](./types-typed) · [права](./types-access) · [подписка, кэш, загрузка, MCP](./types-watch) · [журнал](./types-log) · [дом, консьерж, ключи, ошибки](./types-setup).

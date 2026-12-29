@@ -8,6 +8,15 @@ outline: [2, 2]
 
 Опции и результат `setup()`, опции `connect()`, почтальон и письмо, контакт, консьерж `House`, корень квартиры `Room` (`me`), ключи и приглашения, ошибки и прочие типы. Все темы — на странице [Типы](./types).
 
+## AccountKeyInfo {#type-accountkeyinfo}
+
+**Импорт:** `import type { AccountKeyInfo } from 'letopis'`
+
+```ts
+/** Ключ аккаунта глазами службы (`db.keysOf`): ключ API или пара ключ + секрет, без секретного материала. */
+interface AccountKeyInfo { id: string; kind: 'APIKEY' | 'KEYSECRET'; ident: string; tenant: string | null; meta: Record<string, unknown>; createdAt: string; expiresAt: string | null }
+```
+
 ## Contact {#type-contact}
 
 **Импорт:** `import type { Contact } from 'letopis'`
@@ -108,6 +117,11 @@ interface House<M extends readonly AnyModelLike[] = readonly AnyModelLike[]> {
   tenants(): Promise<{ id: string; name: string }[]>;
   contactOf(account: string): Promise<ContactAddress | null>;
   deleteAccount(account: string): Promise<{ account: string; memberships: number; owned: number }>;
+  createAccount(name: string): Promise<string>;
+  addMember(account: string, tenant: string, roles?: string[]): Promise<{ id: string; account: string; tenant: string; roles: string[] }>;
+  issueKey(account: string, tenant: string, opts?: { name?: string; ttl?: string | number }): Promise<{ key: string; id: string }>;
+  keysOf(account: string): Promise<AccountKeyInfo[]>;
+  revokeKey(account: string, id: string): Promise<boolean>;
   maintain(opts?: { timeout?: number | string }): Promise<MaintainReport>;
   ping(opts?: { timeoutMs?: number }): Promise<{ ok: true; ms: number }>;
   close(): Promise<void>;
@@ -439,6 +453,11 @@ interface SetupSqlOptions {
   pgcrypto?: string;
   /** Пользователь PostgreSQL программы, которой выдать служебную роль дома (`grant letopis_a_<имя> to <пользователь>`). */
   login?: string;
+  /**
+   * Новый ключ службы с отзывом прежних (их сессии гаснут). Без опции повторный запуск файла ключ не выпускает, если
+   * действующий уже есть: ключи не копятся (#86). Для дома из setup() ключ службы меняет setup({ rotate: true }).
+   */
+  rotateKey?: boolean;
 }
 ```
 

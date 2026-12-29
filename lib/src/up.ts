@@ -689,18 +689,24 @@ export interface SetupSqlOptions {
   pgcrypto?: string;
   /** Пользователь PostgreSQL программы, которой выдать служебную роль дома (`grant letopis_a_<имя> to <пользователь>`). */
   login?: string;
+  /**
+   * Новый ключ службы с отзывом прежних (их сессии гаснут). Без опции повторный запуск файла ключ не выпускает, если
+   * действующий уже есть: ключи не копятся (#86). Для дома из setup() ключ службы меняет setup({ rotate: true }).
+   */
+  rotateKey?: boolean;
 }
 
 /**
  * SQL установки дома одним файлом — для `psql` без Node (5.0, задача #70): `psql "$DSN" -v ON_ERROR_STOP=1 -f дом.sql`.
  * Делает то же, что накат setup(): роли владельца схемы и служебная роль дома, pgcrypto, схема, файлы базы (и модуля
  * входа без `auth: false`) и системный сид — одной транзакцией под блокировкой дома; в конце выпускает ключ консьержа
- * (службы) и печатает его строкой `concierge_key` — он отдаётся один раз, в базе только хэш. Каждый запуск выпускает
- * новый ключ, прежние остаются. Пропуска (`connect(pass)`) файл не даёт: пароль роли консьержа и пропуск заводит setup().
+ * (службы) и печатает его строкой `concierge_key` — он отдаётся один раз, в базе только хэш. Повторный запуск ключ не
+ * выпускает, если действующий уже есть (concierge_key пуст, сообщение boot.sql_key_kept); `rotateKey` — новый ключ, прежние
+ * отозваны. Пропуска (`connect(pass)`) файл не даёт: пароль роли консьержа и пропуск заводит setup().
  * Запускает администратор (суперпользователь или роль, которая может создавать роли и стать владельцем схемы).
  */
 export async function setupSql(name: string, opts: SetupSqlOptions = {}): Promise<string> {
-  checkOptions('setupSql', opts, { auth: true, signals: true, pgcrypto: true, login: true });
+  checkOptions('setupSql', opts, { auth: true, signals: true, pgcrypto: true, login: true, rotateKey: true });
   const { schema, app } = houseNames(name);
   const owner = 'letopis_owner';
   const signals = opts.signals ?? 'class';
@@ -750,10 +756,25 @@ end $$;`,
   for (const f of await engineFiles(99, opts.auth === false ? ['core'] : SQL_MODULES)) {
     out.push(`-- ===== ${f} =====`, substitute(await readFile(join(SQL_DIR, f), 'utf8'), vars));
   }
+  const S = quoteIdent(schema);
+  // действующие ключи службы (и её сессии) — строки secret аккаунта категории Service
+  const svcKeys = (kinds: string) => `${S}.secret s where s.kind in (${kinds}) and s.deleted_at is null
+    and (s.expires_at is null or s.expires_at > clock_timestamp())
+    and s.account in (select a.id from ${S}.entity a where a.class = 'Account' and a.tenant = '${SYSTEM_ID}'::uuid and a.data->'categories' ? 'Service')`;
   out.push(
-    '-- ключ консьержа (службы): печатается один раз',
-    `select k.key as concierge_key from (select 'lts_' || encode(${quoteIdent(nsp)}.gen_random_bytes(32), 'hex') as key) k, ` +
-      `lateral (select ${quoteIdent(schema)}.bootstrap_service(k.key)) b;`,
+    opts.rotateKey
+      ? `-- новый ключ службы: прежние ключи и их сессии отозваны\nupdate ${svcKeys("'APIKEY', 'SESSION'")
+        .replace(/ s where /, ' s set deleted_at = clock_timestamp() where ')};`
+      : `-- ключ службы уже есть — новый не выпускается (повторный запуск файла не копит ключи)
+do $$ begin
+  if exists (select 1 from ${svcKeys("'APIKEY'")}) then
+    raise notice '%', ${quoteLiteral(lmsg('boot.sql_key_kept', { schema }))};
+  end if;
+end $$;`,
+    '-- ключ консьержа (службы): печатается один раз; пусто — ключ уже выдан',
+    `select case when ${opts.rotateKey ? 'false' : `exists (select 1 from ${svcKeys("'APIKEY'")})`} then null else ` +
+      `(select k.key from (select 'lts_' || encode(${quoteIdent(nsp)}.gen_random_bytes(32), 'hex') as key) k ` +
+      `where ${S}.bootstrap_service(k.key) is not null) end as concierge_key;`,
     'commit;',
     '',
   );
