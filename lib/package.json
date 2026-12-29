@@ -66,6 +66,7 @@
     "typecheck": "tsc -p tsconfig.build.json --noEmit",
     "typecheck:all": "tsc --noEmit",
     "check:docs": "node scripts/check-docs.mjs",
+    "check:modules": "node scripts/check-modules.mjs",
     "check:package": "node scripts/check-package.mjs",
     "seed:booking": "tsx scripts/gen-seed-booking.mjs",
     "api:contract": "node scripts/gen-api-contract.mjs",
