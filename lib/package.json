@@ -1,6 +1,6 @@
 {
   "name": "letopis",
-  "version": "4.2.1",
+  "version": "5.0.0",
   "description": "Letopis (летопись): хранилище версионированных сущностей на PostgreSQL 18 — целостность, история, квартиры и права проверяет сама база, поверх — цепочки через точку. ИИ-агенту — AGENT-CHEATSHEET.md и llms.txt в пакете; исходный код доступен (PolyForm Noncommercial 1.0.0)",
   "keywords": [
     "postgres",
@@ -35,6 +35,18 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./sql": {
+      "types": "./dist/parts/sql.d.ts",
+      "import": "./dist/parts/sql.js"
+    },
+    "./auth": {
+      "types": "./dist/parts/auth.d.ts",
+      "import": "./dist/parts/auth.js"
+    },
+    "./client": {
+      "types": "./dist/parts/client.d.ts",
+      "import": "./dist/parts/client.js"
+    },
     "./model": {
       "types": "./dist/model.d.ts",
       "import": "./dist/model.js"
@@ -66,6 +78,7 @@
     "typecheck": "tsc -p tsconfig.build.json --noEmit",
     "typecheck:all": "tsc --noEmit",
     "check:docs": "node scripts/check-docs.mjs",
+    "check:modules": "node scripts/check-modules.mjs",
     "check:package": "node scripts/check-package.mjs",
     "seed:booking": "tsx scripts/gen-seed-booking.mjs",
     "api:contract": "node scripts/gen-api-contract.mjs",

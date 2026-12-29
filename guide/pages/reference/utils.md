@@ -576,7 +576,7 @@ const LOG_EVENTS: Readonly<Record<LogEventName, LogEventInfo>>
 ### DDL_REVISION {#export-ddl-revision}
 
 ```ts
-const DDL_REVISION = 12
+const DDL_REVISION = 13
 ```
 
 **Импорт:** `import { DDL_REVISION } from 'letopis'`

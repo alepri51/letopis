@@ -1,11 +1,11 @@
 // Вход: запрос, который работает дольше разумного (pg_sleep), транзакция me.begin(), брошенная открытой, ожидание
 // блокировки строки, которую держит другая транзакция, — у консьержа и у агента MCP; очередь обслуживания из 300 000
-// истёкших сессий при пределе оператора 100 мс.
+// истёкших сессий: одним оператором с пределом 10 мс и через maintain() с пределом 100 мс на порцию.
 // Ожидаемое: setup() по умолчанию ставит роли консьержа statement_timeout 60 с, lock_timeout 30 с,
 // idle_in_transaction_session_timeout 2 мин; с setup({ timeouts }) долгий запрос отменяется через 1 с — код timeout,
 // брошенную транзакцию сервер закрывает через 1 с, ожидание блокировки обрывается через 300 мс — код lock_timeout; агент
 // MCP с timeoutMs: 400 ждёт блокировку не дольше 200 мс — тот же код lock_timeout; одно удаление всей очереди
-// не укладывается в 100 мс, а maintain({ timeout: 100 }) удаляет её порциями по 5000 строк — все 300 000;
+// не укладывается в 10 мс, а maintain({ timeout: 100 }) удаляет её порциями по 5000 строк — все 300 000;
 // setup({ models, syncTimeout: '10min' }) записывает модель, неверный syncTimeout — invalid_data (api.limit_value);
 // timeouts: false снимает пределы.
 // Дата: 15.12.2026. Источник: разбор безопасности 15.12.2026.
@@ -137,16 +137,16 @@ export default example({
       title: 'Обслуживание большой очереди — порциями',
       text:
         'В очереди обслуживания 300 000 истёкших сессий (их вставляет мастер-ключ). Одно удаление всей очереди не ' +
-        'укладывается в предел оператора 100 мс. `maintain({ timeout: 100 })` удаляет её порциями по 5000 строк, каждая — ' +
-        'своей транзакцией и своим оператором, и проходит: удалённое порцией остаётся удалённым, даже если следующую ' +
-        'отменит предел.',
+        'укладывается в короткий предел оператора 10 мс: столько строк за это время не удалит ни одна машина. ' +
+        '`maintain({ timeout: 100 })` удаляет её порциями по 5000 строк, каждая — своей транзакцией и своим оператором ' +
+        'с пределом 100 мс, и проходит: удалённое порцией остаётся удалённым, даже если следующую отменит предел.',
       run: async ({ admin, schema }) => {
         const S = `"${schema}"`; // скрыть
         await admin.unsafe(`insert into ${S}.secret (account, tenant, kind, material, expires_at)
           select a.account, a.tenant, 'SESSION', sha256(convert_to(gen_random_uuid()::text, 'UTF8')), now() - interval '1 hour'
           from (select account, tenant from ${S}.secret where kind = 'SESSION' limit 1) a, generate_series(1, 300000)`);
         const once = await admin.begin(async (tx) => {
-          await tx.unsafe(`set local statement_timeout = '100ms'`);
+          await tx.unsafe(`set local statement_timeout = '10ms'`);
           await tx.unsafe(`delete from ${S}.secret where kind = 'SESSION' and expires_at <= clock_timestamp()`);
           throw new Error('откат');
         }).then(() => 'прошло', (e) => (e.code === '57014' ? 'отменено пределом' : e.message));

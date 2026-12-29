@@ -8,6 +8,15 @@ outline: [2, 2]
 
 Опции и результат `setup()`, опции `connect()`, почтальон и письмо, контакт, консьерж `House`, корень квартиры `Room` (`me`), ключи и приглашения, ошибки и прочие типы. Все темы — на странице [Типы](./types).
 
+## AccountKeyInfo {#type-accountkeyinfo}
+
+**Импорт:** `import type { AccountKeyInfo } from 'letopis'`
+
+```ts
+/** Ключ аккаунта глазами службы (`db.keysOf`): ключ API или пара ключ + секрет, без секретного материала. */
+interface AccountKeyInfo { id: string; kind: 'APIKEY' | 'KEYSECRET'; ident: string; tenant: string | null; meta: Record<string, unknown>; createdAt: string; expiresAt: string | null }
+```
+
 ## Contact {#type-contact}
 
 **Импорт:** `import type { Contact } from 'letopis'`
@@ -108,6 +117,11 @@ interface House<M extends readonly AnyModelLike[] = readonly AnyModelLike[]> {
   tenants(): Promise<{ id: string; name: string }[]>;
   contactOf(account: string): Promise<ContactAddress | null>;
   deleteAccount(account: string): Promise<{ account: string; memberships: number; owned: number }>;
+  createAccount(name: string): Promise<string>;
+  addMember(account: string, tenant: string, roles?: string[]): Promise<{ id: string; account: string; tenant: string; roles: string[] }>;
+  issueKey(account: string, tenant: string, opts?: { name?: string; ttl?: string | number }): Promise<{ key: string; id: string }>;
+  keysOf(account: string): Promise<AccountKeyInfo[]>;
+  revokeKey(account: string, id: string): Promise<boolean>;
   maintain(opts?: { timeout?: number | string }): Promise<MaintainReport>;
   ping(opts?: { timeoutMs?: number }): Promise<{ ok: true; ms: number }>;
   close(): Promise<void>;
@@ -293,6 +307,20 @@ type Room<M extends readonly AnyModelLike[] = readonly AnyModelLike[]> = Omit<Db
   & RoomExtra & (string extends M[number]['name'] ? { [className: string]: StepFn } : StepsOf<M>);
 ```
 
+## RoomConnectOptions {#type-roomconnectoptions}
+
+**Импорт:** `import type { RoomConnectOptions } from 'letopis'`
+
+```ts
+/** Опции connectRoom(): подключение (как у консьержа, без обхода RLS) и ключ API жильца или токен его сессии. */
+interface RoomConnectOptions extends Omit<ConnectOptions, 'apiKey' | 'allowBypassRls'> {
+  /** Ключ API жильца (`lts_…`): его обменивают на сессию, а истёкшую сессию — заново. */
+  apiKey?: string;
+  /** Токен уже открытой сессии жильца (например, `login_apikey(ключ)` из SQL). Его не продлевают и не гасят. */
+  token?: string;
+}
+```
+
 ## RoomExtra {#type-roomextra}
 
 **Импорт:** `import type { RoomExtra } from 'letopis'`
@@ -349,6 +377,11 @@ interface SetupOptions extends LogOptions {
   pglite?: boolean | PgliteOptions;
   /** Режим сигналов. */
   signals?: SignalMode;
+  /**
+   * Модуль входа: пароль, коды из писем, приглашения, второй фактор, внешний вход. `false` — дом только с базой: вход
+   * ключом и сессии из SQL, прописка — member_add (ADR 0001). По умолчанию ставится; уже поставленный `false` не снимает.
+   */
+  auth?: boolean;
   /** Правило по умолчанию (все → *): deny на свежем доме; allow открывает всё, что не решено другими правилами. */
   defaultRule?: 'deny' | 'allow';
   /** Новый пароль роли и новый ключ консьержа: прежний пропуск сразу перестаёт работать. */
@@ -402,6 +435,29 @@ interface SetupResult {
   models?: import('./sync.js').SyncResult;
   /** setup({ pglite }): запущенный PGlite — остановить pglite.close(). */
   pglite?: PgliteServer;
+}
+```
+
+## SetupSqlOptions {#type-setupsqloptions}
+
+**Импорт:** `import type { SetupSqlOptions } from 'letopis'`
+
+```ts
+/** Опции setupSql(). */
+interface SetupSqlOptions {
+  /** Модуль входа: `false` — только база (ADR 0001). По умолчанию входит в файл. */
+  auth?: boolean;
+  /** Режим сигналов нового дома (по умолчанию `class`). */
+  signals?: SignalMode;
+  /** Схема, где стоит или встанет расширение pgcrypto (по умолчанию `public`). */
+  pgcrypto?: string;
+  /** Пользователь PostgreSQL программы, которой выдать служебную роль дома (`grant letopis_a_<имя> to <пользователь>`). */
+  login?: string;
+  /**
+   * Новый ключ службы с отзывом прежних (их сессии гаснут). Без опции повторный запуск файла ключ не выпускает, если
+   * действующий уже есть: ключи не копятся (#86). Для дома из setup() ключ службы меняет setup({ rotate: true }).
+   */
+  rotateKey?: boolean;
 }
 ```
 

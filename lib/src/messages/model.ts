@@ -322,6 +322,22 @@ export const model = {
     code: 'invalid_query',
     ru: 'лишний аргумент {arg}; см. letopis --help',
   },
+  // export.ts, exportTenant: схемы нет в базе
+  'model.export_no_house': {
+    code: 'target_not_found',
+    ru: 'дома {schema} в этой базе нет: проверьте --schema и строку подключения',
+  },
+  // export.ts, exportTenant: ревизия движка дома не из тех, что выгрузка умеет читать
+  'model.export_revision': {
+    code: 'invalid_data',
+    ru: 'дом {schema} ревизии движка {rev}: выгрузка читает дома ревизий {known}',
+    hint: 'выгрузите дом пакетом той версии letopis, которая его построила, или обновите пакет',
+  },
+  // cli.ts, letopis demolish: снос необратим — имя дома ещё раз флагом --confirm
+  'model.cli_demolish_confirm': {
+    code: 'invalid_query',
+    ru: 'снос дома {house} удаляет все его данные без возврата: повторите имя дома флагом --confirm {house}',
+  },
   // sync.ts, generateTypes: пометка в первой строке файла типов (после «// ») — текст не для ошибки
   'model.types_header': {
     code: 'invalid_query',

@@ -1,4 +1,4 @@
-# letopis 4.0 — памятка для агента
+# letopis 5.0 — памятка для агента
 
 - Для ИИ-агента, который пишет код поверх пакета; лежит в пакете рядом с [README.md](README.md). Памятка
   самодостаточна: по ней одной решаются задачи «дом → квартира → приглашение → запись и чтение», «вход кодом в одну из
@@ -67,12 +67,13 @@
 ## Запуск
 
 ```sh
-# PostgreSQL 18 в Docker (PowerShell: те же команды, переменная — $env:ADMIN_DSN = '…')
+# PostgreSQL 18 в Docker (PowerShell: те же команды, переменная — $env:ADMIN_DSN = '…');
+# своя PostgreSQL 18 — вместо двух строк ниже: psql "<строка администратора>/postgres" -c 'create database letopis' и ADMIN_DSN=…/letopis
 docker run -d --name pg18 -e POSTGRES_PASSWORD=guide -e POSTGRES_DB=letopis -p 127.0.0.1:15440:5432 postgres:18
 export ADMIN_DSN=postgres://postgres:guide@127.0.0.1:15440/letopis
 # пакет в пустой папке
 npm init -y && npm pkg set type=module   # код приложения — ESM, иначе import → SyntaxError
-npm i letopis@4 zod                      # @4 — линия 4 этой памятки
+npm i letopis@5 zod                      # @5 — линия 5 этой памятки
 npm i -D tsx
 npx tsx app.ts
 ```
@@ -86,6 +87,17 @@ npx tsx app.ts
 - Имя дома — константа `HOUSE`, пароли жильцов — `U1_PASSWORD` и `U2_PASSWORD` из окружения или константы программы.
 - Без PostgreSQL — `setup('', 'dev', { pglite: true })` (пакеты `@electric-sql/pglite`, `@electric-sql/pglite-socket`):
   **права на PGlite не проверяются**, соединение одно (`connect(pass, { max: 1, listen: false })`).
+- Модули (5.0): программа памятки ставит всё — базу и вход. Вход не нужен (данные из SQL или по ключам API, людей
+  заводит служба) → `setup(ADMIN_DSN, HOUSE, { auth: false })`; без Node на сервере базы → SQL-файл `setupSql(HOUSE)`
+  или `letopis sql --schema <дом>` для `psql`; цепочки без консьержа → `connectRoom({ dsn, schema, apiKey })` из
+  `letopis/client`. В доме без входа `db.open` паролем и кодом, приглашения — `invalid_query`
+  (`api.auth_module_missing`). Подробно — [README, «Модули: что ставить»](README.md#модули-что-ставить).
+- Сервис без людей (дом без входа), каждый шаг можно повторять: `letopis setup --no-auth` → `letopis sync ./models.mjs
+  --apply` (файл экспортирует модели `hub()`/`link()` или их массивы) → `letopis tenant create <имя> --if-missing` →
+  пользователь PostgreSQL программы (`create role app_<дом> login …; grant letopis_a_<дом> to app_<дом>`) → служба
+  `connect(пропуск)`: `db.createAccount`, `db.addMember`, `db.issueKey` — только если `acl.people()` и `db.keysOf()`
+  их ещё не знают; ключ украли — `db.revokeKey(аккаунт, id)`. Программа — `connectRoom({ dsn, schema, apiKey })`.
+  Образец — [README, «Сервис на доме без входа»](README.md#сервис-на-доме-без-входа-от-пустой-базы-до-программы).
 
 ## Правила для любой задачи
 
@@ -100,7 +112,8 @@ npx tsx app.ts
   с тем, что видел человек: только в осознанных скриптах (очистка, обслуживание), не в ответ на действие пользователя.
   `all` вместе с `expect` → сверка есть.
 - Права по умолчанию **запрещают** (правило по умолчанию — `deny`); сессия жильца работает только в своей квартире;
-  прописать человека можно только приглашением (`member_invite_only`), выдать роль — только по правилу матрицы
+  прописать человека — приглашением или функцией базы `member_add` (консьерж или owner с правом выдать роли), цепочкой —
+  нельзя (`member_invite_only`), выдать роль — только по правилу матрицы
   (`role_denied`); правило меняет только тот, кто его завёл, или консьерж (`rule_foreign`). Ссылку приглашения и коды
   получает только почтальон. Невидимую по правам строку правка и удаление не находят (0 целей, пустой ответ), видимую без
   права — отклоняют (`acl_denied`).
@@ -757,7 +770,7 @@ const seen = await u2.Item().rows()                        // читать мо�
   | `me.acl.roles(аккаунт, ['staff', 'senior'])` | заменить роли | новый массив ролей `['staff', 'senior']` |
   | `me.acl.roles(аккаунт, null)` | выписать | `null` |
 
-  Завести прописку цепочкой нельзя (`member_invite_only`) — только `invite` и `accept`.
+  Завести прописку цепочкой нельзя (`member_invite_only`) — только `invite` и `accept` или функция базы `member_add`.
 - Люди квартиры с именами и ролями — `await me.acl.people()` → `[{ account, name, roles }]` (тип `AclPerson`), по
   имени, затем по id. Контактов в ответе нет: контакт — `await db.contactOf(аккаунт)` → `{ kind, address }` или
   `null`, только у консьержа. Видны те, чью прописку вызывающий видит:

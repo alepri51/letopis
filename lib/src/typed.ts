@@ -35,7 +35,7 @@ type One<T extends string> = { targets: T; many: false; required: true };
 type NoKeys = Record<never, never>;
 
 /**
- * Встроенный набор моделей системных классов (lib/sql/95-seed.system.sql): шаги Class, Account, member, Resource, rule
+ * Встроенный набор моделей системных классов (lib/sql/core/95-seed.system.sql): шаги Class, Account, member, Resource, rule
  * есть у любого TypedDb. Модель с тем же именем в `models` (например, из `letopis types --system`) — вместо встроенной.
  */
 export type SystemModels = readonly [

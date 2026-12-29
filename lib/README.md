@@ -1,4 +1,4 @@
-# letopis 4.0
+# letopis 5.0
 
 > ИИ-агенту — сначала [AGENT-CHEATSHEET.md](AGENT-CHEATSHEET.md): памятка лежит в пакете рядом с этим файлом
 > (`node_modules/letopis/AGENT-CHEATSHEET.md`), в ней общие правила для любой задачи, рабочий цикл одной программой и
@@ -14,6 +14,13 @@
 кому можно, решает **матрица** правил со счётом. Целостность данных, изоляцию квартир и права проверяет сама база —
 триггерами и политиками RLS, поэтому правила одинаковы и для библиотеки, и для сырого SQL. Данные читают и пишут
 цепочками: `anna.Shop(shop).Product({ price: lt(1000) }).rows()`.
+
+С 5.0 letopis состоит из модулей, и ставить можно не всё. **База** (`letopis/sql`) — данные, история, связи,
+квартиры, права и вход по ключу API; она ставится одна, даже одним SQL-файлом через `psql`, и с ней работают из
+чистого SQL. **Вход** — пароли, коды из писем, приглашения, второй фактор — ставится поверх базы, если людям нужен вход;
+консьерж `connect()` — в части пакета `letopis/auth`. **Клиент** (`letopis/client`) — цепочки по строке подключения и
+ключу, без консьержа. Импорт
+`letopis` по-прежнему отдаёт всё сразу. Подробно — [«Модули: что ставить»](#модули-что-ставить).
 
 [Памятка для ИИ-агента](AGENT-CHEATSHEET.md) · [Изменения по версиям](CHANGELOG.md) · [llms.txt](llms.txt) ·
 [Лицензия](#22-лицензия): некоммерческое использование бесплатно, коммерческое — по разрешению
@@ -59,7 +66,10 @@
 
 12. [Подписка на изменения и кэш](#12-подписка-на-изменения-и-кэш)
 13. [Массовая загрузка](#13-массовая-загрузка) — `letopis load`
-14. [Установка и эксплуатация дома](#14-установка-и-эксплуатация-дома) — `setup()`, [пропуск](#консьерж-и-пропуск),
+14. [Установка и эксплуатация дома](#14-установка-и-эксплуатация-дома) — `setup()`, [модули](#модули-что-ставить),
+    [чистый SQL](#дом-из-чистого-sql-setupsql), [клиент без консьержа](#клиент-без-консьержа-connectroom),
+    [сервис на доме без входа](#сервис-на-доме-без-входа-от-пустой-базы-до-программы),
+    [пропуск](#консьерж-и-пропуск),
     [PGlite](#разработка-без-postgresql-pglite), [обслуживание](#обслуживание-maintain),
     [командная строка](#командная-строка), [логирование](#логирование)
 15. [Агенты и MCP](#15-агенты-и-mcp)
@@ -83,12 +93,13 @@
 
 ## 1. Первый запуск за 10 минут
 
-Что получится: база PostgreSQL 18 в Docker, пустая папка с пакетом и один файл `app.ts`. Он строит дом, заводит
-квартиру, зовёт в неё хозяйку, записывает два дела и читает их. Понадобятся Docker и Node.js 22 или новее.
+Что получится: база PostgreSQL 18, пустая папка с пакетом и один файл `app.ts`. Он строит дом, заводит квартиру, зовёт
+в неё хозяйку, записывает два дела и читает их. Понадобятся Node.js 22 или новее и PostgreSQL 18 — в Docker (шаг 1) или
+своя ([«Своя PostgreSQL без Docker»](#своя-postgresql-без-docker)).
 
 ```text
  шаг 1  docker run postgres:18        ──►  база и мастер-ключ ADMIN_DSN
- шаг 2  npm i letopis@4 zod           ──►  пакет в пустой папке
+ шаг 2  npm i letopis@5 zod           ──►  пакет в пустой папке
  шаг 3  npx tsx app.ts                ──►  дом → квартира → приглашение → запись → чтение → вывод
 ```
 
@@ -118,19 +129,30 @@ $env:ADMIN_DSN = "postgres://postgres:guide@127.0.0.1:${PORT}/letopis"
 сносит его. Пароль `guide` стоит в двух местах — в `POSTGRES_PASSWORD=` и в строке `ADMIN_DSN`: меняете — меняйте в
 обоих. Остановить базу — `docker stop pg18`, запустить снова — `docker start pg18`.
 
-Своя PostgreSQL 18 тоже подойдёт: мастер-ключ — суперпользователь или роль PostgreSQL с `CREATEROLE` и правом
-`CREATE` в базе ([«Построить и достроить»](#построить-и-достроить-setup)). Без Docker и без PostgreSQL можно начать на
-PGlite, но там **права не проверяются** ([«Разработка без PostgreSQL»](#разработка-без-postgresql-pglite)).
+#### Своя PostgreSQL без Docker
+
+Есть PostgreSQL 18 — на своей машине или сервере — шаг 1 заменяют две команды: пустая база и мастер-ключ к ней.
+`ПАРОЛЬ`, адрес и порт — вашего сервера:
+
+```sh
+psql "postgres://postgres:ПАРОЛЬ@127.0.0.1:5432/postgres" -c 'create database letopis'
+export ADMIN_DSN=postgres://postgres:ПАРОЛЬ@127.0.0.1:5432/letopis
+```
+
+Дальше — шаги 2 и 3 как есть. Мастер-ключ — суперпользователь (как `postgres` выше) или роль PostgreSQL с `CREATEROLE`
+и правом `CREATE` в базе ([«Построить и достроить»](#построить-и-достроить-setup)). Нужно расширение `pgcrypto` — оно
+входит в обычную поставку PostgreSQL. Без PostgreSQL вовсе можно начать на PGlite, но там **права не проверяются**
+([«Разработка без PostgreSQL»](#разработка-без-postgresql-pglite)).
 
 ### Шаг 2. Пакет в пустой папке
 
 ```sh
-npm init -y && npm pkg set type=module && npm i letopis@4 zod && npm i -D tsx
+npm init -y && npm pkg set type=module && npm i letopis@5 zod && npm i -D tsx
 ```
 
 - `type=module` обязателен: пакет — модуль ES, а программа использует `await` на верхнем уровне. Без него Node ответит
   `SyntaxError: Cannot use import statement outside a module`.
-- `letopis@4` — мажорная линия 4, о которой это руководство ([«Версии и совместимость»](#21-версии-и-совместимость)).
+- `letopis@5` — мажорная линия 5, о которой это руководство ([«Версии и совместимость»](#21-версии-и-совместимость)).
 - `zod` нужен для описания моделей, `tsx` — чтобы запускать файлы TypeScript без сборки.
 
 ### Шаг 3. Один файл
@@ -218,6 +240,7 @@ npx tsx app.ts
 
 Дальше: слова — [раздел 2](#2-слова-и-схема-дома), та же история по шагам с правами, входом кодом и второй
 квартирой — [раздел 3](#3-дом-по-шагам).
+Сервис без людей — программа с ключом на доме без модуля входа — [«Сервис на доме без входа»](#сервис-на-доме-без-входа-от-пустой-базы-до-программы).
 
 ## 2. Слова и схема дома
 
@@ -292,7 +315,7 @@ const ADMIN_DSN = process.env.ADMIN_DSN!     // мастер-ключ: postgres:
 const Order = hub('Order', { title: z.string(), vip: z.boolean().default(false) }, {})
 
 const built = await setup(ADMIN_DSN, 'shop', { models: [Order] })
-// built: { pass, schema: 'v2.shop', created: true, revision: 12, models: { created: ['Order'], … }, warnings: [] }
+// built: { pass, schema: 'v2.shop', created: true, revision: 13, models: { created: ['Order'], … }, warnings: [] }
 ```
 
 | Что | Значение |
@@ -784,6 +807,33 @@ npx letopis sync ./models.js --dsn "$ADMIN_DSN" --schema shop            # су�
 npx letopis sync ./models.js --dsn "$ADMIN_DSN" --schema shop --apply    # применить
 npx letopis types --dsn "$ADMIN_DSN" --schema shop --out types.ts        # типы классов дома
 ```
+
+#### Файл моделей для `letopis sync`
+
+`sync` загружает файл как модуль и берёт из него каждый экспорт, который сам модель (`hub()`, `link()`), и каждый
+экспорт-массив моделей; остальные экспорты пропускает, повторы отбрасывает. Классы, которых нет среди экспортов, команда
+не видит. Например, `models.mjs`:
+
+```js
+import { hub, link } from 'letopis/model'
+import { z } from 'zod'
+
+export const Shop = hub('Shop', { name: z.string() }, { key: ['name'] })
+export const Item = hub('Item', { sku: z.string(), title: z.string() }, { ends: { Shop }, key: ['Shop', 'sku'] })
+export const stock = link('stock', { qty: z.number().int().min(0) }, { ends: { Shop, Item }, key: ['Shop', 'Item'] })
+export const models = [Shop, Item, stock]   // массив тоже годится: повторы отбрасываются
+export const VERSION = '2026-12'            // не модель — пропускается
+```
+
+```text
+$ npx letopis sync ./models.mjs --dsn "$ADMIN_DSN" --schema shop
+сухой прогон: создать 3, изменить 0, без изменений 0, системных 0
+  создать: Item, Shop, stock
+```
+
+Тот же файл можно назвать `models.ts`: Node 22.18 и новее читает TypeScript без сборки. На более старом Node 22 —
+`npx tsx node_modules/letopis/dist/cli.js sync ./models.ts …`. Файл с `export default` команда тоже поймёт, если
+по умолчанию экспортирована модель или массив моделей.
 
 В PowerShell — `--dsn $env:ADMIN_DSN`. Итог записи — `{ applied, created, updated, unchanged, skipped, lost }`.
 Записываются только переданные классы, лишние не удаляются. Безопасные изменения — новое необязательное поле или
@@ -3012,6 +3062,7 @@ npx letopis load shops.ndjson products.ndjson --dsn "$ADMIN_DSN" --schema shop -
 
 | Опция | Что делает |
 |---|---|
+| `auth` | модуль входа: `false` — дом только с базой, без паролей, кодов, приглашений и прочих функций входа ([«Модули»](#модули-что-ставить)); без опции — с модулем входа. Повторный `setup()` без `auth: false` доставляет вход в дом без него; снять стоящий вход опция не может — `setup()` накатит его заново и предупредит (`boot.auth_kept`) |
 | `models` | модели `letopis/model` — классы дома: их записывает консьерж, новые создаёт, изменённые меняет ([«Записать модель в дом»](#записать-модель-в-дом)) |
 | `seeds` | сиды после ядра: `'booking'` — демо-домен салона, или пути к своим файлам `.sql` |
 | `defaultRule` | правило по умолчанию: `'deny'` (у нового дома) или `'allow'`; без опции не меняется ([«Права»](#11-права)) |
@@ -3045,6 +3096,204 @@ lost }`), `warnings` (предупреждения; без `quiet` они печ
 (`created: false`); `setup()` разных домов одной базы друг друга не ждут. Первое построение дома ещё и заводит
 консьержа — его не запускают параллельно: два одновременных первых вызова могут оставить дом с недействующим пропуском
 (`connect()` — `no_session` или `auth_failed`), и вернуть его можно только `setup(…, { rotate: true })`.
+
+### Модули: что ставить
+
+Дом состоит из двух модулей SQL. **База** (`sql/core` в пакете) — таблицы, классы, запись и чтение, история,
+подписки, обслуживание, квартиры и прописка, вся проверка прав и RLS, ключи API и сессии по ключу. **Вход**
+(`sql/auth`) — пароль, коды из писем, приглашения, второй фактор (TOTP), внешний вход, смена контакта. Вход ставится
+поверх базы и пользуется только её функциями; база функций входа не вызывает (это сверяет проверка пакета).
+
+| Нужно | Что ставить |
+|---|---|
+| Данные из SQL или из своей программы по ключам API; людей заводит служба | `setup(…, { auth: false })` или `letopis setup --no-auth` — только база; путь от пустой базы до программы — [«Сервис на доме без входа»](#сервис-на-доме-без-входа-от-пустой-базы-до-программы) |
+| То же без Node на сервере базы | SQL-файл `setupSql(имя, { auth: false })` или `letopis sql --no-auth` и `psql` ([ниже](#дом-из-чистого-sql-setupsql)) |
+| Люди входят паролем или кодом, их зовут приглашениями | `setup()` без опции — база и вход |
+
+В доме без модуля входа методы консьержа, которым он нужен (вход паролем и кодом, приглашения, смена контакта),
+отвечают `invalid_query` (`api.auth_module_missing`) «в этом доме нет модуля входа», а не сырой ошибкой базы. Уборку
+`maintain()` в нём делает база: сессии и строки-замки; коды и приглашения убирает модуль входа, когда он стоит.
+
+Части пакета — те же модули со стороны JavaScript:
+
+| Импорт | Что даёт |
+|---|---|
+| `letopis/sql` | установка: `setup`, `demolish`, `setupSql`; модули SQL и штамп движка |
+| `letopis/auth` | консьерж `connect(пропуск)`: квартиры, вход жильцов, приглашения и почтальон; в доме без модуля входа консьерж тоже нужен — квартиры, `db.in()`, вход по ключу API |
+| `letopis/client` | `connectRoom` и цепочки — без установщика, консьержа и PGlite |
+| `letopis/model`, `letopis/mcp` | модели классов и сервер MCP, как прежде |
+| `letopis` | всё вместе |
+
+Прописать человека без приглашения — функция базы `member_add(аккаунт, роли)`: её вызывает консьерж или владелец
+квартиры (роль owner); остальным — `acl_denied` (`sql-access.member_add_denied`), а владельцу, которому матрица не
+разрешает выдать эти роли, — `acl_denied` (`sql-access.role_denied`).
+
+### Дом из чистого SQL: `setupSql`
+
+`setupSql(имя, { auth, signals, pgcrypto, login })` (из `letopis/sql`) к базе не подключается: отдаёт текст SQL-файла,
+который строит дом так же, как `setup()`, — роли, pgcrypto, схему, файлы модулей и системный сид, двумя транзакциями под
+блокировками. Его запускает администратор: `psql "<строка подключения администратора>" -v ON_ERROR_STOP=1 -f
+дом.sql` — одним соединением, транзакцию файл открывает сам. `login` — пользователь PostgreSQL вашей программы: ему файл
+выдаёт служебную роль дома; без `login` выдайте её сами — `grant letopis_a_<имя> to <пользователь>`, иначе программа не войдёт. В конце файл выпускает ключ службы и печатает его строкой `concierge_key`: ключ отдаётся
+один раз, в базе хранится только хэш. Повторный запуск ключа не выпускает, если действующий уже есть: `concierge_key`
+пуст, а psql печатает сообщение «ключ службы уже выдан»; новый ключ с отзывом прежних (их сессии гаснут) —
+`setupSql(имя, { rotateKey: true })` или `letopis sql --rotate-key`. Пропуска для `connect()` файл не даёт — его
+заводит `setup()`. То же из командной строки — `letopis sql --schema <дом> [--no-auth] [--out <файл>]`. Дом другой ревизии файл, как и
+`setup()`, не трогает: дом прошлого мажора — отказ «снесите его demolish() и постройте заново», дом новее пакета — «обновите
+пакет»; оба — до любых изменений схемы.
+
+Дальше всё — функциями базы, программа подключается своим пользователем (строкой подключения к хранилищу — к схеме
+экземпляра в базе PostgreSQL, например `"v2.shop"`):
+
+```sql
+-- войти ключом: функция отдаёт токен сессии, его кладут в настройку соединения
+select set_config('letopis.token', "v2.shop".login_apikey('<ключ службы>'), false);
+-- завести квартиру и человека (только служба)
+select "v2.shop".tenant_create('Ромашка')->>'id';                       -- id квартиры
+select "v2.shop".account_create('Анна');                                -- id аккаунта
+-- служба выбирает квартиру, в которой действует, прописывает человека и выдаёт ему ключ
+select set_config('letopis.tenant', '<id квартиры>', false);
+select "v2.shop".member_add('<id аккаунта>', '["owner"]');
+select * from "v2.shop".key_issue_for('<id аккаунта>', 'ноутбук', interval '90 days');  -- key, id
+-- выйти: сессия погашена, повторный запрос с прежним токеном — no_session
+select "v2.shop".session_logout();
+```
+
+**Служба** — консьерж, который действует сам, а не от имени жильца; ключ службы — его ключ `concierge_key`.
+`account_create`, `key_issue_for`, `key_list_for` и `key_revoke_for` вызывает только служба; жильцу и консьержу от имени жильца — `acl_denied`
+(`sql-access.not_service`). Ключ выдаётся только человеку, прописанному в выбранной квартире: аккаунт есть, но не прописан — `target_not_found`
+(`sql-access.account_not_member`). Запись и чтение — обычный SQL к таблицам схемы под той же RLS ([«Сырой SQL»](#сырой-sql)). Полный
+сценарий — пример `install/09-pure-sql`.
+
+### Люди и ключи без модуля входа: методы службы
+
+То же, что функции базы выше, — методами консьержа (`connect(пропуск)`), без SQL. Их вызывает служба (консьерж сам по
+себе); от имени жильца (`db.as`) и жильцу — `acl_denied` (`sql-access.not_service`).
+
+```ts
+const db = await connect(pass);
+await db.createTenant('Склад');
+const robot = await db.createAccount('Робот склада');          // id аккаунта
+await db.addMember(robot, 'Склад', ['owner']);                  // прописать без приглашения
+const { key, id } = await db.issueKey(robot, 'Склад', { name: 'основной', ttl: '90 days' }); // ключ — один раз
+// ключ украли: найти и отозвать — сессии по нему гаснут, следующий запрос программы — no_session
+const keys = await db.keysOf(robot);                           // [{ id, kind, ident: 'lts_3f9a…', tenant, meta: { name } … }]
+await db.revokeKey(robot, keys.find((k) => k.meta.name === 'основной')!.id);  // true
+```
+
+`db.keysOf(аккаунт)` — действующие ключи API и пары ключ + секрет во всех квартирах, без секретов; `ident` — начало
+ключа, по нему его узнают. `db.revokeKey(аккаунт, id)` отзывает ключ и гасит сессии, открытые по нему: программа,
+которая уже подключилась (`connectRoom`), получает `no_session` на следующем запросе, новый вход — `auth_failed`;
+остальные ключи аккаунта работают. Недавний вход паролем для этого не нужен — его нет у службы (жилец сам отзывает свой
+ключ `me.keys.revoke` только после входа паролем или кодом). Отозвать чужой ключ жилец, даже владелец квартиры, не может.
+Ключ, которым служба вошла сейчас, — это ключ её пропуска: его `db.revokeKey` не отзывает, отказ `invalid_data`
+(`sql-access.key_is_own_pass`), иначе каждое новое `connect(пропуск)` получало бы `no_session`. Сменить пропуск —
+`setup(мастер-ключ, дом, { rotate: true })`, ключ службы SQL-файла — `letopis sql --rotate-key`. Отзыв действует с
+ближайшей новой транзакции: в уже открытой `me.begin()` программы чтение строк больше не видит (отдаёт пусто), запись
+получает `no_session`, и изменения такой транзакции не сохранятся; транзакция только из чтений закоммитится с пустыми
+результатами, а отказ получит следующий запрос.
+В SQL — функции базы `key_list_for(аккаунт)` и `key_revoke_for(аккаунт, id)`. Примеры `install/13-service-keys`,
+`install/16-service-own-pass-key`.
+
+### Клиент без консьержа: `connectRoom`
+
+`connectRoom({ dsn, schema, apiKey | token, … })` (из `letopis/client`) открывает корень квартиры жильца по строке
+подключения программы (пользователь со служебной ролью дома) и ключу API жильца или токену уже открытой сессии, например из
+`login_apikey`. Дальше — те же цепочки, что у `db.open(ключ)`: `me.Note().rows()`. Остальные опции — как у
+`connect()` (`models`, `max`, `listen`, `cache`, `log` и другие). Нужен ровно один из `apiKey` и `token`, иначе
+`invalid_data` (`api.room_key`); неверный, отозванный или чужой ключ — `auth_failed`; пропуск консьержа вместо строки
+подключения — `invalid_data` (`api.connect_dsn_is_pass`). Каждая транзакция сверяет сессию: служба отозвала ключ
+(`db.revokeKey`) — следующий запрос `no_session`, а не пустой ответ. У корня есть `me.tenantName`, `me.account` и
+`me.keys` (`list`, `issueApiKey`, `issueKeySecret`, `revoke`); приглашений, выписки и удаления аккаунта у него нет —
+`invalid_query` (`api.client_room_only`). `close()` закрывает пул, а сессию, открытую по ключу, ещё и гасит; сессию
+из `token` не трогает. Модуль входа для этого не нужен (пример
+`install/10-client-room`).
+
+### Сервис на доме без входа: от пустой базы до программы
+
+Частый случай: людей в доме нет, данные пишет и читает программа (робот склада, загрузчик, сервис платформы). Ей нужны
+три вещи: свой пользователь PostgreSQL (строка подключения к хранилищу — к схеме экземпляра в базе PostgreSQL),
+аккаунт, прописанный в квартире, и ключ API этого аккаунта. Весь путь — пять шагов, каждый можно повторять:
+
+```text
+ администратор или CI, мастер-ключ:
+   1  letopis setup --no-auth          ──►  дом и пропуск консьержа
+   2  letopis sync ./models.mjs --apply ──►  классы дома
+   3  letopis tenant create … --if-missing ──► квартира
+   4  create role … ; grant letopis_a_… ──►  пользователь PostgreSQL программы
+ служба, пропуск консьержа:
+   5  start.ts                          ──►  аккаунт, прописка, ключ — только если их нет
+ программа, свой пользователь и ключ:
+      connectRoom({ dsn, schema, apiKey })
+```
+
+Шаги 1–4 — у администратора или в CI, с мастер-ключом:
+
+```sh
+# пропуск консьержа — секрет: из ответа setup (JSON { …, pass }) берём только pass, на экран его не выводим
+export LETOPIS_PASS=$(npx letopis setup --dsn "$ADMIN_DSN" --schema shop --no-auth | node -e \
+  'let s = ""; process.stdin.on("data", (d) => s += d).on("end", () => process.stdout.write(JSON.parse(s).pass))')
+npx letopis sync ./models.mjs --dsn "$ADMIN_DSN" --schema shop --apply
+npx letopis tenant create Склад --dsn "$ADMIN_DSN" --schema shop --if-missing
+psql "$ADMIN_DSN" -c 'create role app_shop login' -c 'grant letopis_a_shop to app_shop'
+# пароль пользователя программы — не в тексте команды: \password берёт его со стандартного ввода (в CI — из секрета
+# APP_PASSWORD) и шлёт серверу только хэш
+printf '%s\n%s\n' "$APP_PASSWORD" "$APP_PASSWORD" | psql "$ADMIN_DSN" -c '\password app_shop'
+```
+
+Повторный `setup` отдаёт тот же пропуск, `sync` без изменений модели ничего не меняет, `tenant create --if-missing`
+отвечает кодом 0. Пользователь `app_shop` — пользователь PostgreSQL программы: служебная роль дома
+`letopis_a_<имя>` даёт ему только вход ключом и цепочки под RLS, мастер-ключ программе не нужен. Создавать
+пользователя повторно не надо: `create role` второй раз ответит «уже есть». Пароль не стоит в тексте команды:
+`\password` спрашивает его дважды (без терминала — читает со стандартного ввода, куда его подаёт встроенная `printf`,
+а не аргумент, видимый в списке процессов) и шлёт серверу только хэш, поэтому в журнал сервера пароль не попадёт, а
+кавычки в нём ничего не ломают. Вручную — та же команда `\password app_shop` в `psql`. `demolish`
+сносит роли дома, а пользователя программы — нет: после сноса удалите его сами (`drop role app_shop`).
+
+Шаг 5 — маленькая программа службы с пропуском консьержа. Аккаунт, прописку и ключ она заводит, только если их ещё нет,
+поэтому её можно запускать при каждом старте сервиса (`start.ts`):
+
+<!-- проверено: два запуска подряд на PostgreSQL 18, второй ничего не создаёт -->
+```ts
+import { writeFileSync } from 'node:fs'
+import { connect } from 'letopis'
+
+const TENANT = 'Склад', ROBOT = 'Робот склада', KEY_NAME = 'основной'
+const db = await connect(process.env.LETOPIS_PASS!)              // пропуск консьержа из letopis setup
+
+if (!(await db.tenants()).some((t) => t.name === TENANT)) await db.createTenant(TENANT)
+const room = await db.in(TENANT)                                  // консьерж в квартире
+let robot = (await room.acl.people()).find((p) => p.name === ROBOT)?.account
+if (!robot) {
+  robot = await db.createAccount(ROBOT)
+  await db.addMember(robot, TENANT, ['owner'])
+}
+if (!(await db.keysOf(robot)).some((k) => k.meta.name === KEY_NAME)) {
+  const { key } = await db.issueKey(robot, TENANT, { name: KEY_NAME, ttl: '90 days' })
+  writeFileSync('robot.key', key, { mode: 0o600 })               // ключ показывается один раз: не в консоль и журнал
+  console.log('новый ключ робота записан в robot.key — перенесите его в хранилище секретов')
+} else console.log('всё уже есть: квартира, робот и его ключ')
+await db.close()
+```
+
+Первый запуск записывает ключ в файл `robot.key` с правами только владельца, второй — «всё уже есть». Ключ
+показывается один раз: перенесите его в хранилище секретов сервиса и удалите файл; в консоль и журнал CI он не
+попадает. Потеряли — отзовите старый (`db.revokeKey`) и запустите программу снова, она выпустит новый. Роль `owner` даёт
+роботу всё в его квартире; узкие права — правилами ([«Права»](#11-права)).
+
+Сама программа входит своим пользователем и ключом:
+
+```ts
+import { connectRoom } from 'letopis/client'
+
+const me = await connectRoom({ dsn: process.env.ROBOT_DSN!, schema: 'shop', apiKey: process.env.ROBOT_KEY! })
+console.log(me.tenantName, await me.Item().count())   // Склад 0
+await me.close()
+```
+
+`ROBOT_DSN` — `postgres://app_shop:<пароль APP_PASSWORD>@адрес:5432/letopis` (спецзнаки пароля — в URL-кодировке,
+`encodeURIComponent`), `ROBOT_KEY` — ключ из `robot.key`. Пропуск консьержа в `ROBOT_DSN` не годится — отказ
+`invalid_data` (`api.connect_dsn_is_pass`). То же без Node — функциями базы из SQL ([«Дом из чистого SQL»](#дом-из-чистого-sql-setupsql)).
 
 ### Консьерж и пропуск
 
@@ -3100,7 +3349,7 @@ lost }`), `warnings` (предупреждения; без `quiet` они печ
 
 ### Обновление пакета и дома
 
-У дома есть ревизия движка (сейчас 12, `built.revision` и константа `DDL_REVISION`). Выпуски одной ревизии меняют
+У дома есть ревизия движка (сейчас 13, `built.revision` и константа `DDL_REVISION`). Выпуски одной ревизии меняют
 только функции: обновили пакет — вызовите `setup()` того же дома, он накатит функции заново, данные не тронет. Пока
 этого не сделали, `connect()` предупреждает: в комментарии схемы `setup()` пишет штамп движка — версию пакета и хэш
 файлов SQL, и штамп не совпадает с пакетом. Когда дом накатила более старая версия, предупреждение советует
@@ -3121,8 +3370,7 @@ lost }`), `warnings` (предупреждения; без `quiet` они печ
 2. Новая версия пакета у одного экземпляра приложения (или отдельной командой) и `setup()` дома.
 3. Новая версия у остальных экземпляров.
 
-Миграции берут блокировку дома: запись на время обновления ждёт. У 4.x миграций пока нет (4.0, 4.1 и 4.2 — одна
-ревизия 12), обновление внутри 4.x — обычный повторный `setup()`.
+Миграции берут блокировку дома: запись на время обновления ждёт. Миграций пока нет.
 
 Дом ревизии ниже той, с которой работает пакет (прошлый мажор или дом без штампа ревизии), пакет не обновляет — отказ
 `setup()` и `connect()` до любых изменений: `invalid_data` (`boot.schema_old`) с подсказкой снести его `demolish()` и
@@ -3258,21 +3506,48 @@ letopis load <файлы…> --dsn <мастер-ключ> --schema <дом> --t
 letopis maintain --dsn <мастер-ключ> --schema <дом> [--timeout <предел>]
 letopis mcp --pass <пропуск> --api-key <ключ жильца> [--write]
   (или LETOPIS_PASS и LETOPIS_KEY; агент работает только как жилец)
+letopis setup --dsn <мастер-ключ> --schema <дом> [--no-auth] [--seed <сид>] [--rotate]
+letopis demolish --dsn <мастер-ключ> --schema <дом> --confirm <дом>
+letopis sql --schema <дом> [--no-auth] [--login <пользователь>] [--rotate-key] [--out <файл>]
+letopis tenant create <имя> --dsn <мастер-ключ> --schema <дом> [--if-missing]
+letopis tenant list --dsn <мастер-ключ> --schema <дом>
+letopis export --dsn <мастер-ключ> --schema <дом> --tenant <квартира> [--with-history] [--class <Класс>] [--out <файл>]
 # у любой команды: --log[=debug|info|warn|error|off] — события JSON-строками в stderr (без значения — info)
 ```
 
-- `<дом>` — имя из `setup()`: `shop` — это `v2.shop`, можно и полное имя. `sync`, `types`, `load` и `maintain` —
-  служебное подключение мастер-ключом в обход RLS: в консоль оно пишет предупреждение «подключение в обход RLS» — так
-  и должно быть. Держите эти команды у администратора, а не в процессе приложения.
+- `<дом>` — имя из `setup()`: `shop` — это `v2.shop`, можно и полное имя. Все команды с `--dsn` получают мастер-ключ,
+  поэтому держите их у администратора и в CI, а не в процессе приложения. `types`, `load` и `maintain` работают
+  служебным подключением в обход RLS и пишут в stderr предупреждение «подключение в обход RLS» — так и должно быть.
+  `sync` и `tenant` предупреждения не пишут: мастер-ключом они только читают из базы пропуск консьержа и работают
+  дальше консьержем, с проверкой прав. `export` тоже молчит: она только читает таблицы дома.
 - `letopis sync` записывает модели консьержем как классы дома: пропуск команда берёт из базы сама. Без `--apply` —
   сухой прогон, `--check` — код 1, если модели расходятся с домом (шаг CI перед `--apply`); вместе с `--apply` —
-  справка и код 2.
+  справка и код 2. Модуль `<модуль>` — файл JS (`.js`, `.mjs`) или TypeScript через `tsx`; команда берёт из него все
+  экспорты, которые сами — модели (`hub()`, `link()`), или массивы моделей, остальное пропускает
+  ([пример файла](#файл-моделей-для-letopis-sync)).
 - `--timeout <предел>` у `sync` и `maintain` — предел времени транзакции записи моделей и каждой порции обслуживания:
   `30s`, `5min`, `1h` или миллисекунды; без флага и с `0` — без предела (пределы роли консьержа на эти команды не
   действуют).
 - `letopis types` выдаёт объявления TypeScript по классам дома (в том числе из сидов, например `booking`), `--system`
   — ещё и по системным классам движка (`Class`, `Account`, `member`, `Resource`, `rule`). Файл `--out` она пишет только
   при успехе.
+- `letopis setup` строит или достраивает дом, как `setup()`: `--no-auth` — только база, `--seed` (можно несколько
+  раз), `--rotate`. В stdout — строка JSON `{ schema, created, revision, pass }`: `pass` — пропуск консьержа, храните
+  его как секрет; предупреждения — в stderr.
+- `letopis demolish` сносит дом со всеми данными только с `--confirm <дом>` — тем же именем ещё раз; без него — код 2
+  и отказ `model.cli_demolish_confirm`, дом цел. Ответ — строка JSON `{ schema, dropped }`.
+- `letopis sql` печатает SQL-файл установки для `psql` ([«Дом из чистого SQL»](#дом-из-чистого-sql-setupsql)) и к базе
+  не подключается, поэтому `--dsn` ей не нужен. Пример всех трёх — `install/11-cli-house`. Повторный запуск файла
+  ключ службы не выпускает, если действующий уже есть; `--rotate-key` — новый ключ с отзывом прежних.
+- `letopis tenant create <имя>` заводит квартиру (как `createTenant()`), `letopis tenant list` печатает квартиры дома.
+  Повтор с тем же именем — отказ `exists` и код 1; с `--if-missing` — код 0 и прежняя квартира, поэтому шаг выкладки
+  «`setup` → `sync` → `tenant create` → `load`» можно повторять без программы.
+- `letopis export --tenant <квартира> [--with-history] [--out <файл>]` выгружает квартиру в NDJSON для `letopis load`:
+  нынешние объекты или, с `--with-history`, все версии (`$rev`, `$at`, `$op`). Читает и дома letopis 4.x — так переносят
+  данные на 5.x ([«Переход с 4.x»](#21-версии-и-совместимость)). id объекта зависит от квартиры, поэтому объект класса
+  без ключа получает в выгрузке `$ext` — свой прежний id, объект класса с ключом узнаётся по ключу, а ссылки —
+  `{ $class, $ext }` или `{ $class, $key: [...] }`. Владелец строк (им станет квартира), прописки, правила доступа и
+  классы не выгружаются: классы пишет `letopis sync` той же моделью. Пример обеих команд — `install/14-cli-tenant-export`.
 - `letopis load` — [раздел 13](#13-массовая-загрузка), `letopis maintain` — [выше](#обслуживание-maintain),
   `letopis mcp` — [«Агенты и MCP»](#15-агенты-и-mcp).
 - Ошибки разбора аргументов — по-русски, с подсказкой `letopis --help`; `--help` — справка и код 0, неизвестная
@@ -3819,16 +4094,21 @@ await client.close()
 
 | Точка входа | Что экспортирует |
 |---|---|
-| `letopis` | `setup`, `demolish`, `connect`, `loose`; операторы `ne`, `gt`, `gte`, `lt`, `lte`, `between`, `inList`, `like`, `ilike`, `starts`, `ends`, `has`, `hasAny`, `hasAll`, `exists`, `isNull`, `not`, `or`, `isOp`; `inc`, `isInc`, `cursorOf`; `idOf`, `uuidv5`, `v5Name`, `v5Id`; `LetopisError`, `ValidationError`, `fromDbError`; `syncModels`, `generateTypes`, `schemaToTs`; `compileValidator`, `applyDefaults`, `Registry`; `totpCode`; константы `DDL_REVISION`, `RESERVED_CLASS_NAMES`, `CHAIN_METHODS`, `DB_METHODS`, `LOG_EVENTS` (каталог событий журнала); типы `House`, `HouseOptions`, `Room`, `RoomExtra`, `Key`, `KeysApi`, `KeyInfo`, `Contact`, `ContactAddress`, `Letter`, `LetterMessage`, `Postman`, `Invitation`, `Invite`, `InviteFrom`, `MaintainReport`, `SetupOptions`, `SetupResult`, `Db`, `DbBase`, `DbTx`, `TypedDb`, `SystemModels`, `Chain`, `Row`, `Expected` (строка `expect`: `{ id, rev, $action? }`), `DeleteOptions`, `RestoreOptions`, `Filter`, `FieldFilter` (значение поля в фильтре: `Record<string, FieldFilter>` — фильтр, собранный во время выполнения), `Cursor`, `LogEvent`, `WatchOptions`, `WatchEvent`, `AclApi`, `AclDecision`, `AclDataDecision`, `AclCandidate`, `AclRuleSpec`, `AclPerson` и другие |
+| `letopis` | `setup`, `demolish`, `setupSql`, `connect`, `connectRoom`, `loose`; операторы `ne`, `gt`, `gte`, `lt`, `lte`, `between`, `inList`, `like`, `ilike`, `starts`, `ends`, `has`, `hasAny`, `hasAll`, `exists`, `isNull`, `not`, `or`, `isOp`; `inc`, `isInc`, `cursorOf`; `idOf`, `uuidv5`, `v5Name`, `v5Id`; `LetopisError`, `ValidationError`, `fromDbError`; `syncModels`, `generateTypes`, `schemaToTs`; `compileValidator`, `applyDefaults`, `Registry`; `totpCode`; константы `DDL_REVISION`, `RESERVED_CLASS_NAMES`, `CHAIN_METHODS`, `DB_METHODS`, `LOG_EVENTS` (каталог событий журнала); типы `House`, `HouseOptions`, `Room`, `RoomExtra`, `Key`, `KeysApi`, `KeyInfo`, `Contact`, `ContactAddress`, `Letter`, `LetterMessage`, `Postman`, `Invitation`, `Invite`, `InviteFrom`, `MaintainReport`, `SetupOptions`, `SetupResult`, `Db`, `DbBase`, `DbTx`, `TypedDb`, `SystemModels`, `Chain`, `Row`, `Expected` (строка `expect`: `{ id, rev, $action? }`), `DeleteOptions`, `RestoreOptions`, `Filter`, `FieldFilter` (значение поля в фильтре: `Record<string, FieldFilter>` — фильтр, собранный во время выполнения), `Cursor`, `LogEvent`, `WatchOptions`, `WatchEvent`, `AclApi`, `AclDecision`, `AclDataDecision`, `AclCandidate`, `AclRuleSpec`, `AclPerson` и другие |
+| `letopis/sql` | `setup`, `demolish`, `setupSql`, `SQL_MODULES`, `FIRST_REVISION`, `engineStamp`, `DDL_REVISION`; типы `SetupOptions`, `SetupResult`, `SetupSqlOptions`, `SqlModule`, `EngineStamp` ([«Модули»](#модули-что-ставить)) |
+| `letopis/auth` | `connect`, `totpCode`; типы `House`, `HouseOptions`, `Room`, `RoomExtra`, `Key`, `KeysApi`, `KeyInfo`, `Invite`, `Invitation`, `InviteFrom`, `Contact`, `ContactAddress`, `Letter`, `LetterMessage`, `Postman` |
+| `letopis/client` | `connectRoom`, `or`, `loose`, операторы фильтров, `inc`, `isInc`, `cursorOf`, `uuidv5`, `v5Name`, `v5Id`, `idOf`, `LetopisError`, `ValidationError`; типы `RoomConnectOptions`, `Db`, `TypedDb`, `Chain`, `Row`, `Filter` и другие ([«Клиент без консьержа»](#клиент-без-консьержа-connectroom)) |
 | `letopis/model` | `hub`, `link`, `one`, `many`, `End`, типы `Infer`, `InferLinks`, `Model`, `ClassDef`, `ClassMeta`; `normalizeSchema`, `translatePattern`, тип `JsonSchema` |
 | `letopis/mcp` | `createMcpServer(me, опции)` — сервер MCP SDK с инструментами letopis на корне квартиры жильца; тип `McpOptions`: `write` — инструмент `letopis_write` (по умолчанию его нет), `maxRows` — строк в ответе (100, от 1 до 10 000), `maxBytes` — байт в ответе (50 000, от 1 000 до 50 000 000); `timeoutMs` — предел оператора одного вызова инструмента (10 000 мс, от 100 до 300 000), ожидание блокировки — половина его; `allowAclWrite` — `letopis_write` пишет и классы прав (по умолчанию — `acl_denied`); значение вне пределов — `invalid_data`. Нужен пакет `@modelcontextprotocol/server` ([раздел 15](#15-агенты-и-mcp)) |
-| CLI `letopis` | `sync`, `types`, `load`, `maintain` — с мастер-ключом (`--dsn`, `--schema`), `mcp` — с пропуском и ключом жильца ([«Командная строка»](#командная-строка)); у всех — `--log[=уровень]` ([«Логирование»](#логирование)) |
+| CLI `letopis` | `setup`, `demolish`, `sync`, `types`, `tenant`, `load`, `export`, `maintain` — с мастер-ключом (`--dsn`, `--schema`), `mcp` — с пропуском и ключом жильца; `sql` — без подключения ([«Командная строка»](#командная-строка)); у всех — `--log[=уровень]` ([«Логирование»](#логирование)) |
 
 ### Дом: `setup`, `demolish`, `connect`
 
 | Функция | Параметры → результат |
 |---|---|
-| `setup(мастер-ключ, имя, опции?)` | опции `{ models, seeds, defaultRule, rotate, signals, pglite, quiet, waitTimeoutMs, timeouts, syncTimeout, jit, log, logLevel, redact, logDbDetail }` → `{ pass, schema, created, upgraded?, revision, analyzed, warnings, models?, pglite? }` ([«Построить и достроить»](#построить-и-достроить-setup)) |
+| `setup(мастер-ключ, имя, опции?)` | опции `{ auth, models, seeds, defaultRule, rotate, signals, pglite, quiet, waitTimeoutMs, timeouts, syncTimeout, jit, log, logLevel, redact, logDbDetail }` → `{ pass, schema, created, upgraded?, revision, analyzed, warnings, models?, pglite? }` ([«Построить и достроить»](#построить-и-достроить-setup)) |
+| `setupSql(имя, опции?)` | опции `{ auth, signals, pgcrypto, login }` → текст SQL-файла установки для `psql` ([«Дом из чистого SQL»](#дом-из-чистого-sql-setupsql)) |
+| `connectRoom(опции)` | опции `{ dsn, schema, apiKey \| token, models, max, listen, cache, notifyIntervalMs, onQuery, slowMs, log, logLevel, redact, logDbDetail }` → корень квартиры жильца `Db` ([«Клиент без консьержа»](#клиент-без-консьержа-connectroom)) |
 | `demolish(мастер-ключ, имя, { quiet? })` | → `{ schema, dropped }`; дома не было — `dropped: false`, не ошибка; `quiet: true` — без строки `letopis.demolish: …` в stdout; неизвестная опция — `invalid_data` (`api.unknown_option`) |
 | `connect(пропуск, опции?)` | опции `{ postman, models, max, listen, cache, notifyIntervalMs, onQuery, slowMs, log, logLevel, redact, logDbDetail }` → консьерж `House`; `postman` — [почтальон](#почтальон); с `models` или `connect<Models>(пропуск)` — корни квартир со строгими типами |
 
@@ -4042,7 +4322,7 @@ try {
 | `api.verb_not_run` | `invalid_query` | у цепочки с глаголом записи без терминала спросили ответ: `.length`, `.map()`, `[0]`, `res.json(цепочка)` | завершить цепочку терминалом: `const rows = await me.Класс(id).update({ … }).rows()`; без терминала в базу ничего не уходит, а `await` самой цепочки ничего не делает |
 | `write.link_in_data` | `invalid_data` | имя конца (связи) в данных `create()`, `upsert()`, `update()` | конец — из пути или слотом после глагола: `.Конец.set(id)`, у списка — `.add(id)` / `.remove(id)`, снять — `.unset()` |
 | `write.create_forward` | `invalid_query` | `create()` или `upsert()` сразу после шага, чья строка сама ссылается на новую, а у нового класса конца к нему нет | создать и привязать одной транзакцией слотом у того, кто держит ссылку: `me.Владелец(id).update({}).Конец.set(me.Класс().create(данные))` |
-| `sql-access.member_invite_only` | `acl_denied` | `member().create(…)`, перенос прописки на другой аккаунт, `acl.roles()` непрописанного | позвать человека: `me.invite({ email }, роли)` — почтальон доставит ссылку, `db.accept(token)` пропишет |
+| `sql-access.member_invite_only` | `acl_denied` | `member().create(…)`, перенос прописки на другой аккаунт, `acl.roles()` непрописанного | позвать человека: `me.invite({ email }, роли)` — почтальон доставит ссылку, `db.accept(token)` пропишет; уже заведённый аккаунт — функция базы `member_add(аккаунт, роли)` ([«Модули»](#модули-что-ставить)) |
 | `sql-access.rule_foreign` | `acl_denied` | правило меняет или снимает не тот, кто его завёл | снять от имени того, кто завёл, или консьержем: `(await db.in(квартира)).acl.revoke(…)` |
 | `write.row_check_denied` | `acl_denied` | запись цепочкой: `create()` класса без права `write`; строка после `create()`, `update()` или `upsert()` не проходит условие правила записи. В `err.detail` — `{ class, action }` | выдать право `write` на класс или писать значения, которые разрешает условие правила; право `write` — это `create`, `update` и `upsert` |
 | `api.row_check_denied` | `acl_denied` | то же в сыром SQL (`me.sql`, `me.transaction`): новые значения строки запрещают правила доступа | то же |
@@ -4184,7 +4464,7 @@ function explain(e: ValidationError): string[] {
 
 ## 20. Ограничения
 
-Здесь собрано то, что letopis 4.0 сознательно не делает или делает с оговорками, и где за поведением нужно следить.
+Здесь собрано то, что letopis 5.0 сознательно не делает или делает с оговорками, и где за поведением нужно следить.
 
 **Платформа**
 
@@ -4357,12 +4637,21 @@ function explain(e: ValidationError): string[] {
   новые отказы для всех. Что снято и чем его заменить, перечисляет запись версии в [CHANGELOG.md](CHANGELOG.md). Дом
   прошлого мажора новый мажор может не обновлять.
 
-**Дом с предвыпусковой сборки 4.0.** Дом, построенный предвыпусковой сборкой 4.0 (ревизия движка та же — 12), после
-обновления пакета до выпуска 4.0.0 доводит обычный `setup()`, но хранение ключей входа в выпуске другое: прежние ключи
-API, пары ключ + секрет, сессии, приглашения и коды в нём не открываются. После `setup()` смените пропуск —
-`setup(…, { rotate: true })` — и выпустите заново ключи жильцов (`me.keys.issueApiKey`, `me.keys.issueKeySecret`);
-люди входят заново, приглашения отправляются заново. Проще для дома без нужных данных — снести его (`demolish()`) и
-построить заново.
+**Переход с 4.x на 5.0.** Дом 4.x в 5.0 не переносится: его строят заново, а данные переносят выгрузкой. Порядок
+(команды — из пакета 5.x; выгрузка читает дом 4.x, ничего в нём не меняя):
+
+```sh
+npx letopis export --schema shop --tenant Ромашка --with-history --out ромашка.ndjson   # каждую квартиру
+npx letopis demolish --schema shop --confirm shop                                      # снести дом 4.x
+npx letopis setup --schema shop            # или --no-auth, если вход паролем и приглашения не нужны
+npx letopis sync ./models.mjs --schema shop --apply
+npx letopis tenant create Ромашка --schema shop
+npx letopis load ромашка.ndjson --schema shop --tenant Ромашка --with-history
+```
+
+(`--dsn` — мастер-ключ, или переменная `LETOPIS_ADMIN_DSN`.) Затем выпустите жильцам ключи и приглашения заново:
+аккаунты, прописки и права выгрузка не переносит. Код приложения, которое ставит всё сразу и
+импортирует `letopis`, не меняется; что изменилось в 5.0 — запись версии в [CHANGELOG.md](CHANGELOG.md).
 
 Текст сообщения об ошибке в API не входит: в патче он может стать точнее. Полагайтесь на `err.code` и `err.key`.
 

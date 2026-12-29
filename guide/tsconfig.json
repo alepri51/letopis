@@ -22,6 +22,9 @@
       "letopis/mcp": [
         "../lib/src/mcp.ts"
       ],
+      "letopis/sql": ["../lib/src/parts/sql.ts"],
+      "letopis/auth": ["../lib/src/parts/auth.ts"],
+      "letopis/client": ["../lib/src/parts/client.ts"],
       "zod": [
         "../lib/node_modules/zod"
       ],

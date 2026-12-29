@@ -108,6 +108,24 @@ export const api = {
     ru: 'connect: схема {schema} — нужно v<N>.<имя>',
     hint: 'дом — схема v2.<имя>, как его назвал setup(ADMIN_DSN, имя): например, v2.salon; пропуск передавать целиком, как его вернул setup()',
   },
+  // errors.ts, fromDbError: на доме без модуля входа (setup({ auth: false })) вызвана функция входа; fn — её имя
+  'api.auth_module_missing': {
+    code: 'invalid_query',
+    ru: 'в этом доме нет модуля входа (пароль, коды из писем, приглашения, второй фактор, внешний вход): функции {fn} нет',
+    hint: 'войти ключом API (db.open({ apiKey }) или connectRoom), прописать человека — member_add; модуль входа ставит setup() без auth: false',
+  },
+  // client.ts, connectRoom(): нужен ровно один из apiKey и token — непустой строкой
+  // core.ts, open(): в dsn передан пропуск консьержа (строка из setup() с letopis_schema и letopis_key)
+  'api.connect_dsn_is_pass': {
+    code: 'invalid_data',
+    ru: 'dsn — это пропуск консьержа, а не строка подключения: пропуск передают в connect(пропуск)',
+    hint: 'connectRoom({ dsn: строка подключения вашей программы к базе, schema, apiKey }) — dsn без letopis_schema и letopis_key',
+  },
+  'api.room_key': {
+    code: 'invalid_data',
+    ru: 'connectRoom(): нужен ровно один из apiKey (ключ API жильца) и token (токен его сессии) — непустой строкой',
+    hint: "connectRoom({ dsn, schema, apiKey: 'lts_…' }) — ключ выдаёт служба (key_issue_for) или сам жилец (me.keys.issueApiKey)",
+  },
   // errors.ts, checkOptions: неизвестная опция setup(), demolish(), connect(), load(), watch(), begin(), createMcpServer(),
   // invite(), accept(), requestCode() и глаголов записи create(), update(), upsert(), delete(), restore()
   'api.unknown_option': {
@@ -533,6 +551,13 @@ export const api = {
     ru: '{method}(аккаунт): аккаунт — id аккаунта жильца (uuid), например me.account',
   },
   // core.ts, makeDb: свойство корня квартиры (invite, keys, leave…) у begin() или служебного подключения
+  // client.ts, connectRoom: свойство корня жильца, которого у подключения по ключу нет (приглашения, выписка, смена
+  // контакта, удаление аккаунта) — их делает жилец, вошедший через консьержа, или служба
+  'api.client_room_only': {
+    code: 'invalid_query',
+    ru: '{name} — нет у подключения по ключу (connectRoom): у него есть цепочки, tenantName, account и keys',
+    hint: 'приглашения, выписку и удаление аккаунта делает жилец, вошедший через консьержа (connect(пропуск), db.open), или служба (db.deleteAccount, db.addMember)',
+  },
   'api.room_only': {
     code: 'invalid_query',
     ru: '{name} — свойство корня квартиры (db.open, db.in), а не транзакции begin(): вызовите его у корня',

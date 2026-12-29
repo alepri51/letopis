@@ -427,7 +427,7 @@ export function standaloneInfo(file: string, guide: string): StandaloneInfo {
     'letopis', 'zod',
     ...imports.order.map(packageOf).filter((p): p is string => !!p && p !== 'tsx'),
     ...extra,
-  ])].map((p) => (p === 'letopis' ? 'letopis@4' : p === 'postgres' ? 'postgres@3' : p));
+  ])].map((p) => (p === 'letopis' ? 'letopis@5' : p === 'postgres' ? 'postgres@3' : p));
   const run = needDb ? `ADMIN_DSN=${DEFAULT_ADMIN_DSN} npx tsx ${name}` : `npx tsx ${name}`;
   const install = `npm init -y && npm pkg set type=module && npm i ${packages.join(' ')} && npm i -D tsx`;
   const internal = imports.order.some((m) => m.startsWith('.')) || /['"]\.\.\/(?:\.\.\/)?(?:_shared|lib)\//.test(code);

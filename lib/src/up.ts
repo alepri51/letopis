@@ -2,7 +2,7 @@
  * Дом letopis: setup() строит и достраивает его мастер-ключом (строкой подключения администратора PostgreSQL) и отдаёт
  * пропуск консьержа, demolish() — сносит.
  *
- * install() накатывает lib/sql/NN-*.sql по возрастанию номера с подстановкой имён, идемпотентно создаёт роли, выдаёт
+ * install() накатывает lib/sql/core/NN-*.sql, затем lib/sql/auth/NN-*.sql (без опции auth: false) по возрастанию номера с подстановкой имён, идемпотентно создаёт роли, выдаёт
  * себе роль-владельца `with inherit false, set true` и работает от неё только на время явного `set role`.
  * Повторный накат ничего не меняет. build() — оркестратор без Docker: ждёт базу (удалённую — до таймаута), создаёт её,
  * проверяет версию PostgreSQL (18+) и кодировку UTF8, ставит схему, кладёт сиды и выполняет ANALYZE только для таблиц
@@ -24,23 +24,13 @@ import { tlsRisk } from './tls.js';
 import { limitMs } from './tx.js';
 import { sqlCatalog } from './messages/index.js';
 import { SIGNAL_MODES, type SignalMode } from './signals.js';
+import { FIRST_REVISION, SQL_DIR, SQL_MODULES, engineFiles, engineStamp, refuseOld, stampDrift, type EngineStamp, type SqlModule } from './stamp.js';
+
+export { FIRST_REVISION, SQL_MODULES, engineStamp, refuseOld, stampDrift, type EngineStamp, type SqlModule };
 
 export const SYSTEM_ID = '2eba6d0a-1edd-4bb6-a85a-a703dab49035';
 export { SCHEMA_VERSION };
 
-/**
- * Первая ревизия движка, которую пакет открывает и обновляет: схема ниже неё или без штампа ревизии — отказ с подсказкой
- * demolish(). Поднимается только в мажоре (README, «Версии и совместимость»).
- */
-export const FIRST_REVISION = 12;
-
-/**
- * Отказ на схеме старой ревизии (0 — штампа ревизии нет): такой дом пакет не обновляет, его сносит demolish() и заново
- * строит setup(). build() зовёт её до любых изменений, connect() — до входа по ключу.
- */
-export function refuseOld(schema: string, rev: number): void {
-  if (rev < FIRST_REVISION) throw lerr('boot.schema_old', { schema, rev, want: FIRST_REVISION });
-}
 
 export interface InstallOptions {
   /** Полное имя схемы с версией, например `v2.salon`. */
@@ -51,8 +41,10 @@ export interface InstallOptions {
    * (её передаёт setup()).
    */
   app: string;
-  /** Номер последнего накатываемого файла — для пошаговых тестов. */
+  /** Номер последнего накатываемого файла базы — для пошаговых проверок (модуль входа тогда не ставится). */
   upTo?: number;
+  /** Модуль входа (lib/sql/auth): `false` — только база (ADR 0001). По умолчанию ставится. */
+  auth?: boolean;
   /** Сиды после ядра: имена lib/sql/seed.<имя>.sql (например 'booking') или пути к своим файлам .sql. */
   seeds?: string[];
   /**
@@ -78,6 +70,8 @@ export interface InstallResult {
   signals: SignalMode;
   /** Накатанные миграции (имена файлов) — при обновлении дома прошлой ревизии. */
   migrations: string[];
+  /** `auth: false`, а модуль входа в доме уже стоит: он накатан заново, снять его нельзя. */
+  authKept?: boolean;
 }
 
 /**
@@ -88,7 +82,6 @@ async function lockSchema(tx: postgres.TransactionSql, schema: string): Promise<
   await tx.unsafe(`select pg_advisory_xact_lock(hashtext('letopis'), hashtext($1))`, [schema]);
 }
 
-const SQL_DIR = fileURLToPath(new URL('../sql/', import.meta.url));
 const MIGRATE_DIR = join(SQL_DIR, 'migrate');
 const ROLE_NAME = /^[a-z_][a-z0-9_]{0,62}$/;
 const SCHEMA_NAME = /^v\d+\.[a-z_][a-z0-9_]{0,40}$/;
@@ -96,72 +89,8 @@ const SCHEMA_NAME = /^v\d+\.[a-z_][a-z0-9_]{0,40}$/;
 const quoteIdent = (name: string): string => `"${name.replace(/"/g, '""')}"`;
 const quoteLiteral = (s: string): string => `'${s.replace(/'/g, "''")}'`;
 
-/** Файлы ядра по номеру: `10-core.sql` … `99-revision.sql`; сиды демо-домена сюда не входят. */
-async function engineFiles(upTo = 99): Promise<string[]> {
-  const files = (await readdir(SQL_DIR)).filter((f) => /^\d{2}-[a-z0-9.-]+\.sql$/.test(f));
-  return files.filter((f) => Number(f.slice(0, 2)) <= upTo).sort();
-}
 
-/** Штамп движка: версия пакета и хэш файлов ядра (`99-revision.sql` пишет его в комментарий схемы). */
-export interface EngineStamp {
-  version: string;
-  sql: string;
-}
 
-let stamp: EngineStamp | undefined;
-
-/**
- * Штамп движка этого пакета. Хэш — по исходному тексту файлов ядра до подстановок (переводы строк — LF) и по каталогу
- * сообщений базы (разделы sql-*, подстановка @MESSAGES@): одна и та же сборка даёт один штамп при любых опциях
- * установки, а версия пакета без правок SQL и этих разделов штамп не меняет.
- */
-export async function engineStamp(): Promise<EngineStamp> {
-  if (stamp) return stamp;
-  const h = createHash('sha256');
-  for (const f of await engineFiles()) h.update(`${f}\n${(await readFile(join(SQL_DIR, f), 'utf8')).replace(/\r\n/g, '\n')}\n`);
-  h.update(`@MESSAGES@\n${JSON.stringify(sqlCatalog())}\n`);
-  const version = (createRequire(import.meta.url)('../package.json') as { version: string }).version;
-  return (stamp = { version, sql: h.digest('hex').slice(0, 16) });
-}
-
-/** Сравнение версий semver (метаданные сборки не учитываются): меньше нуля, ноль, больше нуля. */
-function compareVersions(a: string, b: string): number {
-  const parse = (v: string) => {
-    const [core, pre] = v.split('+')[0].split(/-(.*)/s);
-    return { core: core.split('.').map(Number), pre: pre ? pre.split('.') : [] };
-  };
-  const x = parse(a);
-  const y = parse(b);
-  for (let i = 0; i < 3; i++) if ((x.core[i] ?? 0) !== (y.core[i] ?? 0)) return (x.core[i] ?? 0) - (y.core[i] ?? 0);
-  if (!x.pre.length || !y.pre.length) return y.pre.length - x.pre.length; // выпуск старше своих предварительных версий
-  for (let i = 0; i < Math.max(x.pre.length, y.pre.length); i++) {
-    const p = x.pre[i];
-    const q = y.pre[i];
-    if (p === undefined || q === undefined) return p === undefined ? -1 : 1;
-    if (p === q) continue;
-    const pn = /^\d+$/.test(p);
-    const qn = /^\d+$/.test(q);
-    if (pn && qn) return Number(p) - Number(q);
-    if (pn !== qn) return pn ? -1 : 1;
-    return p < q ? -1 : 1;
-  }
-  return 0;
-}
-
-/**
- * Штамп схемы (комментарий схемы) против файлов ядра пакета — текст предупреждения или null. Ревизия та же, а
- * функции поставила другая версия движка: после обновления пакета не накатили setup().
- */
-export async function stampDrift(schema: string, comment: string): Promise<string | null> {
-  const code = await engineStamp().catch(() => null); // файлов ядра рядом со сборкой нет — сверять не с чем
-  if (!code || /\bsql=([0-9a-f]+)/.exec(comment)?.[1] === code.sql) return null;
-  const was = /\bengine=(\S+)/.exec(comment)?.[1];
-  // схему обновила версия новее пакета — или в штампе нет версии (его правили руками: штамп setup() пишет всегда с
-  // версией), другая сборка той же версии, другая версия
-  const key: MsgKey = was && compareVersions(was, code.version) > 0 ? 'boot.stamp_newer'
-    : !was ? 'boot.stamp_unknown' : was === code.version ? 'boot.stamp_other_build' : 'boot.stamp_other_version';
-  return 'letopis: ' + lmsg(key, { schema, version: code.version, ...(was ? { was } : {}) });
-}
 
 export function substitute(text: string, vars: Record<string, string>): string {
   return text.replace(/@([A-Z_]+)@/g, (m, k: string) => {
@@ -242,7 +171,8 @@ export async function install(sql: postgres.Sql, opts: InstallOptions): Promise<
   vars.ENGINE_VERSION = st.version;
   vars.ENGINE_SQL = st.sql;
 
-  const files = await engineFiles(opts.upTo);
+  let files = await engineFiles(opts.upTo, opts.auth === false ? ['core'] : SQL_MODULES);
+  let authKept = false;
   const migrateDir = opts.migrationsDir ?? MIGRATE_DIR;
   let found: number | null = null;
   let migrations: string[] = [];
@@ -271,6 +201,17 @@ export async function install(sql: postgres.Sql, opts: InstallOptions): Promise<
     }
     signals = opts.signals ?? saved ?? 'class';
     vars.SIGNALS = signals;
+    // auth: false на доме, где модуль входа уже стоит: накат одной базы заменил бы точку расширения maintain_ext
+    // заглушкой, а функции входа остались бы без уборки кодов и приглашений. Снять модуль накат не может — он
+    // накатывается заново, setup() предупреждает (boot.auth_kept)
+    if (opts.auth === false && reg?.ok) {
+      const [a] = await tx.unsafe(`select exists (select 1 from pg_proc where proname = 'login_cred'
+        and pronamespace = $1::regnamespace) as ok`, [quoteIdent(opts.schema)]);
+      if (a?.ok) {
+        authKept = true;
+        files = await engineFiles(opts.upTo, SQL_MODULES);
+      }
+    }
     // обновление дома прошлой ревизии: структурные изменения (колонки, ограничения, перенос данных) — до повторного наката
     // функций ядра, той же транзакцией: ошибка любой миграции или файла ядра откатывает всё, дом остаётся прежним
     for (const m of migrations) {
@@ -306,7 +247,7 @@ export async function install(sql: postgres.Sql, opts: InstallOptions): Promise<
       }
     }
   });
-  return { schema: opts.schema, owner, app, signals, migrations, found };
+  return { schema: opts.schema, owner, app, signals, migrations, found, ...(authKept ? { authKept } : {}) };
 }
 
 /** Миграции с номером выше ревизии from и не выше DDL_REVISION: `0013-описание.sql`, по номеру. */
@@ -465,7 +406,12 @@ async function build(opts: BuildOptions, lg: Log): Promise<BuildResult> {
     // обновление дома прошлой ревизии: в журнал — с какой на какую; резервную копию делают до setup() (README)
     if (before !== null && before < DDL_REVISION) log(lmsg('boot.log_upgrading', { schema, from: before, to: DDL_REVISION }));
     const { dsn: _d, schema: _sc, quiet: _q, waitTimeoutMs: _w, pglite: _p, log: _lg, logLevel: _ll, redact: _rd, ...rest } = opts;
-    const { found, ...res } = await install(sql, { ...rest, schema });
+    const { found, authKept, ...res } = await install(sql, { ...rest, schema });
+    if (authKept) {
+      const w = lmsg('boot.auth_kept', { schema });
+      warnings.push(w);
+      warn(w);
+    }
     // ANALYZE — только там, где статистики ещё нет: на повторном накате это самая дорогая часть. От роли владельца, как у
     // загрузчика: таблицы принадлежат ей, а установщик без суперпользователя наследования её прав не имеет — его ANALYZE
     // PostgreSQL пропускал бы с WARNING. В analyzed — только таблицы, где статистика появилась; оставшиеся без неё —
@@ -573,6 +519,11 @@ export interface SetupOptions extends LogOptions {
   pglite?: boolean | PgliteOptions;
   /** Режим сигналов. */
   signals?: SignalMode;
+  /**
+   * Модуль входа: пароль, коды из писем, приглашения, второй фактор, внешний вход. `false` — дом только с базой: вход
+   * ключом и сессии из SQL, прописка — member_add (ADR 0001). По умолчанию ставится; уже поставленный `false` не снимает.
+   */
+  auth?: boolean;
   /** Правило по умолчанию (все → *): deny на свежем доме; allow открывает всё, что не решено другими правилами. */
   defaultRule?: 'deny' | 'allow';
   /** Новый пароль роли и новый ключ консьержа: прежний пропуск сразу перестаёт работать. */
@@ -624,7 +575,7 @@ export interface SetupResult {
 
 const DEMOLISH_OPTIONS = { quiet: true } as const;
 const SETUP_OPTIONS = {
-  models: true, seeds: true, pglite: true, signals: true, defaultRule: true, rotate: true, waitTimeoutMs: true, quiet: true,
+  models: true, seeds: true, pglite: true, signals: true, auth: true, defaultRule: true, rotate: true, waitTimeoutMs: true, quiet: true,
   timeouts: true, syncTimeout: true, jit: true, log: true, logLevel: true, redact: true, logDbDetail: true,
 } satisfies Record<keyof SetupOptions, true>;
 const TIMEOUT_FIELDS = { statement: true, lock: true, idleInTransaction: true } as const;
@@ -728,6 +679,108 @@ function houseNames(name: string): { schema: string; role: string; app: string }
   return { schema: `${SCHEMA_VERSION}.${name}`, role: houseRole('letopis_c_', name), app: houseRole('letopis_a_', name) };
 }
 
+/** Опции setupSql(). */
+export interface SetupSqlOptions {
+  /** Модуль входа: `false` — только база (ADR 0001). По умолчанию входит в файл. */
+  auth?: boolean;
+  /** Режим сигналов нового дома (по умолчанию `class`). */
+  signals?: SignalMode;
+  /** Схема, где стоит или встанет расширение pgcrypto (по умолчанию `public`). */
+  pgcrypto?: string;
+  /** Пользователь PostgreSQL программы, которой выдать служебную роль дома (`grant letopis_a_<имя> to <пользователь>`). */
+  login?: string;
+  /**
+   * Новый ключ службы с отзывом прежних (их сессии гаснут). Без опции повторный запуск файла ключ не выпускает, если
+   * действующий уже есть: ключи не копятся (#86). Для дома из setup() ключ службы меняет setup({ rotate: true }).
+   */
+  rotateKey?: boolean;
+}
+
+/**
+ * SQL установки дома одним файлом — для `psql` без Node (5.0, задача #70): `psql "$DSN" -v ON_ERROR_STOP=1 -f дом.sql`.
+ * Делает то же, что накат setup(): роли владельца схемы и служебная роль дома, pgcrypto, схема, файлы базы (и модуля
+ * входа без `auth: false`) и системный сид — одной транзакцией под блокировкой дома; в конце выпускает ключ консьержа
+ * (службы) и печатает его строкой `concierge_key` — он отдаётся один раз, в базе только хэш. Повторный запуск ключ не
+ * выпускает, если действующий уже есть (concierge_key пуст, сообщение boot.sql_key_kept); `rotateKey` — новый ключ, прежние
+ * отозваны. Пропуска (`connect(pass)`) файл не даёт: пароль роли консьержа и пропуск заводит setup().
+ * Запускает администратор (суперпользователь или роль, которая может создавать роли и стать владельцем схемы).
+ */
+export async function setupSql(name: string, opts: SetupSqlOptions = {}): Promise<string> {
+  checkOptions('setupSql', opts, { auth: true, signals: true, pgcrypto: true, login: true, rotateKey: true });
+  const { schema, app } = houseNames(name);
+  const owner = 'letopis_owner';
+  const signals = opts.signals ?? 'class';
+  if (!SIGNAL_MODES.includes(signals)) throw lerr('boot.signals_mode', { modes: SIGNAL_MODES.join(', '), signals: String(signals) });
+  const nsp = opts.pgcrypto ?? 'public';
+  for (const r of [nsp, ...(opts.login !== undefined ? [opts.login] : [])]) if (!ROLE_NAME.test(r)) throw lerr('boot.role_name', { role: r });
+  const st = await engineStamp();
+  const vars: Record<string, string> = {
+    SCHEMA: quoteIdent(schema), SCHEMA_NAME: schema, OWNER: quoteIdent(owner), OWNER_NAME: owner,
+    APP: quoteIdent(app), APP_NAME: app, PGCRYPTO: quoteIdent(nsp), SYSTEM: SYSTEM_ID,
+    RESERVED_NAMES: RESERVED_CLASS_NAMES.map(quoteLiteral).join(', '),
+    MESSAGES: quoteLiteral(JSON.stringify(sqlCatalog())), SIGNALS: signals,
+    ENGINE_VERSION: st.version, ENGINE_SQL: st.sql,
+  };
+  const out: string[] = [
+    `-- letopis ${st.version}: установка дома ${schema} одним файлом (setupSql; модули: ${opts.auth === false ? 'база' : 'база, вход'}).`,
+    '-- Запуск: psql "<строка подключения администратора>" -v ON_ERROR_STOP=1 -f <этот файл>',
+    'begin;',
+    `select pg_advisory_xact_lock(hashtext('letopis'), hashtext('install'));`,
+    ...[owner, app].map((r) => `do $$ begin
+  if not exists (select 1 from pg_roles where rolname = ${quoteLiteral(r)}) then create role ${quoteIdent(r)} nologin; end if;
+end $$;`),
+    `do $$ begin
+  grant ${quoteIdent(owner)} to current_user with inherit false, set true;
+exception when duplicate_object or unique_violation or invalid_grant_operation then null;
+end $$;`,
+    `create extension if not exists pgcrypto schema ${quoteIdent(nsp)};`,
+    `grant usage on schema ${quoteIdent(nsp)} to ${quoteIdent(owner)};`,
+    ...(opts.login !== undefined ? [`grant ${quoteIdent(app)} to ${quoteIdent(opts.login)};`] : []),
+    'commit;',
+    'begin;',
+    `select pg_advisory_xact_lock(hashtext('letopis'), hashtext(${quoteLiteral(schema)}));`,
+    // дом другой ревизии файл не трогает, как и setup() (refuseOld, boot.schema_newer): до любых изменений схемы
+    `do $$ declare r int; begin
+  if exists (select 1 from pg_namespace where nspname = ${quoteLiteral(schema)}) then
+    r := coalesce(substring(obj_description(${quoteLiteral(quoteIdent(schema))}::regnamespace, 'pg_namespace') from 'ddl_revision=([0-9]+)')::int, 0);
+    if r < ${FIRST_REVISION} then
+      raise exception '%', format(${quoteLiteral(lerr('boot.schema_old', { schema, rev: '%s', want: FIRST_REVISION }).message)}, r);
+    elsif r > ${DDL_REVISION} then
+      raise exception '%', format(${quoteLiteral(lerr('boot.schema_newer', { schema, rev: '%s', known: DDL_REVISION }).message)}, r);
+    end if;
+  end if;
+end $$;`,
+    `create schema if not exists ${quoteIdent(schema)} authorization ${quoteIdent(owner)};`,
+    `set local role ${quoteIdent(owner)};`,
+  ];
+  for (const f of await engineFiles(99, opts.auth === false ? ['core'] : SQL_MODULES)) {
+    out.push(`-- ===== ${f} =====`, substitute(await readFile(join(SQL_DIR, f), 'utf8'), vars));
+  }
+  const S = quoteIdent(schema);
+  // действующие ключи службы (и её сессии) — строки secret аккаунта категории Service
+  const svcKeys = (kinds: string) => `${S}.secret s where s.kind in (${kinds}) and s.deleted_at is null
+    and (s.expires_at is null or s.expires_at > clock_timestamp())
+    and s.account in (select a.id from ${S}.entity a where a.class = 'Account' and a.tenant = '${SYSTEM_ID}'::uuid and a.data->'categories' ? 'Service')`;
+  out.push(
+    opts.rotateKey
+      ? `-- новый ключ службы: прежние ключи и их сессии отозваны\nupdate ${svcKeys("'APIKEY', 'SESSION'")
+        .replace(/ s where /, ' s set deleted_at = clock_timestamp() where ')};`
+      : `-- ключ службы уже есть — новый не выпускается (повторный запуск файла не копит ключи)
+do $$ begin
+  if exists (select 1 from ${svcKeys("'APIKEY'")}) then
+    raise notice '%', ${quoteLiteral(lmsg('boot.sql_key_kept', { schema }))};
+  end if;
+end $$;`,
+    '-- ключ консьержа (службы): печатается один раз; пусто — ключ уже выдан',
+    `select case when ${opts.rotateKey ? 'false' : `exists (select 1 from ${svcKeys("'APIKEY'")})`} then null else ` +
+      `(select k.key from (select 'lts_' || encode(${quoteIdent(nsp)}.gen_random_bytes(32), 'hex') as key) k ` +
+      `where ${S}.bootstrap_service(k.key) is not null) end as concierge_key;`,
+    'commit;',
+    '',
+  );
+  return out.join('\n');
+}
+
 /**
  * Пропуск: строка подключения роли консьержа с домом и его ключом. bypass — PGlite: подключение суперпользователем,
  * пропуск разрешает обход RLS (права там не проверяются).
@@ -825,6 +878,7 @@ async function setupCore(adminDsn: string, schema: string, role: string, app: st
   const r = await build({
     ...(opts.pglite ? { pglite: opts.pglite } : { dsn: adminDsn }), schema, app,
     ...(opts.seeds ? { seeds: opts.seeds } : {}), ...(opts.signals ? { signals: opts.signals } : {}),
+    ...(opts.auth === false ? { auth: false } : {}),
     ...(opts.quiet ? { quiet: true } : {}), ...(opts.waitTimeoutMs !== undefined ? { waitTimeoutMs: opts.waitTimeoutMs } : {}),
   }, lg);
   const dsn = r.pglite ? r.pglite.dsn : adminDsn;

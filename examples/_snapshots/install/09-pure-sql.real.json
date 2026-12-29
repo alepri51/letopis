@@ -1,0 +1,101 @@
+{
+  "id": "install/09-pure-sql",
+  "initial": {
+    "entity": [],
+    "log": [],
+    "secret": []
+  },
+  "steps": [
+    {
+      "result": {
+        "ключ службы выдан": true,
+        "функции в доме": [
+          "account_create",
+          "key_issue_for",
+          "login_apikey",
+          "member_add"
+        ]
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "организаций": 2,
+        "людей": 3,
+        "ключи выданы": true
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "member"
+      ]
+    },
+    {
+      "result": {
+        "сейчас": [
+          {
+            "text": "купить молоко и хлеб",
+            "rev": 2
+          }
+        ],
+        "история": [
+          {
+            "rev": 1,
+            "op": "create",
+            "text": "купить молоко"
+          },
+          {
+            "rev": 2,
+            "op": "update",
+            "text": "купить молоко и хлеб"
+          }
+        ]
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "Class",
+        "Note"
+      ]
+    },
+    {
+      "result": {
+        "Борис видит заметок": 0,
+        "Анна выдаёт ключ": "acl_denied (sql-access.not_service)",
+        "Олег прописывает": "acl_denied (sql-access.member_add_denied)"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "после выхода": "no_session (sql-access.no_session)"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "session:f1f30d7613f8cb0d"
+      ]
+    }
+  ],
+  "output": "Шаг 1. Файл установки и дом только с базой\n{\n  \"ключ службы выдан\": true,\n  \"функции в доме\": [\n    \"account_create\",\n    \"key_issue_for\",\n    \"login_apikey\",\n    \"member_add\"\n  ]\n}\n\nШаг 2. Служба: организации, люди, прописка, первые ключи\n{\n  \"организаций\": 2,\n  \"людей\": 3,\n  \"ключи выданы\": true\n}\n\nШаг 3. Анна: свой класс, запись, правка, история\n{\n  \"сейчас\": [\n    {\n      \"text\": \"купить молоко и хлеб\",\n      \"rev\": 2\n    }\n  ],\n  \"история\": [\n    {\n      \"rev\": 1,\n      \"op\": \"create\",\n      \"text\": \"купить молоко\"\n    },\n    {\n      \"rev\": 2,\n      \"op\": \"update\",\n      \"text\": \"купить молоко и хлеб\"\n    }\n  ]\n}\n\nШаг 4. Чужое не видно, чужое не выдать\n{\n  \"Борис видит заметок\": 0,\n  \"Анна выдаёт ключ\": \"acl_denied (sql-access.not_service)\",\n  \"Олег прописывает\": \"acl_denied (sql-access.member_add_denied)\"\n}\n\nШаг 5. Выход: старая сессия больше не работает\n{\n  \"после выхода\": \"no_session (sql-access.no_session)\"\n}",
+  "exitCode": 0
+}

@@ -253,10 +253,25 @@ function refOf(reg: Registry, tenant: string, end: EndInfo, v: unknown): { id: s
   if (!c || c.abstract) return { error: lmsg('write.load_target_class', { name }) };
   if ('$key' in v) {
     const vals = v.$key;
-    if (!Array.isArray(vals) || vals.length !== c.key.length || !vals.every((x) => typeof x === 'string')) {
+    // часть ключа, которая сама ссылка (конец класса), — id или такая же ссылка { $key } / { $ext } (так её пишет
+    // letopis export: id объекта зависит от квартиры и в новый дом как есть не переносится)
+    if (!Array.isArray(vals) || vals.length !== c.key.length
+      || !vals.every((x, i) => typeof x === 'string' || (c.ends[c.key[i]] !== undefined && isObj(x)))) {
       return { error: lmsg('write.load_target_key', { cls: c.name, key: c.key.join(', ') }) };
     }
-    return { id: v5Id(tenant, c.name, vals.map((x, i) => (c.ends[c.key[i]] ? (x as string).toLowerCase() : (x as string)))) };
+    const parts: string[] = [];
+    for (let i = 0; i < vals.length; i++) {
+      const x = vals[i];
+      const end = c.ends[c.key[i]];
+      if (!end) {
+        parts.push(x as string);
+        continue;
+      }
+      const r = refOf(reg, tenant, end, x);
+      if ('error' in r) return r;
+      parts.push(r.id);
+    }
+    return { id: v5Id(tenant, c.name, parts) };
   }
   if (c.key.length) return { error: lmsg('write.load_ext_keyed', { cls: c.name, key: c.key.join(', ') }) };
   if (typeof v.$ext !== 'string') return { error: lmsg('write.load_ext_string') };
