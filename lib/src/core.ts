@@ -786,10 +786,17 @@ async function open(opts: ConnectOptions, base: Log, info: Record<string, unknow
     };
     // классы квартиры tenant под контекстом txc; null — контекст уже не в этой квартире (сессия кончилась, жилец
     // выписался): тогда прежний реестр остаётся, а не пустеет
+    // Квартира контекста и её классы — одним оператором, то есть одним снимком. Двумя операторами (сначала ctx_tenant,
+    // потом строки Class) выход жильца между ними давал пустой реестр: сессия уже погашена, RLS скрывает все строки
+    // Class, а квартира сверена ещё по живой сессии. Такой реестр ложился в общий реестр квартиры, и шаги корней в ней
+    // отказывали «нет ни одного класса» (soak 5.0, as:invalid_class). Без строк System (они есть в любом доме) ответ — не
+    // реестр, а погашенный контекст: null, реестр не трогаем.
     const loadClasses = (txc: TxContext, tenant: string) => runTx(txc, async (q) => {
-      const [t] = await q.unsafe(`select ${S}.ctx_tenant() as t`);
-      if (String(t?.t ?? '').toLowerCase() !== tenant.toLowerCase()) return null;
-      return q.unsafe(`select tenant, rev, data from ${S}.entity where class = 'Class' and tenant in (${S}.ctx_tenant(), '${SYSTEM_ID}')`);
+      const rows = await q.unsafe(`select c.t, e.tenant, e.rev, e.data from (select ${S}.ctx_tenant() as t) c
+        left join ${S}.entity e on e.class = 'Class' and e.tenant in (c.t, '${SYSTEM_ID}')`);
+      if (String(rows[0]?.t ?? '').toLowerCase() !== tenant.toLowerCase()) return null;
+      if (!rows.some((r) => String(r.tenant ?? '').toLowerCase() === SYSTEM_ID.toLowerCase())) return null;
+      return rows.filter((r) => r.tenant != null).map(({ tenant: t, rev, data }) => ({ tenant: t, rev, data }));
     }, { read: true });
     // реестры корней квартир — общие на квартиру; txc — контекст последнего открытого в ней корня. Порядок карты —
     // давность обращения: сверх limits.asRegistries вытесняется самый давний (иначе процесс, который работает во многих
@@ -810,12 +817,15 @@ async function open(opts: ConnectOptions, base: Log, info: Record<string, unknow
       const t0 = performance.now();
       const rows = await runTx(ctx, async (q) => {
         // аккаунт сессии — для полей account событий лога корня
-        const [t] = await q.unsafe(`select ${S}.ctx_tenant() as t, ${S}.ctx_account() as a`);
-        root.tenant = (t?.t as string | null) ?? null;
-        root.account = (t?.a as string | null) ?? null;
-        return q.unsafe(`select tenant, rev, data from ${S}.entity where class = 'Class' and tenant in (${S}.ctx_tenant(), '${SYSTEM_ID}')`);
+        // контекст и классы — одним оператором (одним снимком), как в loadClasses
+        const r = await q.unsafe(`select c.t, c.a, e.tenant, e.rev, e.data from (select ${S}.ctx_tenant() as t, ${S}.ctx_account() as a) c
+          left join ${S}.entity e on e.class = 'Class' and e.tenant in (c.t, '${SYSTEM_ID}')`);
+        root.tenant = (r[0]?.t as string | null) ?? null;
+        root.account = (r[0]?.a as string | null) ?? null;
+        return r.filter((x) => x.tenant != null).map(({ tenant, rev, data }) => ({ tenant, rev, data }));
       });
-      root.registry.load(rows as never);
+      // без строк System контекст уже погашен (сессия закрыта посреди обновления): прежний реестр не затираем пустым
+      if (rows.some((x) => String(x.tenant).toLowerCase() === SYSTEM_ID.toLowerCase())) root.registry.load(rows as never);
       if (base.wants('registry.refresh')) {
         base.emit('registry.refresh', { op: 'refresh', ms: performance.now() - t0, rows: rows.length, tenant: root.tenant ?? undefined,
           account: root.account ?? undefined, ...(only ? { detail: { tenants: only.size } } : {}) });
