@@ -21,7 +21,7 @@
  *     в stdout — JSON { schema, created, revision, pass }: пропуск консьержа, его хранят как секрет
  *   letopis demolish --dsn … --schema <дом> --confirm <дом> — снести дом со всеми данными (demolish()); --confirm с тем же
  *     именем обязателен
- *   letopis sql --schema <дом> [--no-auth] [--login <логин>] [--out <файл>] — SQL-файл установки для psql (setupSql()),
+ *   letopis sql --schema <дом> [--no-auth] [--login <пользователь>] [--out <файл>] — SQL-файл установки для psql (setupSql()),
  *     без подключения к базе
  *   --log[=уровень] — у любой команды: события JSON-строками в stderr, уровень debug|info|warn|error|off, без значения —
  *     info; без флага действует LETOPIS_LOG
@@ -52,7 +52,7 @@ letopis mcp --pass <пропуск> --api-key <ключ жильца> [--write]
 letopis setup --dsn <мастер-ключ> --schema <дом> [--no-auth] [--seed <сид>] [--rotate]
   (в stdout — JSON с пропуском консьержа: храните его как секрет)
 letopis demolish --dsn <мастер-ключ> --schema <дом> --confirm <дом>
-letopis sql --schema <дом> [--no-auth] [--login <логин>] [--out <файл>]
+letopis sql --schema <дом> [--no-auth] [--login <пользователь>] [--out <файл>]
   (SQL-файл установки для psql; --no-auth — только база, без модуля входа)
 у любой команды: --log[=debug|info|warn|error|off] — события JSON-строками в stderr (без значения — info)
 (<мастер-ключ> — строка подключения администратора PostgreSQL, флаг --dsn или переменная LETOPIS_ADMIN_DSN;

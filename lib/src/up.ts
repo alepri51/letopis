@@ -687,7 +687,7 @@ export interface SetupSqlOptions {
   signals?: SignalMode;
   /** Схема, где стоит или встанет расширение pgcrypto (по умолчанию `public`). */
   pgcrypto?: string;
-  /** Логин PostgreSQL программы, которой выдать служебную роль дома (`grant letopis_a_<имя> to <логин>`). */
+  /** Пользователь PostgreSQL программы, которой выдать служебную роль дома (`grant letopis_a_<имя> to <пользователь>`). */
   login?: string;
 }
 

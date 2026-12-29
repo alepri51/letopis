@@ -193,7 +193,7 @@ console.log(r)   // { schema: 'v2.shop', dropped: true }; дома не было
 
 Части пакета повторяют модули: `letopis/sql` — установка (`setup`, `demolish`, `setupSql`), `letopis/auth` — консьерж: квартиры, вход и приглашения (в доме без модуля входа — квартиры и вход по ключу API), `letopis/client` — цепочки без консьержа и установщика. `letopis` по-прежнему отдаёт всё.
 
-**Дом одним SQL-файлом.** `setupSql('имя', { auth: false })` или `letopis sql --schema имя --no-auth` отдаёт файл, который администратор выполняет через `psql` — Node на сервере базы не нужен. Файл печатает ключ службы — консьержа, который действует сам, а не от имени жильца. Без `login` (`--login`) служебную роль дома программе выдают сами: `grant letopis_a_<имя> to <логин>`. Дальше всё делают функции базы: вход ключом `login_apikey`, квартиры `tenant_create`, люди `account_create`, прописка `member_add`, их ключи `key_issue_for`, выход `session_logout`.
+**Дом одним SQL-файлом.** `setupSql('имя', { auth: false })` или `letopis sql --schema имя --no-auth` отдаёт файл, который администратор выполняет через `psql` — Node на сервере базы не нужен. Файл печатает ключ службы — консьержа, который действует сам, а не от имени жильца. Без `login` (`--login`) служебную роль дома программе выдают сами: `grant letopis_a_<имя> to <пользователь>`. Дальше всё делают функции базы: вход ключом `login_apikey`, квартиры `tenant_create`, люди `account_create`, прописка `member_add`, их ключи `key_issue_for`, выход `session_logout`.
 
 <Example id="install/09-pure-sql" />
 
