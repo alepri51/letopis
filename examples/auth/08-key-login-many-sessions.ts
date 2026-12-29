@@ -4,6 +4,8 @@
 // Ожидаемое: каждый вход открывает квартиру Анны; медиана входа в большом доме дольше, чем в пустом, меньше чем на
 // 15 мс. Прежде функция входа искала строку только что выданной сессии без условия «не погашена», частичный индекс
 // сессий не подходил, и каждый вход читал таблицу секретов целиком — на 300 000 сессий около 40 мс сверху.
+// Отдельно — три попытки войти жильцом по ключу консьержа (из его пропуска): каждая — auth_failed, живых сессий
+// не прибавилось (выданную сессию функция входа сразу гасит).
 // Дата: 29.12.2026. Источник: задача #64 (находка независимой проверки пакета 4.2.0).
 import { example } from '../_shared/example.ts';
 
@@ -31,7 +33,7 @@ export default example({
     'Вход по ключу API выдаёт новую сессию и сразу находит её строку по хэшу токена. Поиск идёт по частичному индексу ' +
     'живых сессий, поэтому время входа не растёт с числом сессий в доме.',
   tables: [],
-  covers: ['keys.issueApiKey', 'house.open'],
+  covers: ['keys.issueApiKey', 'house.open', 'error.auth_failed'],
   steps: [
     {
       title: 'Вход ключом: в пустом доме и при 300 000 сессий',
@@ -65,6 +67,23 @@ export default example({
             throw new Error(`вход по ключу: в большом доме дольше на ${extra} мс (${seen}), ${JSON.stringify(r)}`);
           }
         },
+      },
+    },
+    {
+      title: 'Ключ консьержа квартиру жильца не открывает',
+      text:
+        'Ключ консьержа (он в пропуске `letopis_key`) — тоже ключ API, но квартиры у него нет: `db.open({ apiKey })` ' +
+        'с ним — `auth_failed`. Функция входа успевает выдать сессию и тут же гасит её, поэтому число живых сессий ' +
+        'в доме не меняется.',
+      run: async ({ db, pass, admin, schema }) => {
+        const S = `"${schema}"`; // скрыть
+        const key = new URL(pass).searchParams.get('letopis_key')!;
+        const live = async () => (await admin.unsafe(`select count(*)::int as n from ${S}.secret
+          where kind = 'SESSION' and deleted_at is null`))[0].n;
+        const before = await live();
+        const tries: string[] = [];
+        for (let i = 0; i < 3; i++) tries.push(await db.open({ apiKey: key }).then(() => 'вошёл', (e) => e.code));
+        return { 'попытки входа': tries, 'живых сессий прибавилось': (await live()) - before };
       },
     },
   ],
