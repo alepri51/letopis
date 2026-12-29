@@ -671,7 +671,8 @@ end $$;
 
 -- Отозвать ключ аккаунта — служба (консьерж сам по себе): ключ API или пару ключ + секрет по id из key_list_for; вместе
 -- с ключом гаснут сессии, открытые по нему (auth_kill_cred), — программа с украденным ключом теряет доступ сразу.
--- Свой ключ служба отзывает так же (смена ключа службы), текущая сессия службы при этом остаётся. Ключа нет, он уже
+-- Свой прежний ключ служба отзывает так же; ключ, которым открыта её нынешняя сессия (ключ пропуска), — отказ
+-- key_is_own_pass. Ключа нет, он уже
 -- отозван или принадлежит другому аккаунту — false. Недавний интерактивный вход не нужен: его нет у службы (5.0, #81).
 create or replace function @SCHEMA@.key_revoke_for(p_account uuid, p_id uuid) returns boolean
 language plpgsql volatile security definer
@@ -692,6 +693,12 @@ begin
   for update;
   if cr.kind is null then
     return false;
+  end if;
+  -- ключ, которым открыта нынешняя сессия службы, — это ключ её пропуска (connect(пропуск)) или ключ службы SQL-файла:
+  -- отзыв оставил бы дом без входа по пропуску (новые connect — no_session), поэтому отказ; смена — setup({ rotate: true })
+  -- или letopis sql --rotate-key
+  if p_account = c.account and exists (select 1 from @SCHEMA@.secret x where x.id = c.session and x.meta->>'cred' = p_id::text) then
+    perform @SCHEMA@.lt_fail('sql-access.key_is_own_pass');
   end if;
   update @SCHEMA@.secret s set deleted_at = clock_timestamp() where s.id = p_id;
   perform @SCHEMA@.auth_kill_cred(p_account, p_id, case when p_account = c.account then c.session end);

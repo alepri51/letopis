@@ -213,6 +213,10 @@ console.log(r)   // { schema: 'v2.shop', dropped: true }; дома не было
 
 <Example id="install/13-service-keys" />
 
+Ключ, которым служба вошла сейчас, — ключ её пропуска: его `db.revokeKey` не отзывает (`sql-access.key_is_own_pass`), иначе новые подключения по пропуску перестали бы входить. Сменить пропуск — `setup({ rotate: true })`.
+
+<Example id="install/16-service-own-pass-key" />
+
 **Всё из командной строки.** `letopis setup`, `letopis demolish` и `letopis sql` строят, сносят и печатают дом без своей программы — например, в шаге CI.
 
 <Example id="install/11-cli-house" />
