@@ -1,0 +1,83 @@
+{
+  "id": "install/12-sql-file-other-revision",
+  "title": "SQL-файл установки и дом другой ревизии",
+  "summary": "Файл установки (`setupSql`, `letopis sql`) проверяет ревизию дома так же, как `setup()`: дом прошлого мажора, например 4.x для пакета 5.0, он не трогает и советует снести его и построить заново.",
+  "tables": [],
+  "initial": {
+    "entity": [],
+    "log": [],
+    "secret": [],
+    "counts": null
+  },
+  "steps": [
+    {
+      "title": "Дом из файла установки",
+      "text": "Администратор выполняет файл `setupSql(имя, { auth: false })` — в пустой базе получается дом своей ревизии.",
+      "code": "const res = await runFile(ADMIN_DSN, name);\nconst s = await state(admin, schema);\ncomment = s.comment;\nreturn { 'файл': res, 'ревизия в комментарии схемы': /ddl_revision=(\\d+)/.exec(s.comment)?.[1], 'DDL_REVISION': DDL_REVISION };",
+      "html": "<pre class=\"shiki shiki-themes github-light github-dark\" style=\"background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8\" tabindex=\"0\"><code><span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> res</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> runFile</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">ADMIN_DSN</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">, name);</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> s</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> state</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(admin, schema);</span></span>\n<span class=\"line\"><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">comment </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">=</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> s.comment;</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">return</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> { </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'файл'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: res, </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'ревизия в комментарии схемы'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">:</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\"> /</span><span style=\"color:#032F62;--shiki-dark:#DBEDFF\">ddl_revision=(</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">\\d</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">+</span><span style=\"color:#032F62;--shiki-dark:#DBEDFF\">)</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">/</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">exec</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(s.comment)?.[</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">1</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">], </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'DDL_REVISION'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: </span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">DDL_REVISION</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> };</span></span></code></pre>",
+      "result": {
+        "файл": "файл выполнен",
+        "ревизия в комментарии схемы": "13",
+        "DDL_REVISION": 13
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "counts": null,
+      "signals": []
+    },
+    {
+      "title": "Дом прошлой ревизии — отказ до любых изменений",
+      "text": "Изображаем дом ревизии на единицу меньше — так пакет 5.0 видит дом 4.x. Файл отказывает ещё до изменений схемы тем же текстом, что `setup()` (`boot.schema_old`): такой дом сносят `demolish()` и строят заново.",
+      "code": "await admin.unsafe(`comment on schema \"${schema}\" is 'letopis ddl_revision=${DDL_REVISION - 1}'`);\nconst before = await state(admin, schema);\nconst res = await runFile(ADMIN_DSN, name);\nconst after = await state(admin, schema);\nreturn { 'файл': res, 'число функций не изменилось': before.functions === after.functions, 'комментарий схемы тот же': before.comment === after.comment };",
+      "html": "<pre class=\"shiki shiki-themes github-light github-dark\" style=\"background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8\" tabindex=\"0\"><code><span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> admin.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">unsafe</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">`comment on schema \"${</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">schema</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">}\" is 'letopis ddl_revision=${</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">DDL_REVISION</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> -</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> 1</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">}'`</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">);</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> before</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> state</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(admin, schema);</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> res</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> runFile</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">ADMIN_DSN</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">, name);</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> after</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> state</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(admin, schema);</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">return</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> { </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'файл'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: res, </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'число функций не изменилось'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: before.functions </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">===</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> after.functions, </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'комментарий схемы тот же'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: before.comment </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">===</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> after.comment };</span></span></code></pre>",
+      "result": {
+        "файл": "letopis: invalid_data: дом v2.g_install_12_sql_file_other_revision ревизии 12, а пакет работает с ревизией 13: такой дом не обновляется — снесите его demolish() и постройте заново setup(), данные не переносятся",
+        "число функций не изменилось": true,
+        "комментарий схемы тот же": true
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "counts": null,
+      "signals": []
+    },
+    {
+      "title": "Дом новой ревизии — обновите пакет",
+      "text": "Дом, который построила более новая версия пакета, файл тоже не трогает (`boot.schema_newer`).",
+      "code": "await admin.unsafe(`comment on schema \"${schema}\" is 'letopis ddl_revision=${DDL_REVISION + 1}'`);\nreturn { 'файл': await runFile(ADMIN_DSN, name) };",
+      "html": "<pre class=\"shiki shiki-themes github-light github-dark\" style=\"background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8\" tabindex=\"0\"><code><span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> admin.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">unsafe</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">`comment on schema \"${</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">schema</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">}\" is 'letopis ddl_revision=${</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">DDL_REVISION</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> +</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> 1</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">}'`</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">);</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">return</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> { </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'файл'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: </span><span style=\"color:#D73A49;--shiki-dark:#F97583\">await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> runFile</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">ADMIN_DSN</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">, name) };</span></span></code></pre>",
+      "result": {
+        "файл": "letopis: invalid_data: дом v2.g_install_12_sql_file_other_revision ревизии 14, а библиотека знает только 13 — обновите пакет"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "counts": null,
+      "signals": []
+    },
+    {
+      "title": "Дом своей ревизии — повтор проходит",
+      "text": "Свой дом файл накатывает заново, как повторный `setup()`: данные и роли на месте, ключ службы — новый.",
+      "code": "await admin.unsafe(`comment on schema \"${schema}\" is '${comment.replace(/'/g, \"''\")}'`);\nconst res = await runFile(ADMIN_DSN, name);\nreturn { 'файл': res };",
+      "html": "<pre class=\"shiki shiki-themes github-light github-dark\" style=\"background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8\" tabindex=\"0\"><code><span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">await</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> admin.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">unsafe</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">`comment on schema \"${</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">schema</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">}\" is '${</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">comment</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">.</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\">replace</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">(</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">/</span><span style=\"color:#032F62;--shiki-dark:#DBEDFF\">'</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">/</span><span style=\"color:#D73A49;--shiki-dark:#F97583\">g</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">, </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">\"''\"</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">)</span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">}'`</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">);</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">const</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\"> res</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> =</span><span style=\"color:#D73A49;--shiki-dark:#F97583\"> await</span><span style=\"color:#6F42C1;--shiki-dark:#B392F0\"> runFile</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">(</span><span style=\"color:#005CC5;--shiki-dark:#79B8FF\">ADMIN_DSN</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">, name);</span></span>\n<span class=\"line\"><span style=\"color:#D73A49;--shiki-dark:#F97583\">return</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\"> { </span><span style=\"color:#032F62;--shiki-dark:#9ECBFF\">'файл'</span><span style=\"color:#24292E;--shiki-dark:#E1E4E8\">: res };</span></span></code></pre>",
+      "result": {
+        "файл": "файл выполнен"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "counts": null,
+      "signals": []
+    }
+  ],
+  "output": "Шаг 1. Дом из файла установки\n{\n  \"файл\": \"файл выполнен\",\n  \"ревизия в комментарии схемы\": \"13\",\n  \"DDL_REVISION\": 13\n}\n\nШаг 2. Дом прошлой ревизии — отказ до любых изменений\n{\n  \"файл\": \"letopis: invalid_data: дом v2.example_install_12_sql_file_other_revisio ревизии 12, а пакет работает с ревизией 13: такой дом не обновляется — снесите его demolish() и постройте заново setup(), данные не переносятся\",\n  \"число функций не изменилось\": true,\n  \"комментарий схемы тот же\": true\n}\n\nШаг 3. Дом новой ревизии — обновите пакет\n{\n  \"файл\": \"letopis: invalid_data: дом v2.example_install_12_sql_file_other_revisio ревизии 14, а библиотека знает только 13 — обновите пакет\"\n}\n\nШаг 4. Дом своей ревизии — повтор проходит\n{\n  \"файл\": \"файл выполнен\"\n}"
+}

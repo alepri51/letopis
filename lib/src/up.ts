@@ -733,6 +733,17 @@ end $$;`,
     'commit;',
     'begin;',
     `select pg_advisory_xact_lock(hashtext('letopis'), hashtext(${quoteLiteral(schema)}));`,
+    // дом другой ревизии файл не трогает, как и setup() (refuseOld, boot.schema_newer): до любых изменений схемы
+    `do $$ declare r int; begin
+  if exists (select 1 from pg_namespace where nspname = ${quoteLiteral(schema)}) then
+    r := coalesce(substring(obj_description(${quoteLiteral(quoteIdent(schema))}::regnamespace, 'pg_namespace') from 'ddl_revision=([0-9]+)')::int, 0);
+    if r < ${FIRST_REVISION} then
+      raise exception '%', format(${quoteLiteral(lerr('boot.schema_old', { schema, rev: '%s', want: FIRST_REVISION }).message)}, r);
+    elsif r > ${DDL_REVISION} then
+      raise exception '%', format(${quoteLiteral(lerr('boot.schema_newer', { schema, rev: '%s', known: DDL_REVISION }).message)}, r);
+    end if;
+  end if;
+end $$;`,
     `create schema if not exists ${quoteIdent(schema)} authorization ${quoteIdent(owner)};`,
     `set local role ${quoteIdent(owner)};`,
   ];

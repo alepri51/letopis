@@ -41,7 +41,7 @@
         "код выхода": 0,
         "schema": "v2.g_install_11_cli_house",
         "created": true,
-        "revision": 12,
+        "revision": 13,
         "повторно: created": false,
         "пропуск тот же": true,
         "вход паролем в доме": false,
@@ -8645,5 +8645,5 @@
       "signals": []
     }
   ],
-  "output": "Шаг 1. letopis sql: дом одним файлом для psql\n{\n  \"код выхода\": 0,\n  \"вход паролем (login_cred) в файле\": false,\n  \"она же в файле с модулем входа\": false,\n  \"вход ключом (login_apikey) в файле\": true\n}\n\nШаг 2. letopis setup --no-auth: построить дом\n{\n  \"код выхода\": 0,\n  \"schema\": \"v2.example_install_11_cli_house\",\n  \"created\": true,\n  \"revision\": 12,\n  \"повторно: created\": false,\n  \"пропуск тот же\": true,\n  \"вход паролем в доме\": false,\n  \"вход ключом в доме\": true\n}\n\nШаг 3. Классы, квартира, загрузка и обслуживание\n{\n  \"sync, код\": 0,\n  \"load, код\": 0,\n  \"loaded\": 2,\n  \"maintain, код\": 0\n}\n\nШаг 4. letopis demolish: только с подтверждением\n{\n  \"без --confirm: код\": 2,\n  \"отказ\": \"letopis: снос дома example_install_11_cli_house удаляет все его данные без возврата: повторите имя дома флагом --confirm example_install_11_cli_house\",\n  \"дом после отказа\": true,\n  \"с --confirm: код\": 0,\n  \"dropped\": true,\n  \"дом после сноса\": false\n}"
+  "output": "Шаг 1. letopis sql: дом одним файлом для psql\n{\n  \"код выхода\": 0,\n  \"вход паролем (login_cred) в файле\": false,\n  \"она же в файле с модулем входа\": false,\n  \"вход ключом (login_apikey) в файле\": true\n}\n\nШаг 2. letopis setup --no-auth: построить дом\n{\n  \"код выхода\": 0,\n  \"schema\": \"v2.example_install_11_cli_house\",\n  \"created\": true,\n  \"revision\": 13,\n  \"повторно: created\": false,\n  \"пропуск тот же\": true,\n  \"вход паролем в доме\": false,\n  \"вход ключом в доме\": true\n}\n\nШаг 3. Классы, квартира, загрузка и обслуживание\n{\n  \"sync, код\": 0,\n  \"load, код\": 0,\n  \"loaded\": 2,\n  \"maintain, код\": 0\n}\n\nШаг 4. letopis demolish: только с подтверждением\n{\n  \"без --confirm: код\": 2,\n  \"отказ\": \"letopis: снос дома example_install_11_cli_house удаляет все его данные без возврата: повторите имя дома флагом --confirm example_install_11_cli_house\",\n  \"дом после отказа\": true,\n  \"с --confirm: код\": 0,\n  \"dropped\": true,\n  \"дом после сноса\": false\n}"
 }
