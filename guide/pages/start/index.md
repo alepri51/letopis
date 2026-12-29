@@ -117,7 +117,7 @@ $env:ADMIN_DSN = 'postgres://postgres:ПАРОЛЬ@localhost:5432/letopis'; node
 
 ```sh
 curl -O https://raw.githubusercontent.com/alepri51/letopis/main/guide/start/start.mjs
-npm init -y && npm pkg set type=module && npm i letopis@next zod
+npm init -y && npm pkg set type=module && npm i letopis@5 zod
 ADMIN_DSN=postgres://postgres:ПАРОЛЬ@localhost:5432/letopis node start.mjs
 ```
 
@@ -128,7 +128,7 @@ PowerShell: `Invoke-WebRequest https://raw.githubusercontent.com/alepri51/letopi
 ## Своё приложение с нуля
 
 ```sh
-npm init -y && npm pkg set type=module && npm i letopis@next zod
+npm init -y && npm pkg set type=module && npm i letopis@5 zod
 ```
 
 Дальше — тот же порядок, что в примере и скрипте:

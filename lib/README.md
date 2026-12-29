@@ -99,7 +99,7 @@
 
 ```text
  шаг 1  docker run postgres:18        ──►  база и мастер-ключ ADMIN_DSN
- шаг 2  npm i letopis@next zod        ──►  пакет в пустой папке
+ шаг 2  npm i letopis@5 zod           ──►  пакет в пустой папке
  шаг 3  npx tsx app.ts                ──►  дом → квартира → приглашение → запись → чтение → вывод
 ```
 
@@ -147,14 +147,12 @@ export ADMIN_DSN=postgres://postgres:ПАРОЛЬ@127.0.0.1:5432/letopis
 ### Шаг 2. Пакет в пустой папке
 
 ```sh
-npm init -y && npm pkg set type=module && npm i letopis@next zod && npm i -D tsx
+npm init -y && npm pkg set type=module && npm i letopis@5 zod && npm i -D tsx
 ```
 
 - `type=module` обязателен: пакет — модуль ES, а программа использует `await` на верхнем уровне. Без него Node ответит
   `SyntaxError: Cannot use import statement outside a module`.
-- `letopis@next` — предвыпуск 5.0.0 (метка `next` в npm), о котором это руководство. `npm i letopis@5` до выхода
-  5.0.0 ответит `ETARGET`: npm не ставит предвыпуски по диапазону. После выхода 5.0.0 — `npm i letopis@5`
-  ([«Версии и совместимость»](#21-версии-и-совместимость)).
+- `letopis@5` — мажорная линия 5, о которой это руководство ([«Версии и совместимость»](#21-версии-и-совместимость)).
 - `zod` нужен для описания моделей, `tsx` — чтобы запускать файлы TypeScript без сборки.
 
 ### Шаг 3. Один файл

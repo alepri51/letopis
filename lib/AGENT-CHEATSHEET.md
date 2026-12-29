@@ -73,7 +73,7 @@ docker run -d --name pg18 -e POSTGRES_PASSWORD=guide -e POSTGRES_DB=letopis -p 1
 export ADMIN_DSN=postgres://postgres:guide@127.0.0.1:15440/letopis
 # пакет в пустой папке
 npm init -y && npm pkg set type=module   # код приложения — ESM, иначе import → SyntaxError
-npm i letopis@next zod                   # предвыпуск 5.0.0; после выхода 5.0.0 — @5
+npm i letopis@5 zod                      # @5 — линия 5 этой памятки
 npm i -D tsx
 npx tsx app.ts
 ```
