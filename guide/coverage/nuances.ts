@@ -550,6 +550,12 @@ const nuances: Nuance[] = [
     source: 'lib/src/house.ts:HIDDEN; lib/src/cli.ts',
   },
   {
+    id: 'load-row-source',
+    topic: 'load',
+    text: 'Служебные поля строки $reason (до 1000 символов) и $agent (до 200) пишутся в версию этой строки: reason и agent в versions(). Без них — agent загрузки («letopis load» или --agent) и без причины.',
+    source: 'lib/src/load.ts:check',
+  },
+  {
     id: 'initial-empty-schema',
     topic: 'load',
     text: 'Первая заливка (letopis load --initial) — только в пустой дом: допустимы строки системных классов (классы, аккаунты, прописки, права); иначе not_empty.',

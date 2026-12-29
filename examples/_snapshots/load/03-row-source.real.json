@@ -1,0 +1,94 @@
+{
+  "id": "load/03-row-source",
+  "initial": {
+    "entity": [],
+    "log": [],
+    "secret": []
+  },
+  "steps": [
+    {
+      "result": {
+        "код выхода": 0,
+        "Ольга": [
+          "v1 create olga@mail.ru: agent crm, reason прайс 12.2026"
+        ],
+        "Пётр": [
+          "v1 create petr@mail.ru: agent оператор, reason ручная правка"
+        ]
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "Customer"
+      ]
+    },
+    {
+      "result": {
+        "код выхода": 0,
+        "Ольга": [
+          "v1 create olga@mail.ru: agent crm, reason прайс 12.2026",
+          "v2 update olga@ya.ru: agent почта, reason письмо клиента"
+        ]
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "Customer"
+      ]
+    },
+    {
+      "result": {
+        "код выхода": 0,
+        "Иван": [
+          "v1 create ivan@old.ru: agent сайт, reason анкета",
+          "v2 update ivan@mail.ru: agent архив, reason смена почты"
+        ]
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "Customer"
+      ]
+    },
+    {
+      "result": {
+        "код выхода": 0,
+        "Анна": [
+          "v1 create anna@mail.ru: agent letopis load, reason —"
+        ]
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "Customer"
+      ]
+    },
+    {
+      "result": {
+        "код выхода": 1,
+        "ошибка": "letopis: invalid_data: загрузка отменена: строка 2 — $reason — строка до 1000 символов",
+        "записано": 0
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    }
+  ],
+  "output": "Шаг 1. Две строки — два источника\n{\n  \"код выхода\": 0,\n  \"Ольга\": [\n    \"v1 create olga@mail.ru: agent crm, reason прайс 12.2026\"\n  ],\n  \"Пётр\": [\n    \"v1 create petr@mail.ru: agent оператор, reason ручная правка\"\n  ]\n}\n\nШаг 2. Обновление: --existing update\n{\n  \"код выхода\": 0,\n  \"Ольга\": [\n    \"v1 create olga@mail.ru: agent crm, reason прайс 12.2026\",\n    \"v2 update olga@ya.ru: agent почта, reason письмо клиента\"\n  ]\n}\n\nШаг 3. Перенос истории: у каждой версии своя причина\n{\n  \"код выхода\": 0,\n  \"Иван\": [\n    \"v1 create ivan@old.ru: agent сайт, reason анкета\",\n    \"v2 update ivan@mail.ru: agent архив, reason смена почты\"\n  ]\n}\n\nШаг 4. Файл без этих полей — как раньше\n{\n  \"код выхода\": 0,\n  \"Анна\": [\n    \"v1 create anna@mail.ru: agent letopis load, reason —\"\n  ]\n}\n\nШаг 5. Неверное значение — отказ\n{\n  \"код выхода\": 1,\n  \"ошибка\": \"letopis: invalid_data: загрузка отменена: строка 2 — $reason — строка до 1000 символов\",\n  \"записано\": 0\n}",
+  "exitCode": 0
+}

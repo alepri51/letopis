@@ -386,6 +386,12 @@ export const api = {
     ru: 'connect: роли владельца {owner} в базе нет — дом здесь не построен',
     hint: 'построить дом setup(ADMIN_DSN, имя) и подключаться пропуском из его ответа',
   },
+  // мастер-ключ без права стать владельцем схемы (нет SET на роль-владельца и нет суперпользователя, BYPASSRLS)
+  'api.owner_no_set': {
+    code: 'admin_required',
+    ru: 'мастер-ключ (роль {role}) не может стать владельцем схемы: нет права SET на роль {owner} — нужно grant {owner} to {role} with inherit false, set true',
+    hint: 'выдать право: grant <владелец> to <роль> with inherit false, set true (роль с ADMIN OPTION на владельца может выдать его себе сама; setup() этой ролью выдаёт его сам) — или подключаться суперпользователем',
+  },
   // core.ts, openDb: роль подключения обходит RLS, а обход не разрешён (пропуск консьержа, кроме PGlite)
   'api.connect_bypass_rls': {
     code: 'bypass_rls',
@@ -414,6 +420,11 @@ export const api = {
   'api.schema_newer': {
     code: 'invalid_data',
     ru: 'движок схемы {schema} ревизии {rev} новее библиотеки (она знает {known}) — обновите пакет letopis',
+  },
+  // connect(): дом прошлой ревизии той же мажорной линии — setup() обновит его без потери данных
+  'api.schema_older': {
+    code: 'invalid_data',
+    ru: 'движок схемы {schema} ревизии {rev} старше библиотеки ({known}) — обновите дом: резервная копия, затем setup()',
   },
   // chain.ts, versions(): у результата versions() вызвали метод цепочки (rows, first, sort…); method — его имя
   'api.versions_terminal': {

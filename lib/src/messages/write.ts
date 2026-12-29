@@ -560,6 +560,16 @@ export const write = {
     code: 'invalid_data',
     ru: 'конец Tenant прописки — квартира строки',
   },
+  // load(): $reason строки — не строка или длиннее 1000 символов
+  'write.load_row_reason': {
+    code: 'invalid_data',
+    ru: '$reason — строка до 1000 символов',
+  },
+  // load(): $agent строки — не строка, пустая или длиннее 200 символов
+  'write.load_row_agent': {
+    code: 'invalid_data',
+    ru: '$agent — непустая строка до 200 символов',
+  },
   // check: $tags — не список строк
   'write.load_tags': {
     code: 'invalid_data',
