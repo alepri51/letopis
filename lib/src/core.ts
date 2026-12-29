@@ -24,7 +24,7 @@ import { Subscription, type WatchOptions } from './watch.js';
 import { SIGNAL_MODES, Signals, bucket, throttle, type Signal, type SignalMode } from './signals.js';
 import { maintain as runMaintain, type AdminCtx, type MaintainReport } from './admin.js';
 import type { AnyModelLike, OrOp, StepsOf } from './typed.js';
-import { refuseOld, stampDrift } from './up.js';
+import { refuseOld, stampDrift } from './stamp.js';
 
 /**
  * Хотя бы один из фильтров: `me.Product(or({ sku: 'K-1' }, { price: lt(500) }))` — товар K-1 или дешевле 500. Ставится

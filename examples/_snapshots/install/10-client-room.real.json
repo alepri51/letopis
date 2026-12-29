@@ -1,0 +1,67 @@
+{
+  "id": "install/10-client-room",
+  "initial": {
+    "entity": [],
+    "log": [],
+    "secret": []
+  },
+  "steps": [
+    {
+      "result": {
+        "ключ Анны выдан": true
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "Class",
+        "member"
+      ]
+    },
+    {
+      "result": {
+        "заметки": [
+          "купить молоко"
+        ],
+        "живых сессий по ключу после close()": 0
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "Note",
+        "session:81e0935aab93d285"
+      ]
+    },
+    {
+      "result": {
+        "чужой ключ": "auth_failed (api.auth_failed)",
+        "без ключа": "invalid_data (api.room_key)",
+        "вход паролем": "invalid_query (api.auth_module_missing)"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "дом снесён": true
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    }
+  ],
+  "output": "Шаг 1. Дом без модуля входа и ключ Анны\n{\n  \"ключ Анны выдан\": true\n}\n\nШаг 2. connectRoom: квартира Анны по ключу\n{\n  \"заметки\": [\n    \"купить молоко\"\n  ],\n  \"живых сессий по ключу после close()\": 0\n}\n\nШаг 3. Чужой ключ, без ключа, вход паролем\n{\n  \"чужой ключ\": \"auth_failed (api.auth_failed)\",\n  \"без ключа\": \"invalid_data (api.room_key)\",\n  \"вход паролем\": \"invalid_query (api.auth_module_missing)\"\n}\n\nШаг 4. Уборка\n{\n  \"дом снесён\": true\n}",
+  "exitCode": 0
+}
