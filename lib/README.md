@@ -301,7 +301,7 @@ const ADMIN_DSN = process.env.ADMIN_DSN!     // мастер-ключ: postgres:
 const Order = hub('Order', { title: z.string(), vip: z.boolean().default(false) }, {})
 
 const built = await setup(ADMIN_DSN, 'shop', { models: [Order] })
-// built: { pass, schema: 'v2.shop', created: true, revision: 12, models: { created: ['Order'], … }, warnings: [] }
+// built: { pass, schema: 'v2.shop', created: true, revision: 13, models: { created: ['Order'], … }, warnings: [] }
 ```
 
 | Что | Значение |
@@ -3183,7 +3183,7 @@ select "v2.shop".session_logout();
 
 ### Обновление пакета и дома
 
-У дома есть ревизия движка (сейчас 12, `built.revision` и константа `DDL_REVISION`). Выпуски одной ревизии меняют
+У дома есть ревизия движка (сейчас 13, `built.revision` и константа `DDL_REVISION`). Выпуски одной ревизии меняют
 только функции: обновили пакет — вызовите `setup()` того же дома, он накатит функции заново, данные не тронет. Пока
 этого не сделали, `connect()` предупреждает: в комментарии схемы `setup()` пишет штамп движка — версию пакета и хэш
 файлов SQL, и штамп не совпадает с пакетом. Когда дом накатила более старая версия, предупреждение советует
