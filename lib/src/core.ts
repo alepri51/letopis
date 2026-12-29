@@ -521,6 +521,9 @@ function makeDb(sh: Shared, scope: Scope, raw: Executor, owner?: string, tx?: Ex
     if (sh.closed && typeof prop === 'string' && prop !== 'then' && !PASSIVE_MEMBERS.has(prop)) return closedMember(t, prop, r);
     if (typeof prop === 'symbol' || prop in t) return Reflect.get(t, prop, r);
     if (prop === 'then') return undefined;
+    // util.inspect (console.log) корня квартиры — обёртки над фасадом (house.ts, client.ts): Node снимает внешний Proxy и
+    // спрашивает у фасада [0] в обход его ловушки; шага «0» быть не может — нет свойства, а не api.chain_not_rows
+    if (prop === '0') return undefined;
     // свойства корня квартиры (invite, keys, leave…) — не шаги: в begin() их нет, а класса с таким именем быть не может
     if (ROOM_ONLY.has(prop)) throw lerr('api.room_only', { name: prop });
     // неизвестный класс или роль — событие error с именем шага

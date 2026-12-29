@@ -362,8 +362,8 @@ export const mcp = {
   // mcp.ts, checkCredentials: корень не из connect() этого пакета (нет в internal.ts)
   'mcp.not_letopis_db': {
     code: 'invalid_data',
-    ru: 'createMcpServer: передан не объект letopis — нужен корень квартиры жильца: db.open(ключ) или db.resume(токен)',
-    hint: 'передать в createMcpServer корень квартиры, который вернул db.open(ключ жильца) или db.resume(токен)',
+    ru: 'createMcpServer: передан не объект letopis — нужен корень квартиры жильца: db.open(ключ), db.resume(токен) или connectRoom({ dsn, schema, apiKey })',
+    hint: 'передать в createMcpServer корень квартиры, который вернул db.open(ключ жильца), db.resume(токен) или connectRoom({ dsn, schema, apiKey })',
   },
 
   // mcp.ts, checkCredentials: подключение в обход RLS

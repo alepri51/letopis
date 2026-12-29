@@ -980,7 +980,7 @@ const rows = (res.structuredContent as { data: { rows: unknown[] } }).data.rows 
 await client.close()
 // отдельным процессом по stdio: npx letopis mcp --pass "$LETOPIS_PASS" --api-key "$AGENT_KEY" [--write]
 ```
-- Агент MCP — всегда жилец со своими правами: корень `db.open`, `db.resume`, `db.accept`. Консьержу агент не открывается: и сам консьерж (`createMcpServer(db)`), и его корни в квартире (`db.in`, `db.as`) →
+- Агент MCP — всегда жилец со своими правами: корень `db.open`, `db.resume`, `db.accept` или `connectRoom` (программа по ключу жильца). Консьержу агент не открывается: и сам консьерж (`createMcpServer(db)`), и его корни в квартире (`db.in`, `db.as`) →
   `user_session_required` (`mcp.resident_required`); не корень letopis вовсе → `invalid_data` (`mcp.not_letopis_db`). Строки без
   права чтения агент не видит.
 - Инструменты и аргументы:

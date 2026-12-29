@@ -9,6 +9,7 @@ import { openDb, roomOf, type ConnectOptions, type Db, type TypedDb } from './co
 import { ttlGuard, ttlOf } from './auth.js';
 import type { AnyModelLike } from './typed.js';
 import type { KeyInfo, KeysApi } from './house.js';
+import { internalsOf, registerDb } from './internal.js';
 
 /**
  * Ключи жильца у подключения по ключу: список, выпуск и отзыв своих ключей в этой квартире. Выпуск и отзыв база
@@ -87,7 +88,7 @@ export async function connectRoom(opts: RoomConnectOptions): Promise<Db & Client
     };
     // как у корня жильца (db.open): квартира, аккаунт и ключи; прочие свойства корня жильца — понятный отказ, а не
     // «свойство транзакции begin()» (проверка 5.0 по сценариям, #85)
-    return new Proxy(room.db, {
+    const proxy = new Proxy(room.db, {
       get: (t, prop, r) => {
         if (prop === 'close') return close;
         if (prop === 'tenantName') return room.who.tenantName;
@@ -97,6 +98,11 @@ export async function connectRoom(opts: RoomConnectOptions): Promise<Db & Client
         return Reflect.get(t, prop, r);
       },
     }) as Db & ClientRoomExtra;
+    // модули пакета (letopis/mcp) узнают корень жильца по реестру фасадов: обёртку — со свойствами room.db и пометкой
+    // жильца (ключ службы отказан выше), иначе createMcpServer отвечал mcp.not_letopis_db
+    const info = internalsOf(room.db);
+    if (info) registerDb(proxy, { ...info, resident: true });
+    return proxy;
   } catch (e) {
     // отказ после входа по ключу (ключ службы, не жилец) — сессию, которую успел открыть вход, тоже погасить
     if (apiKey !== undefined) {
