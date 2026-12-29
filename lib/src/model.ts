@@ -122,7 +122,7 @@ export interface ClassDef<S extends z.ZodRawShape = z.ZodRawShape, E extends End
   meta?: ClassMeta;
 }
 
-/** Описание класса в строке `Class` (метасхема `class_metaschema()` в lib/sql/40-class.sql). */
+/** Описание класса в строке `Class` (метасхема `class_metaschema()` в lib/sql/core/40-class.sql). */
 export interface ClassDescription {
   name: string;
   kind: 'hub' | 'link';

@@ -2,7 +2,7 @@
  * Дом letopis: setup() строит и достраивает его мастер-ключом (строкой подключения администратора PostgreSQL) и отдаёт
  * пропуск консьержа, demolish() — сносит.
  *
- * install() накатывает lib/sql/NN-*.sql по возрастанию номера с подстановкой имён, идемпотентно создаёт роли, выдаёт
+ * install() накатывает lib/sql/core/NN-*.sql, затем lib/sql/auth/NN-*.sql (без опции auth: false) по возрастанию номера с подстановкой имён, идемпотентно создаёт роли, выдаёт
  * себе роль-владельца `with inherit false, set true` и работает от неё только на время явного `set role`.
  * Повторный накат ничего не меняет. build() — оркестратор без Docker: ждёт базу (удалённую — до таймаута), создаёт её,
  * проверяет версию PostgreSQL (18+) и кодировку UTF8, ставит схему, кладёт сиды и выполняет ANALYZE только для таблиц
@@ -51,8 +51,10 @@ export interface InstallOptions {
    * (её передаёт setup()).
    */
   app: string;
-  /** Номер последнего накатываемого файла — для пошаговых тестов. */
+  /** Номер последнего накатываемого файла базы — для пошаговых проверок (модуль входа тогда не ставится). */
   upTo?: number;
+  /** Модуль входа (lib/sql/auth): `false` — только база (ADR 0001). По умолчанию ставится. */
+  auth?: boolean;
   /** Сиды после ядра: имена lib/sql/seed.<имя>.sql (например 'booking') или пути к своим файлам .sql. */
   seeds?: string[];
   /**
@@ -96,10 +98,25 @@ const SCHEMA_NAME = /^v\d+\.[a-z_][a-z0-9_]{0,40}$/;
 const quoteIdent = (name: string): string => `"${name.replace(/"/g, '""')}"`;
 const quoteLiteral = (s: string): string => `'${s.replace(/'/g, "''")}'`;
 
-/** Файлы ядра по номеру: `10-core.sql` … `99-revision.sql`; сиды демо-домена сюда не входят. */
-async function engineFiles(upTo = 99): Promise<string[]> {
-  const files = (await readdir(SQL_DIR)).filter((f) => /^\d{2}-[a-z0-9.-]+\.sql$/.test(f));
-  return files.filter((f) => Number(f.slice(0, 2)) <= upTo).sort();
+/**
+ * Модули SQL (ADR 0001): `core` — база (данные, права, ключи и сессии), `auth` — вход (пароль, коды, приглашения, TOTP,
+ * внешний вход); вход ставится только поверх базы и после неё.
+ */
+export const SQL_MODULES = ['core', 'auth'] as const;
+export type SqlModule = typeof SQL_MODULES[number];
+
+/**
+ * Файлы движка по модулям и номеру: `core/10-core.sql` … `core/99-revision.sql`, затем `auth/10-login.sql` …; сиды
+ * демо-домена сюда не входят. upTo — номер последнего файла базы (пошаговые проверки): с ним модуль входа не ставится.
+ */
+async function engineFiles(upTo = 99, modules: readonly SqlModule[] = SQL_MODULES): Promise<string[]> {
+  const out: string[] = [];
+  for (const m of modules) {
+    if (m !== 'core' && upTo < 99) continue;
+    const files = (await readdir(join(SQL_DIR, m))).filter((f) => /^\d{2}-[a-z0-9.-]+\.sql$/.test(f)).sort();
+    out.push(...files.filter((f) => m !== 'core' || Number(f.slice(0, 2)) <= upTo).map((f) => `${m}/${f}`));
+  }
+  return out;
 }
 
 /** Штамп движка: версия пакета и хэш файлов ядра (`99-revision.sql` пишет его в комментарий схемы). */
@@ -242,7 +259,7 @@ export async function install(sql: postgres.Sql, opts: InstallOptions): Promise<
   vars.ENGINE_VERSION = st.version;
   vars.ENGINE_SQL = st.sql;
 
-  const files = await engineFiles(opts.upTo);
+  const files = await engineFiles(opts.upTo, opts.auth === false ? ['core'] : SQL_MODULES);
   const migrateDir = opts.migrationsDir ?? MIGRATE_DIR;
   let found: number | null = null;
   let migrations: string[] = [];
@@ -573,6 +590,11 @@ export interface SetupOptions extends LogOptions {
   pglite?: boolean | PgliteOptions;
   /** Режим сигналов. */
   signals?: SignalMode;
+  /**
+   * Модуль входа: пароль, коды из писем, приглашения, второй фактор, внешний вход. `false` — дом только с базой: вход
+   * ключом и сессии из SQL, прописка — member_add (ADR 0001). По умолчанию ставится; уже поставленный `false` не снимает.
+   */
+  auth?: boolean;
   /** Правило по умолчанию (все → *): deny на свежем доме; allow открывает всё, что не решено другими правилами. */
   defaultRule?: 'deny' | 'allow';
   /** Новый пароль роли и новый ключ консьержа: прежний пропуск сразу перестаёт работать. */
@@ -624,7 +646,7 @@ export interface SetupResult {
 
 const DEMOLISH_OPTIONS = { quiet: true } as const;
 const SETUP_OPTIONS = {
-  models: true, seeds: true, pglite: true, signals: true, defaultRule: true, rotate: true, waitTimeoutMs: true, quiet: true,
+  models: true, seeds: true, pglite: true, signals: true, auth: true, defaultRule: true, rotate: true, waitTimeoutMs: true, quiet: true,
   timeouts: true, syncTimeout: true, jit: true, log: true, logLevel: true, redact: true, logDbDetail: true,
 } satisfies Record<keyof SetupOptions, true>;
 const TIMEOUT_FIELDS = { statement: true, lock: true, idleInTransaction: true } as const;
@@ -825,6 +847,7 @@ async function setupCore(adminDsn: string, schema: string, role: string, app: st
   const r = await build({
     ...(opts.pglite ? { pglite: opts.pglite } : { dsn: adminDsn }), schema, app,
     ...(opts.seeds ? { seeds: opts.seeds } : {}), ...(opts.signals ? { signals: opts.signals } : {}),
+    ...(opts.auth === false ? { auth: false } : {}),
     ...(opts.quiet ? { quiet: true } : {}), ...(opts.waitTimeoutMs !== undefined ? { waitTimeoutMs: opts.waitTimeoutMs } : {}),
   }, lg);
   const dsn = r.pglite ? r.pglite.dsn : adminDsn;

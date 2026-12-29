@@ -3,7 +3,7 @@
  */
 
 /**
- * Коды ошибок letopis: каталог базы (SQLSTATE LT001–LT022, `error_catalog()` в lib/sql/15-errors.sql, `LT_NAMES` в
+ * Коды ошибок letopis: каталог базы (SQLSTATE LT001–LT022, `error_catalog()` в lib/sql/core/15-errors.sql, `LT_NAMES` в
  * errors.ts) и коды самой библиотеки. Новый код — сюда, в codes.ts (заголовок и подсказка) и в раздел «Ошибки» README
  * (с якорем `<a id="код"></a>`). `internal` — внутренняя ошибка базы: SQLSTATE XX000 с ключом каталога в DETAIL
  * (`lt_raise('XX000', ключ, …)`, fromDbError).

@@ -263,6 +263,17 @@ end $$;
 
 -- ========================= обслуживание =========================
 
+-- Точка расширения уборки (ADR 0001): maintain() зовёт её после сессий, передавая момент уборки и размер порции, и
+-- считает возвращённое число удалённых строк кодами (поле codes). В базе она ничего не удаляет; модуль входа
+-- (lib/sql/auth) заменяет её своей — уборкой одноразовых кодов и приглашений. Число — не больше p_batch.
+create or replace function @SCHEMA@.maintain_ext(p_now timestamptz, p_batch int) returns int
+language plpgsql volatile
+set search_path = pg_catalog, @SCHEMA@, pg_temp
+as $$
+begin
+  return 0;
+end $$;
+
 -- Обслуживание: истёкшие и погашенные сессии, одноразовые коды, истёкшие приглашения, строки-замки удалённых семейств,
 -- отжившие счётчики попыток входа, заполнение очереди сигналов. Вызывает администраторское подключение (мастер-ключ,
 -- admin_role) или актор сессии с правом letopis.maintain по правилам System (сид даёт его консьержу: db.maintain()).
@@ -310,28 +321,9 @@ begin
   if s >= b then
     return jsonb_build_object('sessions', s, 'codes', 0, 'deleted', s, 'queue', pg_notification_queue_usage(), 'more', true);
   end if;
-  -- одноразовые коды (OTP — вход, OTP_CONTACT — смена контакта; шаблон вида общий): использованные, заменённые,
-  -- исчерпавшие попытки (deleted_at) и истёкшие. Приглашения (INVITE) — только истёкшие: погашенное до срока хранит
-  -- свой статус для того, у кого ссылка (invite_view)
-  -- коды и приглашения — двумя запросами: условие «или» планировщик не сводит к частичному индексу и читает всю таблицу
-  with d as (delete from @SCHEMA@.secret x
-             where x.ctid = any (array(select y.ctid from @SCHEMA@.secret y
-                                       -- диапазон вида OTP… перед шаблоном — чтобы шёл частичный индекс secret_sweep_code
-                                       where y.kind >= 'OTP' and y.kind < 'OTQ' and y.kind ~ '^OTP(_[A-Z0-9]{1,27})?$'
-                                         and (y.deleted_at is not null or y.expires_at < 'infinity')
-                                         and (case when y.deleted_at is not null then '-infinity'::timestamptz else y.expires_at end) <= n
-                                       limit b for update skip locked))
-             returning 1)
-  select count(*)::int into o from d;
-  if o < b then
-    with d as (delete from @SCHEMA@.secret x
-               where x.ctid = any (array(select y.ctid from @SCHEMA@.secret y
-                                         -- приглашений немного: их частичный индекс secret_invite
-                                         where y.kind = 'INVITE' and y.expires_at <= n
-                                         limit b - o for update skip locked))
-               returning 1)
-    select o + count(*)::int into o from d;
-  end if;
+  -- уборка модулей поверх базы (точка расширения maintain_ext): модуль входа убирает одноразовые коды и истёкшие
+  -- приглашения — не больше b строк; без модуля входа — 0
+  o := @SCHEMA@.maintain_ext(n, b);
   if o >= b then
     return jsonb_build_object('sessions', s, 'codes', o, 'deleted', s + o, 'queue', pg_notification_queue_usage(), 'more', true);
   end if;
@@ -416,7 +408,7 @@ declare f text;
 begin
   foreach f in array array[
     'session_role()', 'admin_role()', 'letopis_allowed(text)', 'session_expires()', 'signal_mode()', 'signal_key()', 'class_stamp()',
-    'last_version_visible(uuid, uuid, jsonb)', 'restore(uuid, int)', 'account_remove(uuid)', 'maintain(int)',
+    'last_version_visible(uuid, uuid, jsonb)', 'restore(uuid, int)', 'account_remove(uuid)', 'maintain_ext(timestamptz, int)', 'maintain(int)',
     'watch_read(xid8, bigint, text[], int, pg_snapshot)', 'watch_head()'] loop
     execute format('alter function @SCHEMA@.%s owner to @OWNER@', f);
     execute format('revoke all on function @SCHEMA@.%s from public', f);

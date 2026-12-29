@@ -327,88 +327,88 @@
   ],
   "errors": [
     {
-      "module": "15-errors",
+      "module": "cli",
+      "message": "letopis: <…>"
+    },
+    {
+      "module": "core/15-errors",
       "message": "letopis: acl_ambiguous: правила с равным счётом спорят — доступ не определить"
     },
     {
-      "module": "15-errors",
+      "module": "core/15-errors",
       "message": "letopis: acl_denied: отказ по правилам доступа"
     },
     {
-      "module": "15-errors",
+      "module": "core/15-errors",
       "message": "letopis: auth_failed: ключ не подошёл"
     },
     {
-      "module": "15-errors",
+      "module": "core/15-errors",
       "message": "letopis: delete_restricted: удалению мешают ссылающиеся строки"
     },
     {
-      "module": "15-errors",
+      "module": "core/15-errors",
       "message": "letopis: exists: уже есть"
     },
     {
-      "module": "15-errors",
+      "module": "core/15-errors",
       "message": "letopis: id_from_db: id класса без ключа выдаёт база"
     },
     {
-      "module": "15-errors",
+      "module": "core/15-errors",
       "message": "letopis: id_mismatch: id не равен v5 от ключа"
     },
     {
-      "module": "15-errors",
+      "module": "core/15-errors",
       "message": "letopis: immutable_key: ключевое поле менять нельзя"
     },
     {
-      "module": "15-errors",
+      "module": "core/15-errors",
       "message": "letopis: invalid_class: описание класса отклонено"
     },
     {
-      "module": "15-errors",
+      "module": "core/15-errors",
       "message": "letopis: invalid_data: данные не проходят описание класса"
     },
     {
-      "module": "15-errors",
+      "module": "core/15-errors",
       "message": "letopis: isolation_level: операция разрешена только в read committed"
     },
     {
-      "module": "15-errors",
+      "module": "core/15-errors",
       "message": "letopis: last_owner: квартира осталась бы без owner"
     },
     {
-      "module": "15-errors",
+      "module": "core/15-errors",
       "message": "letopis: no_session: нет действующей сессии"
     },
     {
-      "module": "15-errors",
+      "module": "core/15-errors",
       "message": "letopis: not_deleted: объект не удалён — restore только для удалённых"
     },
     {
-      "module": "15-errors",
+      "module": "core/15-errors",
       "message": "letopis: recreated_in_statement: id удалён и создан заново одним оператором"
     },
     {
-      "module": "15-errors",
+      "module": "core/15-errors",
       "message": "letopis: target_not_found: цель не найдена"
     },
     {
-      "module": "15-errors",
+      "module": "core/15-errors",
       "message": "letopis: tenant_denied: чужая квартира"
     },
     {
-      "module": "15-errors",
+      "module": "core/15-errors",
       "message": "letopis: tightening_conflict: ужесточению описания мешают строки"
     },
     {
-      "module": "15-errors",
+      "module": "core/15-errors",
       "message": "letopis: undeclared_end: конец не объявлен в классе"
     },
     {
-      "module": "60-write",
+      "module": "core/60-write",
       "message": "letopis: invalid_data: "
-    },
-    {
-      "module": "cli",
-      "message": "letopis: <…>"
     },
     {
       "module": "errors",
