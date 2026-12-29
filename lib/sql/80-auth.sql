@@ -518,11 +518,14 @@ begin
   if tok is null then
     return null;
   end if;
+  -- только что выданная сессия жива: deleted_at is null — условие частичного индекса secret_material, без него поиск
+  -- читал бы все сессии дома (#64)
   select s.account, s.tenant into k from @SCHEMA@.secret s
-  where s.kind = 'SESSION' and s.material = @SCHEMA@.token_hash(tok);
+  where s.kind = 'SESSION' and s.deleted_at is null and s.material = @SCHEMA@.token_hash(tok);
   if k.tenant = '@SYSTEM@'::uuid then
     -- ключ консьержа жильцом не открывается
-    update @SCHEMA@.secret set deleted_at = clock_timestamp() where kind = 'SESSION' and material = @SCHEMA@.token_hash(tok);
+    update @SCHEMA@.secret set deleted_at = clock_timestamp()
+    where kind = 'SESSION' and deleted_at is null and material = @SCHEMA@.token_hash(tok);
     return null;
   end if;
   return jsonb_build_object('account', k.account, 'tenant', k.tenant, 'token', tok);
