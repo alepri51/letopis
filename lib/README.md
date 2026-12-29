@@ -3191,8 +3191,9 @@ await db.revokeKey(robot, keys.find((k) => k.meta.name === 'основной')!.
 Ключ, которым служба вошла сейчас, — это ключ её пропуска: его `db.revokeKey` не отзывает, отказ `invalid_data`
 (`sql-access.key_is_own_pass`), иначе каждое новое `connect(пропуск)` получало бы `no_session`. Сменить пропуск —
 `setup(мастер-ключ, дом, { rotate: true })`, ключ службы SQL-файла — `letopis sql --rotate-key`. Отзыв действует с
-ближайшей новой транзакции: в уже открытой `me.begin()` программы чтение строк больше не видит (отдаёт пусто), а
-запись и `commit()` получают `no_session` — изменения такой транзакции не сохранятся.
+ближайшей новой транзакции: в уже открытой `me.begin()` программы чтение строк больше не видит (отдаёт пусто), запись
+получает `no_session`, и изменения такой транзакции не сохранятся; транзакция только из чтений закоммитится с пустыми
+результатами, а отказ получит следующий запрос.
 В SQL — функции базы `key_list_for(аккаунт)` и `key_revoke_for(аккаунт, id)`. Примеры `install/13-service-keys`,
 `install/16-service-own-pass-key`.
 
@@ -3237,16 +3238,18 @@ export LETOPIS_PASS=$(npx letopis setup --dsn "$ADMIN_DSN" --schema shop --no-au
 npx letopis sync ./models.mjs --dsn "$ADMIN_DSN" --schema shop --apply
 npx letopis tenant create Склад --dsn "$ADMIN_DSN" --schema shop --if-missing
 psql "$ADMIN_DSN" -c 'create role app_shop login' -c 'grant letopis_a_shop to app_shop'
-# пароль пользователя программы — не в тексте команды: в CI из секрета APP_PASSWORD через стандартный ввод
-printf "alter role app_shop password '%s';\n" "$APP_PASSWORD" | psql "$ADMIN_DSN" -q
+# пароль пользователя программы — не в тексте команды: \password берёт его со стандартного ввода (в CI — из секрета
+# APP_PASSWORD) и шлёт серверу только хэш
+printf '%s\n%s\n' "$APP_PASSWORD" "$APP_PASSWORD" | psql "$ADMIN_DSN" -c '\password app_shop'
 ```
 
 Повторный `setup` отдаёт тот же пропуск, `sync` без изменений модели ничего не меняет, `tenant create --if-missing`
 отвечает кодом 0. Пользователь `app_shop` — пользователь PostgreSQL программы: служебная роль дома
 `letopis_a_<имя>` даёт ему только вход ключом и цепочки под RLS, мастер-ключ программе не нужен. Создавать
-пользователя повторно не надо: `create role` второй раз ответит «уже есть». Пароль не стоит в тексте команды: `printf`
-— встроенная команда оболочки, и пароль уходит в `psql` стандартным вводом, а не аргументом, который видно в списке
-процессов. Вручную — `\password app_shop` в `psql`: он спросит пароль и пошлёт серверу только его хэш. `demolish`
+пользователя повторно не надо: `create role` второй раз ответит «уже есть». Пароль не стоит в тексте команды:
+`\password` спрашивает его дважды (без терминала — читает со стандартного ввода, куда его подаёт встроенная `printf`,
+а не аргумент, видимый в списке процессов) и шлёт серверу только хэш, поэтому в журнал сервера пароль не попадёт, а
+кавычки в нём ничего не ломают. Вручную — та же команда `\password app_shop` в `psql`. `demolish`
 сносит роли дома, а пользователя программы — нет: после сноса удалите его сами (`drop role app_shop`).
 
 Шаг 5 — маленькая программа службы с пропуском консьержа. Аккаунт, прописку и ключ она заводит, только если их ещё нет,
@@ -3290,7 +3293,8 @@ console.log(me.tenantName, await me.Item().count())   // Склад 0
 await me.close()
 ```
 
-`ROBOT_DSN` — `postgres://app_shop:<пароль APP_PASSWORD>@адрес:5432/letopis`, `ROBOT_KEY` — ключ из `robot.key`. Пропуск консьержа в `ROBOT_DSN` не годится — отказ
+`ROBOT_DSN` — `postgres://app_shop:<пароль APP_PASSWORD>@адрес:5432/letopis` (спецзнаки пароля — в URL-кодировке,
+`encodeURIComponent`), `ROBOT_KEY` — ключ из `robot.key`. Пропуск консьержа в `ROBOT_DSN` не годится — отказ
 `invalid_data` (`api.connect_dsn_is_pass`). То же без Node — функциями базы из SQL ([«Дом из чистого SQL»](#дом-из-чистого-sql-setupsql)).
 
 ### Консьерж и пропуск

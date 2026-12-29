@@ -40,13 +40,13 @@ export const sqlAccess = {
     code: 'invalid_data',
     ru: 'операция {op}: нужна READ, WRITE или DELETE',
   },
-  // 80-auth.sql, key_issue_for(): аккаунт есть и включён, но в выбранной квартире не прописан
   // 80-auth.sql, key_revoke_for(): служба отзывает ключ, которым открыта её нынешняя сессия
   'sql-access.key_is_own_pass': {
     code: 'invalid_data',
     ru: 'этим ключом открыта нынешняя сессия службы — это ключ её пропуска: после отзыва новые подключения по пропуску не войдут',
     hint: 'сменить пропуск — setup(мастер-ключ, дом, { rotate: true }); ключ службы SQL-файла — letopis sql --rotate-key',
   },
+  // 80-auth.sql, key_issue_for(): аккаунт есть и включён, но в выбранной квартире не прописан
   'sql-access.account_not_member': {
     code: 'target_not_found',
     ru: 'аккаунт не прописан в этой квартире: ключ выдаётся только жильцу квартиры',
