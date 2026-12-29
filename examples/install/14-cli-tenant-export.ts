@@ -30,8 +30,8 @@ const house = (dsn: string, name: string) => ['--dsn', dsn, '--schema', name];
 const summary = async (admin: import('postgres').Sql, schema: string) => {
   const S = `"${schema}"`;
   const [r] = await admin.unsafe(`select
-    (select json_object_agg(class, n) from (select class, count(*)::int n from ${S}.entity where class in ('Shop','Item','Offer') group by 1) x) as objects,
-    (select json_object_agg(class, n) from (select class, count(*)::int n from ${S}.log where class in ('Shop','Item','Offer') group by 1) x) as versions,
+    (select json_object_agg(class, n order by class) from (select class, count(*)::int n from ${S}.entity where class in ('Shop','Item','Offer') group by 1) x) as objects,
+    (select json_object_agg(class, n order by class) from (select class, count(*)::int n from ${S}.log where class in ('Shop','Item','Offer') group by 1) x) as versions,
     (select string_agg(i.data->>'sku' || '=' || (i.data->>'price') || '/' ||
        (select count(*) from ${S}.entity o where o.class = 'Offer' and o.links->>'Item' = i.id::text), ' ' order by i.data->>'sku')
      from ${S}.entity i where i.class = 'Item') as items,
@@ -106,17 +106,19 @@ export default example({
         const file = join(dir, 'склад.ndjson');
         const hist = await cli(['export', ...house(ADMIN_DSN, name), '--tenant', 'Склад', '--with-history', '--out', file]);
         const rows = (await readFile(file, 'utf8')).split('\n').filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>);
-        const offer = lines.find((r) => r.$class === 'Offer')!;
+        // строки идут по id, а id зависит от квартиры: берём предложение товара A-1, а не «первое»
+        const offer = lines.find((r) => r.$class === 'Offer' && (r.Item as { $key?: string[] }).$key?.[0] === 'A-1')!;
+        const report = (text: string) => { const r = JSON.parse(text) as { byClass: Record<string, number> }; return { ...r, byClass: Object.fromEntries(Object.entries(r.byClass).sort()) }; };
         return {
           'код': cur.code,
-          'отчёт': JSON.parse(cur.err) as unknown,
+          'отчёт': report(cur.err),
           'магазин: $ext — прежний id': typeof lines.find((r) => r.$class === 'Shop')?.$ext === 'string',
           'товар: поля без $ext': Object.keys(lines.find((r) => r.$class === 'Item')!).sort(),
           'предложение: ссылка на товар': offer.Item,
           'предложение: ссылка на магазин — $ext': Object.keys(offer.Shop as object).sort(),
           'с историей: строк': rows.length,
           'с историей: виды версий': [...new Set(rows.map((r) => r.$op))].sort(),
-          'отчёт с историей': JSON.parse(hist.err) as unknown,
+          'отчёт с историей': report(hist.err),
         };
       },
     },
