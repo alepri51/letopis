@@ -750,6 +750,76 @@ function houseNames(name: string): { schema: string; role: string; app: string }
   return { schema: `${SCHEMA_VERSION}.${name}`, role: houseRole('letopis_c_', name), app: houseRole('letopis_a_', name) };
 }
 
+/** Опции setupSql(). */
+export interface SetupSqlOptions {
+  /** Модуль входа: `false` — только база (ADR 0001). По умолчанию входит в файл. */
+  auth?: boolean;
+  /** Режим сигналов нового дома (по умолчанию `class`). */
+  signals?: SignalMode;
+  /** Схема, где стоит или встанет расширение pgcrypto (по умолчанию `public`). */
+  pgcrypto?: string;
+  /** Логин PostgreSQL программы, которой выдать служебную роль дома (`grant letopis_a_<имя> to <логин>`). */
+  login?: string;
+}
+
+/**
+ * SQL установки дома одним файлом — для `psql` без Node (5.0, задача #70): `psql "$DSN" -v ON_ERROR_STOP=1 -f дом.sql`.
+ * Делает то же, что накат setup(): роли владельца схемы и служебная роль дома, pgcrypto, схема, файлы базы (и модуля
+ * входа без `auth: false`) и системный сид — одной транзакцией под блокировкой дома; в конце выпускает ключ консьержа
+ * (службы) и печатает его строкой `concierge_key` — он отдаётся один раз, в базе только хэш. Каждый запуск выпускает
+ * новый ключ, прежние остаются. Пропуска (`connect(pass)`) файл не даёт: пароль роли консьержа и пропуск заводит setup().
+ * Запускает администратор (суперпользователь или роль, которая может создавать роли и стать владельцем схемы).
+ */
+export async function setupSql(name: string, opts: SetupSqlOptions = {}): Promise<string> {
+  checkOptions('setupSql', opts, { auth: true, signals: true, pgcrypto: true, login: true });
+  const { schema, app } = houseNames(name);
+  const owner = 'letopis_owner';
+  const signals = opts.signals ?? 'class';
+  if (!SIGNAL_MODES.includes(signals)) throw lerr('boot.signals_mode', { modes: SIGNAL_MODES.join(', '), signals: String(signals) });
+  const nsp = opts.pgcrypto ?? 'public';
+  for (const r of [nsp, ...(opts.login !== undefined ? [opts.login] : [])]) if (!ROLE_NAME.test(r)) throw lerr('boot.role_name', { role: r });
+  const st = await engineStamp();
+  const vars: Record<string, string> = {
+    SCHEMA: quoteIdent(schema), SCHEMA_NAME: schema, OWNER: quoteIdent(owner), OWNER_NAME: owner,
+    APP: quoteIdent(app), APP_NAME: app, PGCRYPTO: quoteIdent(nsp), SYSTEM: SYSTEM_ID,
+    RESERVED_NAMES: RESERVED_CLASS_NAMES.map(quoteLiteral).join(', '),
+    MESSAGES: quoteLiteral(JSON.stringify(sqlCatalog())), SIGNALS: signals,
+    ENGINE_VERSION: st.version, ENGINE_SQL: st.sql,
+  };
+  const out: string[] = [
+    `-- letopis ${st.version}: установка дома ${schema} одним файлом (setupSql; модули: ${opts.auth === false ? 'база' : 'база, вход'}).`,
+    '-- Запуск: psql "<строка подключения администратора>" -v ON_ERROR_STOP=1 -f <этот файл>',
+    'begin;',
+    `select pg_advisory_xact_lock(hashtext('letopis'), hashtext('install'));`,
+    ...[owner, app].map((r) => `do $$ begin
+  if not exists (select 1 from pg_roles where rolname = ${quoteLiteral(r)}) then create role ${quoteIdent(r)} nologin; end if;
+end $$;`),
+    `do $$ begin
+  grant ${quoteIdent(owner)} to current_user with inherit false, set true;
+exception when duplicate_object or unique_violation or invalid_grant_operation then null;
+end $$;`,
+    `create extension if not exists pgcrypto schema ${quoteIdent(nsp)};`,
+    `grant usage on schema ${quoteIdent(nsp)} to ${quoteIdent(owner)};`,
+    ...(opts.login !== undefined ? [`grant ${quoteIdent(app)} to ${quoteIdent(opts.login)};`] : []),
+    'commit;',
+    'begin;',
+    `select pg_advisory_xact_lock(hashtext('letopis'), hashtext(${quoteLiteral(schema)}));`,
+    `create schema if not exists ${quoteIdent(schema)} authorization ${quoteIdent(owner)};`,
+    `set local role ${quoteIdent(owner)};`,
+  ];
+  for (const f of await engineFiles(99, opts.auth === false ? ['core'] : SQL_MODULES)) {
+    out.push(`-- ===== ${f} =====`, substitute(await readFile(join(SQL_DIR, f), 'utf8'), vars));
+  }
+  out.push(
+    '-- ключ консьержа (службы): печатается один раз',
+    `select k.key as concierge_key from (select 'lts_' || encode(${quoteIdent(nsp)}.gen_random_bytes(32), 'hex') as key) k, ` +
+      `lateral (select ${quoteIdent(schema)}.bootstrap_service(k.key)) b;`,
+    'commit;',
+    '',
+  );
+  return out.join('\n');
+}
+
 /**
  * Пропуск: строка подключения роли консьержа с домом и его ключом. bypass — PGlite: подключение суперпользователем,
  * пропуск разрешает обход RLS (права там не проверяются).

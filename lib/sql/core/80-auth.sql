@@ -561,6 +561,82 @@ begin
   return jsonb_build_object('id', mid, 'account', p_account, 'tenant', c.tenant, 'roles', v_roles);
 end $$;
 
+-- Завести человека (аккаунт вида person) — служба (консьерж сам по себе, не от имени жильца), без модуля входа: дом из
+-- чистого SQL заводит людей так, а входить им — ключом от службы (key_issue_for) (5.0, ADR 0001). Контакта и пароля у
+-- такого аккаунта нет — их даёт модуль входа. Имя — от 1 до 200 знаков, пробельные знаки по краям отбрасываются; иначе
+-- name_args. Ответ — id аккаунта; прописать его — member_add.
+create or replace function @SCHEMA@.account_create(p_name text) returns uuid
+language plpgsql volatile security definer
+set search_path = pg_catalog, @SCHEMA@, pg_temp
+as $$
+declare
+  c record;
+  v_name text := regexp_replace(coalesce(p_name, ''), '^\s+|\s+$', '', 'g');
+  acc uuid;
+begin
+  perform @SCHEMA@.auth_service_required();
+  select * into c from @SCHEMA@.ctx();
+  if c.service is not null then
+    perform @SCHEMA@.lt_fail('sql-access.not_service');
+  end if;
+  if v_name = '' or char_length(v_name) > 200 then
+    perform @SCHEMA@.lt_fail('sql-access.name_args');
+  end if;
+  acc := @SCHEMA@.uuid_v5('@SYSTEM@'::uuid, @SCHEMA@.v5_name('Account', array[gen_random_uuid()::text]));
+  perform @SCHEMA@.sys_create(acc, 'Account', '@SYSTEM@'::uuid, '{}',
+    jsonb_build_object('name', v_name, 'categories', '["User"]'::jsonb, 'enabled', true, 'kind', 'person'));
+  return acc;
+end $$;
+
+-- Выдать человеку ключ API в квартире — служба (консьерж сам по себе), квартира — выбранная службой (letopis.tenant,
+-- db.in()), человек там прописан и включён; иначе account_unavailable. Так человек дома без модуля входа получает первый
+-- ключ (5.0, ADR 0001). Владельцу квартиры это не дано намеренно: иначе он мог бы выдать себе ключ чужого человека и
+-- входить за него. Ключ — как у key_issue_apikey: lts_ и 48 шестнадцатеричных знаков, отдаётся один раз, в базе —
+-- хэш; срок — p_ttl, не задан — 365 дней.
+create or replace function @SCHEMA@.key_issue_for(p_account uuid, p_name text default null, p_ttl interval default null)
+returns table (key text, id uuid)
+language plpgsql volatile security definer
+set search_path = pg_catalog, @SCHEMA@, pg_temp
+as $$
+#variable_conflict use_variable
+declare
+  c record;
+  k text;
+  cid uuid;
+  i int;
+begin
+  perform @SCHEMA@.auth_service_required();
+  select * into c from @SCHEMA@.ctx();
+  if c.service is not null then
+    perform @SCHEMA@.lt_fail('sql-access.not_service');
+  end if;
+  if c.tenant is null or c.tenant = '@SYSTEM@'::uuid then
+    perform @SCHEMA@.lt_fail('sql-access.no_session');
+  end if;
+  if not @SCHEMA@.auth_enabled(p_account) or @SCHEMA@.member_row(p_account, c.tenant) is null
+     or not exists (select 1 from @SCHEMA@.entity a where a.id = p_account and a.class = 'Account'
+                      and a.tenant = '@SYSTEM@'::uuid and a.data->>'kind' = 'person') then
+    perform @SCHEMA@.lt_fail('sql-access.account_unavailable');
+  end if;
+  for i in 1 .. 5 loop
+    k := 'lts_' || encode(@PGCRYPTO@.gen_random_bytes(24), 'hex');
+    begin
+      insert into @SCHEMA@.secret as x (account, tenant, kind, ident, material, meta, expires_at)
+      values (p_account, c.tenant, 'APIKEY', left(k, 12), @SCHEMA@.token_hash(k),
+              jsonb_strip_nulls(jsonb_build_object('name', p_name, 'by', c.account)),
+              clock_timestamp() + coalesce(p_ttl, interval '365 days'))
+      returning x.id into cid;
+      key := k;
+      id := cid;
+      return next;
+      return;
+    exception when unique_violation then
+      null; -- совпал префикс: новый ключ
+    end;
+  end loop;
+  perform @SCHEMA@.lt_raise('40001', 'sql-access.apikey_prefix_conflict', '{}'::jsonb);
+end $$;
+
 -- Прописка потеряла роль owner — правкой ролей (в том числе me.acl.roles), переносом на другой аккаунт или
 -- удалением (выписка, me.acl.roles(аккаунт, null), удаление прописки цепочкой, удаление аккаунта); кто бы ни правил:
 -- жилец, консьерж, функция владельца. Квартира осталась без owner — отказ last_owner (member_owner_check).
@@ -904,7 +980,7 @@ begin
     'auth_kill(uuid, uuid, uuid)', 'auth_kill_cred(uuid, uuid, uuid)', 'auth_throttle(text, text, int, interval, interval)', 'auth_throttled(timestamptz)',
     'login_keysecret(text, text, interval)', 'login_apikey_for(text, interval)', 'session_required()', 'session_whoami()',
     'tenant_create(text)', 'tenant_list()', 'tenant_delete()', 'auth_roles_ok(jsonb)',
-    'role_grant_denied(uuid, text[], text[], jsonb)', 'role_grant_denied_by(uuid, uuid, jsonb)', 'member_owner_check(uuid)', 'member_add(uuid, jsonb)', 'trg_member_owner()',
+    'role_grant_denied(uuid, text[], text[], jsonb)', 'role_grant_denied_by(uuid, uuid, jsonb)', 'member_owner_check(uuid)', 'member_add(uuid, jsonb)', 'account_create(text)', 'key_issue_for(uuid, text, interval)', 'trg_member_owner()',
     'member_people()', 'member_leave()', 'trg_member_ad()', 'account_delete_self()',
     'account_delete(uuid)', 'key_list()', 'key_issue_apikey(text, interval)', 'key_issue_keysecret(text, interval)',
     'key_revoke(uuid, boolean)', 'account_rename(text)', 'session_refresh(interval)', 'session_logout()',
@@ -916,7 +992,7 @@ end $$;
 grant execute on function
   @SCHEMA@.login_keysecret(text, text, interval), @SCHEMA@.login_apikey_for(text, interval), @SCHEMA@.session_required(),
   @SCHEMA@.session_whoami(), @SCHEMA@.tenant_create(text), @SCHEMA@.tenant_list(),
-  @SCHEMA@.tenant_delete(), @SCHEMA@.member_add(uuid, jsonb), @SCHEMA@.member_people(), @SCHEMA@.member_leave(),
+  @SCHEMA@.tenant_delete(), @SCHEMA@.member_add(uuid, jsonb), @SCHEMA@.account_create(text), @SCHEMA@.key_issue_for(uuid, text, interval), @SCHEMA@.member_people(), @SCHEMA@.member_leave(),
   @SCHEMA@.account_delete_self(), @SCHEMA@.account_delete(uuid), @SCHEMA@.key_list(),
   @SCHEMA@.key_issue_apikey(text, interval), @SCHEMA@.key_issue_keysecret(text, interval), @SCHEMA@.key_revoke(uuid, boolean),
   @SCHEMA@.account_rename(text), @SCHEMA@.session_refresh(interval), @SCHEMA@.session_logout(),
