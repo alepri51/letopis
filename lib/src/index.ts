@@ -2,7 +2,8 @@
  * letopis — точка входа пакета. Дом: setup() строит его мастер-ключом и отдаёт пропуск консьержа; connect(pass) —
  * консьерж (House); ключ жильца — корень квартиры (Room) с цепочками по классам. Руководство — README.md пакета.
  */
-export { setup, demolish, type SetupOptions, type SetupResult } from './up.js';
+export { connectRoom, type RoomConnectOptions } from './client.js';
+export { setup, demolish, setupSql, type SetupOptions, type SetupResult, type SetupSqlOptions } from './up.js';
 export { connect, type House, type HouseOptions, type Room, type RoomExtra, type Key, type KeysApi, type KeyInfo, type Invite, type Invitation,
   type InviteFrom, type Contact, type ContactAddress, type Letter, type LetterMessage, type Postman } from './house.js';
 export type { MaintainReport } from './admin.js';

@@ -33,7 +33,7 @@
   Другой порт или имя — смените их в `docker run` и в `ADMIN_DSN`: с переменными выше достаточно поменять `PORT` и `NAME`. Пароль `guide` стоит в двух местах — в `POSTGRES_PASSWORD=guide` команды `docker run` и в строке `ADMIN_DSN`: меняете — меняйте в обоих. Без `ADMIN_DSN` скрипт идёт в базу по умолчанию — `postgres://postgres:guide@127.0.0.1:15440/letopis`. Остановить — `docker stop pg18`, запустить снова — `docker start pg18`.
 - пакеты — в пустой папке проекта (`type=module` нужен для `await` на верхнем уровне; `tsx` запускает TypeScript):
   ```sh
-  npm init -y && npm pkg set type=module && npm i letopis@4 zod && npm i -D tsx
+  npm init -y && npm pkg set type=module && npm i letopis@5 zod && npm i -D tsx
   ```
 - запуск примера: скопируйте скрипт кнопкой «Копировать», сохраните под именем над ним (здесь — `first-15.ts`) и запустите в том же окне терминала, где задан `ADMIN_DSN`:
   ```sh

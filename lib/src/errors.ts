@@ -1,6 +1,6 @@
 /**
  * Ошибки letopis. Текст — «letopis: <код>: <сообщение>», как у ошибок
- * базы; код — имя из каталога (`error_catalog()` в lib/sql/15-errors.sql) или код самой библиотеки.
+ * базы; код — имя из каталога (`error_catalog()` в lib/sql/core/15-errors.sql) или код самой библиотеки.
  *
  * Каталог сообщений: ошибка по ключу — `lerr(ключ, параметры)`, текст —
  * шаблон записи с параметрами. У каждой ошибки — подсказка «что делать» (`hint`) и ссылка на строку её кода в разделе
@@ -11,6 +11,7 @@
  */
 import { createRequire } from 'node:module';
 import { SIMILAR, codeOf, msgOf, render, type MsgKey, type Params } from './messages/index.js';
+import { AUTH_FUNCTIONS } from './auth-functions.js';
 
 export type { MsgKey, Params } from './messages/index.js';
 
@@ -338,6 +339,11 @@ export function fromDbError(e: unknown): unknown {
   if (err.code === '22P02') return lerr('api.db_bad_value', { text: err.message ?? '' }, { cause: e });
   // предел времени оператора и ожидания блокировки — коды letopis: приложение отличает их от прочих ошибок базы, не
   // разбирая SQLSTATE
+  // функции модуля входа нет (дом поставлен с setup({ auth: false })) — понятный отказ вместо «function … does not exist»
+  if (err.code === '42883') {
+    const fn = /\.([a-z0-9_]+)\(/.exec(err.message ?? '')?.[1];
+    if (fn && AUTH_FUNCTIONS.has(fn)) return lerr('api.auth_module_missing', { fn }, { cause: e });
+  }
   if (err.code === '57014') return lerr('api.db_timeout', undefined, { cause: e });
   if (err.code === '55P03') return lerr('api.db_lock_timeout', undefined, { cause: e });
   let name: string | undefined;

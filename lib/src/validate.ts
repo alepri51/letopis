@@ -1,6 +1,6 @@
 /**
  * Валидатор на TypeScript: та же проверка, что `compile_validator` и
- * `validate_data` в lib/sql/30-validate.sql, — то же подмножество JSON Schema, те же пути и ключевые
+ * `validate_data` в lib/sql/core/30-validate.sql, — то же подмножество JSON Schema, те же пути и ключевые
  * слова нарушений. Им пользуются загрузчик и ранние ошибки библиотеки; совпадение с базой
  * закрепляет дифференциальный тест validator-parity.
  *

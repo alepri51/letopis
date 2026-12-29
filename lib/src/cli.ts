@@ -17,6 +17,12 @@
  *     без предела)
  *   letopis mcp --pass <пропуск> --api-key <ключ жильца> [--write] — сервер MCP по stdio от имени жильца; пропуск и ключ —
  *     ещё из LETOPIS_PASS и LETOPIS_KEY
+ *   letopis setup --dsn … --schema <дом> [--no-auth] [--seed <сид>] [--rotate] — построить или достроить дом (setup());
+ *     в stdout — JSON { schema, created, revision, pass }: пропуск консьержа, его хранят как секрет
+ *   letopis demolish --dsn … --schema <дом> --confirm <дом> — снести дом со всеми данными (demolish()); --confirm с тем же
+ *     именем обязателен
+ *   letopis sql --schema <дом> [--no-auth] [--login <пользователь>] [--out <файл>] — SQL-файл установки для psql (setupSql()),
+ *     без подключения к базе
  *   --log[=уровень] — у любой команды: события JSON-строками в stderr, уровень debug|info|warn|error|off, без значения —
  *     info; без флага действует LETOPIS_LOG
  *   справка — USAGE (её же читает справочник сайта, guide/scripts/gen-api.ts)
@@ -27,7 +33,7 @@ import { realpathSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { openDb } from './core.js';
-import { SYSTEM_ID, conciergePass } from './up.js';
+import { SYSTEM_ID, conciergePass, setup, demolish, setupSql } from './up.js';
 import { SCHEMA_VERSION } from './types.js';
 import { syncModels, generateTypes } from './sync.js';
 import type { AnyModel } from './model.js';
@@ -43,6 +49,11 @@ letopis load <файлы…> --dsn <мастер-ключ> --schema <дом> --t
 letopis maintain --dsn <мастер-ключ> --schema <дом> [--timeout <предел>]
 letopis mcp --pass <пропуск> --api-key <ключ жильца> [--write]
   (или LETOPIS_PASS и LETOPIS_KEY; агент работает только как жилец)
+letopis setup --dsn <мастер-ключ> --schema <дом> [--no-auth] [--seed <сид>] [--rotate]
+  (в stdout — JSON с пропуском консьержа: храните его как секрет)
+letopis demolish --dsn <мастер-ключ> --schema <дом> --confirm <дом>
+letopis sql --schema <дом> [--no-auth] [--login <пользователь>] [--out <файл>]
+  (SQL-файл установки для psql; --no-auth — только база, без модуля входа)
 у любой команды: --log[=debug|info|warn|error|off] — события JSON-строками в stderr (без значения — info)
 (<мастер-ключ> — строка подключения администратора PostgreSQL, флаг --dsn или переменная LETOPIS_ADMIN_DSN;
  <дом> — имя дома из setup(): shop — это v2.shop; <предел> — 30s, 5min, 1h или миллисекунды, 0 — без предела,
@@ -52,7 +63,7 @@ letopis mcp --pass <пропуск> --api-key <ключ жильца> [--write]
 const cliLimit = (v: string | undefined): number | string => (v === undefined ? 0 : /^\d+$/.test(v.trim()) ? Number(v) : v);
 
 /** Команды CLI: остальное — USAGE с кодом 2 ещё до подключения. */
-const COMMANDS = new Set(['sync', 'types', 'load', 'maintain', 'mcp']);
+const COMMANDS = new Set(['sync', 'types', 'load', 'maintain', 'mcp', 'setup', 'demolish', 'sql']);
 
 const isModel = (v: unknown): v is AnyModel => typeof v === 'object' && v !== null && typeof (v as AnyModel).describe === 'function' && typeof (v as AnyModel).name === 'string';
 
@@ -84,6 +95,8 @@ const OPTIONS = {
   class: { type: 'string' }, duplicates: { type: 'string' }, existing: { type: 'string' }, 'commit-every': { type: 'string' },
   initial: { type: 'boolean' }, write: { type: 'boolean' }, system: { type: 'boolean' }, check: { type: 'boolean' },
   'with-history': { type: 'boolean' }, agent: { type: 'string' }, timeout: { type: 'string' },
+  'no-auth': { type: 'boolean' }, seed: { type: 'string', multiple: true }, rotate: { type: 'boolean' }, confirm: { type: 'string' },
+  login: { type: 'string' },
 } as const;
 
 /**
@@ -132,11 +145,39 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   // --check — сухой прогон: вместе с --apply смысла нет
-  if (!cmd || !COMMANDS.has(cmd) || (cmd !== 'mcp' && (!values.dsn || !values.schema)) || (cmd === 'sync' && values.check && values.apply)) {
+  if (!cmd || !COMMANDS.has(cmd) || (cmd !== 'mcp' && cmd !== 'sql' && (!values.dsn || !values.schema)) || (cmd === 'sql' && !values.schema)
+    || (cmd === 'sync' && values.check && values.apply)) {
     console.log(USAGE);
     return cmd ? 2 : 0;
   }
   if (cmd === 'mcp') return mcp(values, log);
+  // имя дома для setup(), demolish(), setupSql(): shop или v2.shop
+  const house = values.schema!.startsWith(`${SCHEMA_VERSION}.`) ? values.schema!.slice(SCHEMA_VERSION.length + 1) : values.schema!;
+  if (cmd === 'sql') {
+    const text = await setupSql(house, { ...(values['no-auth'] ? { auth: false } : {}), ...(values.login !== undefined ? { login: values.login } : {}) });
+    if (values.out) await writeFile(values.out, text);
+    else process.stdout.write(text);
+    return 0;
+  }
+  if (cmd === 'setup') {
+    const r = await setup(values.dsn!, house, {
+      quiet: true, ...log, ...(values['no-auth'] ? { auth: false } : {}), ...(values.seed ? { seeds: values.seed } : {}),
+      ...(values.rotate ? { rotate: true } : {}),
+    });
+    for (const w of r.warnings) console.warn(`letopis: ${w}`);
+    console.log(JSON.stringify({ schema: r.schema, created: r.created, revision: r.revision, pass: r.pass }));
+    return 0;
+  }
+  if (cmd === 'demolish') {
+    // снос необратим: имя дома ещё раз — флагом --confirm
+    if (values.confirm !== house && values.confirm !== `${SCHEMA_VERSION}.${house}`) {
+      console.error(`letopis: ${lmsg('model.cli_demolish_confirm', { house })}`);
+      return 2;
+    }
+    const r = await demolish(values.dsn!, house, { quiet: true });
+    console.log(JSON.stringify(r));
+    return 0;
+  }
   const schema = values.schema!.includes('.') ? values.schema! : `${SCHEMA_VERSION}.${values.schema!}`;
   if (cmd === 'sync') {
     if (!arg) { console.log(USAGE); return 2; }

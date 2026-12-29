@@ -322,6 +322,11 @@ export const model = {
     code: 'invalid_query',
     ru: 'лишний аргумент {arg}; см. letopis --help',
   },
+  // cli.ts, letopis demolish: снос необратим — имя дома ещё раз флагом --confirm
+  'model.cli_demolish_confirm': {
+    code: 'invalid_query',
+    ru: 'снос дома {house} удаляет все его данные без возврата: повторите имя дома флагом --confirm {house}',
+  },
   // sync.ts, generateTypes: пометка в первой строке файла типов (после «// ») — текст не для ошибки
   'model.types_header': {
     code: 'invalid_query',

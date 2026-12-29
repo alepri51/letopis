@@ -1,6 +1,6 @@
 /**
- * Раздел sql-access: lib/sql/50-acl.sql, lib/sql/80-auth.sql — матрица, ключи, вход, приглашения, квартиры. Русский
- * текст собирает база из этих же записей: установщик кладёт разделы sql-* в message_catalog() (lib/sql/15-errors.sql),
+ * Раздел sql-access: lib/sql/core/50-acl.sql, lib/sql/core/80-auth.sql, lib/sql/auth/10-login.sql — матрица, ключи, вход, приглашения, квартиры. Русский
+ * текст собирает база из этих же записей: установщик кладёт разделы sql-* в message_catalog() (lib/sql/core/15-errors.sql),
  * ключ и параметры уходят в DETAIL.
  */
 import type { Section } from './types.js';
@@ -161,6 +161,13 @@ export const sqlAccess = {
   'sql-access.rule_reserved': {
     code: 'acl_denied',
     ru: 'признаки default и concierge у правила ставит только консьерж',
+  },
+  // 80-auth.sql, member_add(): прописывать без приглашения может консьерж или владелец квартиры (роль owner) с правом
+  // выдать эти роли
+  'sql-access.member_add_denied': {
+    code: 'acl_denied',
+    ru: 'прописать человека без приглашения может только владелец квартиры (роль owner) с правом выдать эти роли',
+    hint: 'позвать приглашением, если у дома есть модуль входа, или попросить владельца квартиры; право на роли — me.acl.checkRole(роль)',
   },
   // 50-acl.sql, trg_entity_acl(): строку member жилец заводит или переносит на другой аккаунт
   'sql-access.member_invite_only': {

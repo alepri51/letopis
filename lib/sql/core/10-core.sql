@@ -102,15 +102,14 @@ create unique index if not exists secret_kind_ident on @SCHEMA@.secret (kind, te
 create unique index if not exists secret_identity on @SCHEMA@.secret (kind, casefold(ident) collate pg_unicode_fast)
   where deleted_at is null and ident is not null and material is null;
 create index if not exists secret_material on @SCHEMA@.secret (material) where kind in ('SESSION', 'INVITE') and deleted_at is null;
--- приглашение по токену, в том числе погашенное (его статус видит тот, у кого ссылка)
-create index if not exists secret_invite on @SCHEMA@.secret (material) where kind = 'INVITE';
 -- строки аккаунта: каскад внешнего ключа при удалении аккаунта и гашение его сессий (auth_kill) — без перебора таблицы
 create index if not exists secret_account on @SCHEMA@.secret (account, tenant);
 -- креды и сессии квартиры: удаление квартиры и выписка
 create index if not exists secret_tenant on @SCHEMA@.secret (tenant);
 -- уборка maintain() (90-time.sql): истёкшие и погашенные сессии и коды — по сроку уборки (погашенная строка —
 -- -infinity, иначе expires_at). Без них порция перебирала всю таблицу: 10⁶ живых сессий и 10⁶ живых кодов — 5,5 с на
--- порцию (#51). Два частичных индекса, а не один общий: со сроком первым уборка кодов просматривала в общем индексе
+-- порцию (#51). Индекс кодов secret_sweep_code — в модуле входа (auth/20-sweep.sql). Два частичных индекса, а не один
+-- общий: со сроком первым уборка кодов просматривала в общем индексе
 -- все истёкшие сессии. Условие «погашена или срок конечен» — для поиска строки по токену или коду (ctx(), вход):
 -- его условия (deleted_at is null, expires_at > now()) условия индекса не доказывают, и без свежей статистики
 -- планировщик не возьмёт индекс уборки вместо secret_material, перебирая все сессии. Уборка пишет это условие дословно
@@ -118,9 +117,6 @@ drop index if exists @SCHEMA@.secret_sweep;
 create index if not exists secret_sweep_session on @SCHEMA@.secret
   ((case when deleted_at is not null then '-infinity'::timestamptz else expires_at end))
   where kind = 'SESSION' and (deleted_at is not null or expires_at < 'infinity');
-create index if not exists secret_sweep_code on @SCHEMA@.secret
-  ((case when deleted_at is not null then '-infinity'::timestamptz else expires_at end))
-  where kind >= 'OTP' and kind < 'OTQ' and (deleted_at is not null or expires_at < 'infinity');
 -- строки-замки (kind = 'LOCK'): их уборка в maintain() — замки семейств без корня и истёкшие замки входа. Без индекса
 -- обе выборки перебирали всю таблицу секретов: 2·10⁶ сессий и кодов — 0,3 с на порцию даже при пустой очереди (#51)
 create index if not exists secret_lock on @SCHEMA@.secret (account) where kind = 'LOCK';

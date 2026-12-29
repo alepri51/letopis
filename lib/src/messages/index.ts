@@ -32,7 +32,7 @@
  *    параметры, { once }). Подкласс и помощник вида fail(текст) берут ключ так же (образец — ValidationError в
  *    errors.ts); new LetopisError(код, текст) с литеральным текстом не пишут.
  * 5. Вызов в SQL — перегрузка lt_fail(p_key text, p_params jsonb default '{}', p_detail jsonb default null)
- *    (lib/sql/15-errors.sql): код ошибки — из записи, текст база собирает из шаблона ru (его видит и сырой SQL), в
+ *    (lib/sql/core/15-errors.sql): код ошибки — из записи, текст база собирает из шаблона ru (его видит и сырой SQL), в
  *    DETAIL — поля p_detail и ещё key, params; их fromDbError переносит в поля ошибки (key, params):
  *      perform @SCHEMA@.lt_fail('sql-core.no_membership');
  *      perform @SCHEMA@.lt_fail('sql-write.invalid_data', jsonb_build_object('cls', NEW.class), jsonb_build_object('issues', bad));
@@ -79,7 +79,7 @@ const SECTIONS = {
   'sql-core': sqlCore, 'sql-write': sqlWrite, 'sql-access': sqlAccess, 'sql-time': sqlTime,
 } as const;
 
-/** Разделы, которые установщик кладёт в базу (message_catalog() в lib/sql/15-errors.sql). */
+/** Разделы, которые установщик кладёт в базу (message_catalog() в lib/sql/core/15-errors.sql). */
 export const SQL_SECTIONS = ['sql-core', 'sql-write', 'sql-access', 'sql-time'] as const;
 
 type All = typeof codes & typeof api & typeof write & typeof query & typeof time & typeof access & typeof model

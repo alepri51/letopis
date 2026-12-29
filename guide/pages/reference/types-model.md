@@ -43,7 +43,7 @@ interface ClassDef<S extends z.ZodRawShape = z.ZodRawShape, E extends EndsInput 
 **Импорт:** `import type { ClassDescription } from 'letopis/model'`
 
 ```ts
-/** Описание класса в строке `Class` (метасхема `class_metaschema()` в lib/sql/40-class.sql). */
+/** Описание класса в строке `Class` (метасхема `class_metaschema()` в lib/sql/core/40-class.sql). */
 interface ClassDescription {
   name: string;
   kind: 'hub' | 'link';
