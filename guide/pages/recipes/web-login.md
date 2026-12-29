@@ -45,7 +45,7 @@
 Нужны PostgreSQL 18 и Node 22 — [рецепт с Docker на главной](/#run). В пустой папке:
 
 ```sh
-npm init -y && npm pkg set type=module && npm i letopis@next zod && npm i -D tsx @types/node
+npm init -y && npm pkg set type=module && npm i letopis@5 zod && npm i -D tsx @types/node
 ```
 
 Сохраните программу ниже как `web.ts` и запустите:
