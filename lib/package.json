@@ -35,6 +35,18 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./sql": {
+      "types": "./dist/parts/sql.d.ts",
+      "import": "./dist/parts/sql.js"
+    },
+    "./auth": {
+      "types": "./dist/parts/auth.d.ts",
+      "import": "./dist/parts/auth.js"
+    },
+    "./client": {
+      "types": "./dist/parts/client.d.ts",
+      "import": "./dist/parts/client.js"
+    },
     "./model": {
       "types": "./dist/model.d.ts",
       "import": "./dist/model.js"

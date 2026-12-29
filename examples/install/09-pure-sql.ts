@@ -7,7 +7,7 @@
  * ключ за другого и не может прописать человека без роли owner у прописывающего; после выхода старая сессия — no_session.
  */
 import postgres from 'postgres';
-import { setupSql, demolish } from 'letopis';
+import { setupSql, demolish } from 'letopis/sql';
 import { example } from '../_shared/example.ts';
 
 let app: postgres.Sql;

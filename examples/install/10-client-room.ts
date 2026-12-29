@@ -9,7 +9,9 @@
  * (api.auth_module_missing) «в этом доме нет модуля входа».
  */
 import postgres from 'postgres';
-import { setup, demolish, connectRoom, connect } from 'letopis';
+import { setup, demolish } from 'letopis/sql';
+import { connect } from 'letopis/auth';
+import { connectRoom } from 'letopis/client';
 import { hub } from 'letopis/model';
 import { z } from 'zod';
 import { example } from '../_shared/example.ts';
