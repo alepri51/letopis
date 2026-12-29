@@ -79,16 +79,24 @@ export default example({
     {
       title: 'Чужой ключ, без ключа, вход паролем',
       text:
-        'Неверный ключ — `auth_failed`, как у входа жильца: по ответу не узнать, есть ли такой ключ. Без ключа — ' +
+        'Неверный ключ — `auth_failed`, как у входа жильца: по ответу не узнать, есть ли такой ключ. Ключ службы — тоже ' +
+        '`auth_failed`: клиент — только для жильца, а сессия, которую открыл вход, сразу гасится. Без ключа — ' +
         'подсказка. Вход паролем на доме без модуля входа — понятный отказ, а не «функции нет».',
-      run: async ({ name }) => {
+      run: async ({ name, admin, schema }) => {
         const why = (e: unknown) => `${(e as { code: string }).code} (${(e as { key: string }).key})`;
         const bad = await connectRoom({ dsn, schema: name, apiKey: `lts_${'0'.repeat(48)}` }).then(() => 'вошёл', why);
+        // ключ службы (из пропуска) — не жилец: отказ, и сессия, открытая входом, погашена (эталон находки QA 29.12.2026)
+        const svcKey = new URL(pass).searchParams.get('letopis_key')!;
+        const live = async () => (await admin.unsafe(`select count(*)::int as n from "${schema}".secret
+          where kind = 'SESSION' and deleted_at is null`))[0].n as number;
+        const before = await live();
+        const service = await connectRoom({ dsn, schema: name, apiKey: svcKey }).then(() => 'вошёл', why);
+        const added = (await live()) - before;
         const none = await connectRoom({ dsn, schema: name }).then(() => 'вошёл', why);
         const db = await connect(pass);
         const pw = await db.open({ email: 'anna@example.ru', password: 'пароль-анны' }).then(() => 'вошёл', why);
         await db.close();
-        return { 'чужой ключ': bad, 'без ключа': none, 'вход паролем': pw };
+        return { 'чужой ключ': bad, 'ключ службы': service, 'живых сессий прибавилось': added, 'без ключа': none, 'вход паролем': pw };
       },
     },
     {

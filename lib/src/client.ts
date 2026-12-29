@@ -55,6 +55,11 @@ export async function connectRoom(opts: RoomConnectOptions): Promise<Db> {
       get: (t, prop, r) => (prop === 'close' ? close : Reflect.get(t, prop, r)),
     });
   } catch (e) {
+    // отказ после входа по ключу (ключ службы, не жилец) — сессию, которую успел открыть вход, тоже погасить
+    if (apiKey !== undefined) {
+      const S = `"${root.schema.replace(/"/g, '""')}"`;
+      await root.transaction((tx) => tx.unsafe(`select ${S}.session_logout()`)).catch(() => {});
+    }
     await root.close().catch(() => {});
     throw e;
   }
