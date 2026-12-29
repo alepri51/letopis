@@ -1704,7 +1704,11 @@ const docs: Record<string, ApiDoc> = {
       'журнала — `auth.revoke`.',
     params: { account: 'id аккаунта.', id: 'id ключа из `db.keysOf` или `db.issueKey`.' },
     returns: '`true` — ключ отозван; `false` — ключа нет, он уже отозван или принадлежит другому аккаунту.',
-    errors: { invalid_data: '`account` — не id аккаунта (`api.account_form`).' },
+    errors: {
+      invalid_data: '`account` — не id аккаунта (`api.account_form`); ключ, которым служба вошла сейчас, — ключ её пропуска ' +
+        '(`sql-access.key_is_own_pass`): после отзыва новые `connect(пропуск)` не вошли бы; сменить пропуск — ' +
+        '`setup(мастер-ключ, дом, { rotate: true })`, ключ службы SQL-файла — `letopis sql --rotate-key`.',
+    },
   },
   'house.ping': {
     details: 'То же, что `me.ping()`, но без квартиры и сессии: подключением консьержа. Подходит для `/health` сервиса.',

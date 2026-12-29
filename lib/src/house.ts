@@ -220,7 +220,8 @@ export interface House<M extends readonly AnyModelLike[] = readonly AnyModelLike
   keysOf(account: string): Promise<AccountKeyInfo[]>;
   /**
    * Отозвать ключ аккаунта по id из `db.keysOf`: вместе с ключом гаснут сессии, открытые по нему, — следующий запрос
-   * программы с этим ключом получает отказ. Ключа нет или он уже отозван — false. Недавний вход паролем не нужен.
+   * программы с этим ключом получает отказ. Ключа нет или он уже отозван — false. Недавний вход паролем не нужен. Ключ, которым
+   * служба вошла сейчас (ключ её пропуска), — отказ `invalid_data` (`sql-access.key_is_own_pass`): сменить пропуск — `setup({ rotate: true })`.
    */
   revokeKey(account: string, id: string): Promise<boolean>;
   /**

@@ -1,0 +1,59 @@
+{
+  "id": "install/16-service-own-pass-key",
+  "initial": {
+    "entity": [],
+    "log": [],
+    "secret": []
+  },
+  "steps": [
+    {
+      "result": {
+        "ключей у службы": 1,
+        "это ключ пропуска": true
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "отзыв ключа пропуска": "invalid_data (sql-access.key_is_own_pass)"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "новый connect(пропуск)": "вошёл",
+        "квартира заведена": "Склад",
+        "ключей у службы": 1
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "дом снесён": true
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    }
+  ],
+  "output": "Шаг 1. Ключи службы\n{\n  \"ключей у службы\": 1,\n  \"это ключ пропуска\": true\n}\n\nШаг 2. Отзыв ключа пропуска — отказ\n{\n  \"отзыв ключа пропуска\": \"invalid_data (sql-access.key_is_own_pass)\"\n}\n\nШаг 3. Пропуск работает\n{\n  \"новый connect(пропуск)\": \"вошёл\",\n  \"квартира заведена\": \"Склад\",\n  \"ключей у службы\": 1\n}\n\nШаг 4. Уборка\n{\n  \"дом снесён\": true\n}",
+  "exitCode": 0
+}
