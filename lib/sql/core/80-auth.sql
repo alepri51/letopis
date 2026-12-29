@@ -589,7 +589,7 @@ begin
 end $$;
 
 -- Выдать человеку ключ API в квартире — служба (консьерж сам по себе), квартира — выбранная службой (letopis.tenant,
--- db.in()), человек там прописан и включён; иначе account_unavailable. Так человек дома без модуля входа получает первый
+-- db.in()), человек там прописан и включён; нет или отключён — account_unavailable, не прописан — account_not_member. Так человек дома без модуля входа получает первый
 -- ключ (5.0, ADR 0001). Владельцу квартиры это не дано намеренно: иначе он мог бы выдать себе ключ чужого человека и
 -- входить за него. Ключ — как у key_issue_apikey: lts_ и 48 шестнадцатеричных знаков, отдаётся один раз, в базе —
 -- хэш; срок — p_ttl, не задан — 365 дней.
@@ -613,10 +613,14 @@ begin
   if c.tenant is null or c.tenant = '@SYSTEM@'::uuid then
     perform @SCHEMA@.lt_fail('sql-access.no_session');
   end if;
-  if not @SCHEMA@.auth_enabled(p_account) or @SCHEMA@.member_row(p_account, c.tenant) is null
+  if not @SCHEMA@.auth_enabled(p_account)
      or not exists (select 1 from @SCHEMA@.entity a where a.id = p_account and a.class = 'Account'
                       and a.tenant = '@SYSTEM@'::uuid and a.data->>'kind' = 'person') then
     perform @SCHEMA@.lt_fail('sql-access.account_unavailable');
+  end if;
+  -- аккаунт есть, но не прописан здесь — своя причина: «не найден» сбивал с толку (проверка 5.0 по сценариям, #85)
+  if @SCHEMA@.member_row(p_account, c.tenant) is null then
+    perform @SCHEMA@.lt_fail('sql-access.account_not_member');
   end if;
   for i in 1 .. 5 loop
     k := 'lts_' || encode(@PGCRYPTO@.gen_random_bytes(24), 'hex');
@@ -635,6 +639,63 @@ begin
     end;
   end loop;
   perform @SCHEMA@.lt_raise('40001', 'sql-access.apikey_prefix_conflict', '{}'::jsonb);
+end $$;
+
+-- Ключи аккаунта — служба (консьерж сам по себе, не от имени жильца): ключи API и пары ключ + секрет во всех квартирах
+-- дома, без секретного материала; действующие (не отозваны и не истекли). Так служба находит ключ, который надо
+-- отозвать, на доме без модуля входа: жилец сам отзывает ключ только после недавнего входа паролем или кодом
+-- (key_revoke), а их там нет (5.0, #81). Свои ключи служба видит так же — p_account = её аккаунт. Аккаунта нет —
+-- пустой ответ.
+create or replace function @SCHEMA@.key_list_for(p_account uuid)
+returns table (id uuid, kind text, ident text, tenant uuid, meta jsonb, created_at timestamptz, expires_at timestamptz)
+language plpgsql stable security definer
+set search_path = pg_catalog, @SCHEMA@, pg_temp
+as $$
+#variable_conflict use_column
+declare
+  c record;
+begin
+  perform @SCHEMA@.auth_service_required();
+  select * into c from @SCHEMA@.ctx();
+  if c.service is not null then
+    perform @SCHEMA@.lt_fail('sql-access.not_service');
+  end if;
+  return query
+    select s.id, s.kind, s.ident, s.tenant, s.meta - 'enabled' - 'attempts' - 'last_step' - 'fails' - 'locked_until',
+           s.created_at, s.expires_at
+    from @SCHEMA@.secret s
+    where s.account = p_account and s.kind in ('APIKEY', 'KEYSECRET') and s.deleted_at is null
+      and (s.expires_at is null or s.expires_at > clock_timestamp())
+    order by s.created_at, s.id;
+end $$;
+
+-- Отозвать ключ аккаунта — служба (консьерж сам по себе): ключ API или пару ключ + секрет по id из key_list_for; вместе
+-- с ключом гаснут сессии, открытые по нему (auth_kill_cred), — программа с украденным ключом теряет доступ сразу.
+-- Свой ключ служба отзывает так же (смена ключа службы), текущая сессия службы при этом остаётся. Ключа нет, он уже
+-- отозван или принадлежит другому аккаунту — false. Недавний интерактивный вход не нужен: его нет у службы (5.0, #81).
+create or replace function @SCHEMA@.key_revoke_for(p_account uuid, p_id uuid) returns boolean
+language plpgsql volatile security definer
+set search_path = pg_catalog, @SCHEMA@, pg_temp
+as $$
+declare
+  c record;
+  cr record;
+begin
+  perform @SCHEMA@.auth_service_required();
+  select * into c from @SCHEMA@.ctx();
+  if c.service is not null then
+    perform @SCHEMA@.lt_fail('sql-access.not_service');
+  end if;
+  select s.kind into cr from @SCHEMA@.secret s
+  where s.id = p_id and s.account = p_account and s.kind in ('APIKEY', 'KEYSECRET') and s.deleted_at is null
+  -- как у key_revoke: вход по этому ключу, начатый раньше, отзыв дожидается, начатый позже — ключа уже не находит
+  for update;
+  if cr.kind is null then
+    return false;
+  end if;
+  update @SCHEMA@.secret s set deleted_at = clock_timestamp() where s.id = p_id;
+  perform @SCHEMA@.auth_kill_cred(p_account, p_id, case when p_account = c.account then c.session end);
+  return true;
 end $$;
 
 -- Прописка потеряла роль owner — правкой ролей (в том числе me.acl.roles), переносом на другой аккаунт или
@@ -980,7 +1041,7 @@ begin
     'auth_kill(uuid, uuid, uuid)', 'auth_kill_cred(uuid, uuid, uuid)', 'auth_throttle(text, text, int, interval, interval)', 'auth_throttled(timestamptz)',
     'login_keysecret(text, text, interval)', 'login_apikey_for(text, interval)', 'session_required()', 'session_whoami()',
     'tenant_create(text)', 'tenant_list()', 'tenant_delete()', 'auth_roles_ok(jsonb)',
-    'role_grant_denied(uuid, text[], text[], jsonb)', 'role_grant_denied_by(uuid, uuid, jsonb)', 'member_owner_check(uuid)', 'member_add(uuid, jsonb)', 'account_create(text)', 'key_issue_for(uuid, text, interval)', 'trg_member_owner()',
+    'role_grant_denied(uuid, text[], text[], jsonb)', 'role_grant_denied_by(uuid, uuid, jsonb)', 'member_owner_check(uuid)', 'member_add(uuid, jsonb)', 'account_create(text)', 'key_issue_for(uuid, text, interval)', 'key_list_for(uuid)', 'key_revoke_for(uuid, uuid)', 'trg_member_owner()',
     'member_people()', 'member_leave()', 'trg_member_ad()', 'account_delete_self()',
     'account_delete(uuid)', 'key_list()', 'key_issue_apikey(text, interval)', 'key_issue_keysecret(text, interval)',
     'key_revoke(uuid, boolean)', 'account_rename(text)', 'session_refresh(interval)', 'session_logout()',
@@ -992,7 +1053,7 @@ end $$;
 grant execute on function
   @SCHEMA@.login_keysecret(text, text, interval), @SCHEMA@.login_apikey_for(text, interval), @SCHEMA@.session_required(),
   @SCHEMA@.session_whoami(), @SCHEMA@.tenant_create(text), @SCHEMA@.tenant_list(),
-  @SCHEMA@.tenant_delete(), @SCHEMA@.member_add(uuid, jsonb), @SCHEMA@.account_create(text), @SCHEMA@.key_issue_for(uuid, text, interval), @SCHEMA@.member_people(), @SCHEMA@.member_leave(),
+  @SCHEMA@.tenant_delete(), @SCHEMA@.member_add(uuid, jsonb), @SCHEMA@.account_create(text), @SCHEMA@.key_issue_for(uuid, text, interval), @SCHEMA@.key_list_for(uuid), @SCHEMA@.key_revoke_for(uuid, uuid), @SCHEMA@.member_people(), @SCHEMA@.member_leave(),
   @SCHEMA@.account_delete_self(), @SCHEMA@.account_delete(uuid), @SCHEMA@.key_list(),
   @SCHEMA@.key_issue_apikey(text, interval), @SCHEMA@.key_issue_keysecret(text, interval), @SCHEMA@.key_revoke(uuid, boolean),
   @SCHEMA@.account_rename(text), @SCHEMA@.session_refresh(interval), @SCHEMA@.session_logout(),

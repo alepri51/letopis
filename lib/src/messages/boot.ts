@@ -107,6 +107,11 @@ export const boot = {
     code: 'invalid_data',
     ru: 'в доме {schema} уже стоит модуль входа: setup() с auth: false его не снимает и накатывает заново; дом только с базой — снести и построить заново',
   },
+  // up.ts, setupSql(): сообщение psql (raise notice) при повторном запуске файла — действующий ключ службы уже есть
+  'boot.sql_key_kept': {
+    code: 'invalid_query',
+    ru: 'ключ службы дома {schema} уже выдан и действует — новый не выпущен (concierge_key пуст); новый ключ с отзывом прежних — letopis sql --rotate-key',
+  },
   'boot.pg_clog': {
     code: 'invalid_query',
     ru: 'PostgreSQL {version}: до 18.2 сервер мог усечь CLOG, который ещё нужен непрочитанным сигналам NOTIFY; обновите сервер до 18.2 или новее',

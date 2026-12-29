@@ -40,6 +40,12 @@ export const sqlAccess = {
     code: 'invalid_data',
     ru: 'операция {op}: нужна READ, WRITE или DELETE',
   },
+  // 80-auth.sql, key_issue_for(): аккаунт есть и включён, но в выбранной квартире не прописан
+  'sql-access.account_not_member': {
+    code: 'target_not_found',
+    ru: 'аккаунт не прописан в этой квартире: ключ выдаётся только жильцу квартиры',
+    hint: 'сначала прописать его: db.addMember(аккаунт, квартира, роли) или функция базы member_add',
+  },
   // 50-acl.sql, acl_subject()
   'sql-access.account_unavailable': {
     code: 'target_not_found',

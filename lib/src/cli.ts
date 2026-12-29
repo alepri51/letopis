@@ -21,15 +21,19 @@
  *     в stdout — JSON { schema, created, revision, pass }: пропуск консьержа, его хранят как секрет
  *   letopis demolish --dsn … --schema <дом> --confirm <дом> — снести дом со всеми данными (demolish()); --confirm с тем же
  *     именем обязателен
- *   letopis sql --schema <дом> [--no-auth] [--login <пользователь>] [--out <файл>] — SQL-файл установки для psql (setupSql()),
- *     без подключения к базе
+ *   letopis sql --schema <дом> [--no-auth] [--login <пользователь>] [--rotate-key] [--out <файл>] — SQL-файл установки для
+ *     psql (setupSql()), без подключения к базе; --rotate-key — новый ключ службы, прежние отозваны
+ *   letopis tenant create <имя> --dsn … --schema … [--if-missing] — завести квартиру (createTenant()) консьержем по пропуску
+ *     из базы; занято — код 1, с --if-missing — код 0 и прежняя квартира; letopis tenant list — квартиры дома (JSON)
+ *   letopis export --dsn … --schema … --tenant <квартира> [--with-history] [--class C] [--out <файл>] — выгрузка квартиры в
+ *     NDJSON для letopis load (export.ts); читает и дома 4.x — так переносят данные на 5.x; отчёт — в stderr
  *   --log[=уровень] — у любой команды: события JSON-строками в stderr, уровень debug|info|warn|error|off, без значения —
  *     info; без флага действует LETOPIS_LOG
  *   справка — USAGE (её же читает справочник сайта, guide/scripts/gen-api.ts)
  */
 import { parseArgs } from 'node:util';
 import { readFile, writeFile } from 'node:fs/promises';
-import { realpathSync } from 'node:fs';
+import { createWriteStream, realpathSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { openDb } from './core.js';
@@ -52,8 +56,13 @@ letopis mcp --pass <пропуск> --api-key <ключ жильца> [--write]
 letopis setup --dsn <мастер-ключ> --schema <дом> [--no-auth] [--seed <сид>] [--rotate]
   (в stdout — JSON с пропуском консьержа: храните его как секрет)
 letopis demolish --dsn <мастер-ключ> --schema <дом> --confirm <дом>
-letopis sql --schema <дом> [--no-auth] [--login <пользователь>] [--out <файл>]
-  (SQL-файл установки для psql; --no-auth — только база, без модуля входа)
+letopis sql --schema <дом> [--no-auth] [--login <пользователь>] [--rotate-key] [--out <файл>]
+  (SQL-файл установки для psql; --no-auth — только база, без модуля входа; --rotate-key — новый ключ службы,
+   прежние отозваны: без флага повторный запуск файла ключ не выпускает, если он уже есть)
+letopis tenant create <имя> --dsn <мастер-ключ> --schema <дом> [--if-missing]
+letopis tenant list --dsn <мастер-ключ> --schema <дом>
+letopis export --dsn <мастер-ключ> --schema <дом> --tenant <квартира> [--with-history] [--class <Класс>] [--out <файл>]
+  (NDJSON для letopis load; читает и дома 4.x — так переносят данные на 5.x)
 у любой команды: --log[=debug|info|warn|error|off] — события JSON-строками в stderr (без значения — info)
 (<мастер-ключ> — строка подключения администратора PostgreSQL, флаг --dsn или переменная LETOPIS_ADMIN_DSN;
  <дом> — имя дома из setup(): shop — это v2.shop; <предел> — 30s, 5min, 1h или миллисекунды, 0 — без предела,
@@ -63,7 +72,7 @@ letopis sql --schema <дом> [--no-auth] [--login <пользователь>] [
 const cliLimit = (v: string | undefined): number | string => (v === undefined ? 0 : /^\d+$/.test(v.trim()) ? Number(v) : v);
 
 /** Команды CLI: остальное — USAGE с кодом 2 ещё до подключения. */
-const COMMANDS = new Set(['sync', 'types', 'load', 'maintain', 'mcp', 'setup', 'demolish', 'sql']);
+const COMMANDS = new Set(['sync', 'types', 'load', 'maintain', 'mcp', 'setup', 'demolish', 'sql', 'tenant', 'export']);
 
 const isModel = (v: unknown): v is AnyModel => typeof v === 'object' && v !== null && typeof (v as AnyModel).describe === 'function' && typeof (v as AnyModel).name === 'string';
 
@@ -96,7 +105,7 @@ const OPTIONS = {
   initial: { type: 'boolean' }, write: { type: 'boolean' }, system: { type: 'boolean' }, check: { type: 'boolean' },
   'with-history': { type: 'boolean' }, agent: { type: 'string' }, timeout: { type: 'string' },
   'no-auth': { type: 'boolean' }, seed: { type: 'string', multiple: true }, rotate: { type: 'boolean' }, confirm: { type: 'string' },
-  login: { type: 'string' },
+  login: { type: 'string' }, 'if-missing': { type: 'boolean' }, 'rotate-key': { type: 'boolean' },
 } as const;
 
 /**
@@ -154,7 +163,8 @@ export async function main(argv: string[]): Promise<number> {
   // имя дома для setup(), demolish(), setupSql(): shop или v2.shop
   const house = values.schema!.startsWith(`${SCHEMA_VERSION}.`) ? values.schema!.slice(SCHEMA_VERSION.length + 1) : values.schema!;
   if (cmd === 'sql') {
-    const text = await setupSql(house, { ...(values['no-auth'] ? { auth: false } : {}), ...(values.login !== undefined ? { login: values.login } : {}) });
+    const text = await setupSql(house, { ...(values['no-auth'] ? { auth: false } : {}), ...(values.login !== undefined ? { login: values.login } : {}),
+      ...(values['rotate-key'] ? { rotateKey: true } : {}) });
     if (values.out) await writeFile(values.out, text);
     else process.stdout.write(text);
     return 0;
@@ -179,6 +189,48 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   const schema = values.schema!.includes('.') ? values.schema! : `${SCHEMA_VERSION}.${values.schema!}`;
+  if (cmd === 'tenant') {
+    if ((arg !== 'create' || !positionals[2]) && arg !== 'list') { console.log(USAGE); return 2; }
+    // квартиры заводит консьерж: пропуск мастер-ключ читает из базы сам, как у sync
+    const { connect } = await import('./house.js');
+    const house = await connect(await conciergePass(values.dsn!, schema), { max: 1, listen: false, cache: false, ...log });
+    try {
+      if (arg === 'list') {
+        console.log(JSON.stringify(await house.tenants()));
+        return 0;
+      }
+      const name = positionals[2]!;
+      try {
+        console.log(JSON.stringify({ ...(await house.createTenant(name)), created: true }));
+      } catch (e) {
+        // --if-missing: квартира с таким именем уже есть — не ошибка (повторяемый шаг выкладки)
+        if (!values['if-missing'] || (e as { code?: string } | null)?.code !== 'exists') throw e;
+        const t = (await house.tenants()).find((x) => x.name.toLowerCase() === name.toLowerCase());
+        if (!t) throw e;
+        console.log(JSON.stringify({ ...t, created: false }));
+      }
+      return 0;
+    } finally {
+      await house.close();
+    }
+  }
+  if (cmd === 'export') {
+    if (!values.tenant) { console.log(USAGE); return 2; }
+    const { exportTenant } = await import('./export.js');
+    // строки — по одной в файл или в stdout (с ожиданием, если поток полон); отчёт — в stderr, чтобы stdout оставался
+    // чистым NDJSON
+    const out = values.out ? createWriteStream(values.out) : process.stdout;
+    const write = (line: string) => new Promise<void>((ok, fail) => {
+      if (out.write(line)) ok();
+      else out.once('drain', ok).once('error', fail);
+    });
+    const r = await exportTenant(values.dsn!, schema, {
+      tenant: values.tenant, withHistory: values['with-history'] === true, ...(values.class ? { classes: [values.class] } : {}),
+    }, (row) => write(`${JSON.stringify(row)}\n`));
+    if (values.out) await new Promise<void>((ok, fail) => (out as ReturnType<typeof createWriteStream>).end((e?: Error | null) => (e ? fail(e) : ok())));
+    console.error(JSON.stringify(r));
+    return 0;
+  }
   if (cmd === 'sync') {
     if (!arg) { console.log(USAGE); return 2; }
     const models = await loadModels(arg);
