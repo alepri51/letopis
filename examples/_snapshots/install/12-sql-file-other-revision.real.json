@@ -1,0 +1,60 @@
+{
+  "id": "install/12-sql-file-other-revision",
+  "initial": {
+    "entity": [],
+    "log": [],
+    "secret": []
+  },
+  "steps": [
+    {
+      "result": {
+        "файл": "файл выполнен",
+        "ревизия в комментарии схемы": "13",
+        "DDL_REVISION": 13
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "файл": "letopis: invalid_data: дом v2.g_install_12_sql_file_other_revision ревизии 12, а пакет работает с ревизией 13: такой дом не обновляется — снесите его demolish() и постройте заново setup(), данные не переносятся",
+        "число функций не изменилось": true,
+        "комментарий схемы тот же": true
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "файл": "letopis: invalid_data: дом v2.g_install_12_sql_file_other_revision ревизии 14, а библиотека знает только 13 — обновите пакет"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    },
+    {
+      "result": {
+        "файл": "файл выполнен"
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    }
+  ],
+  "output": "Шаг 1. Дом из файла установки\n{\n  \"файл\": \"файл выполнен\",\n  \"ревизия в комментарии схемы\": \"13\",\n  \"DDL_REVISION\": 13\n}\n\nШаг 2. Дом прошлой ревизии — отказ до любых изменений\n{\n  \"файл\": \"letopis: invalid_data: дом v2.example_install_12_sql_file_other_revisio ревизии 12, а пакет работает с ревизией 13: такой дом не обновляется — снесите его demolish() и постройте заново setup(), данные не переносятся\",\n  \"число функций не изменилось\": true,\n  \"комментарий схемы тот же\": true\n}\n\nШаг 3. Дом новой ревизии — обновите пакет\n{\n  \"файл\": \"letopis: invalid_data: дом v2.example_install_12_sql_file_other_revisio ревизии 14, а библиотека знает только 13 — обновите пакет\"\n}\n\nШаг 4. Дом своей ревизии — повтор проходит\n{\n  \"файл\": \"файл выполнен\"\n}",
+  "exitCode": 0
+}
