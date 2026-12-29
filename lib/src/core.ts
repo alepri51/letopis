@@ -654,10 +654,16 @@ async function open(opts: ConnectOptions, base: Log, info: Record<string, unknow
     // роли владельца нет (дом в этой базе не строили) — понятная ошибка, а не сырая 42704 PostgreSQL
     const [known] = await sql`select exists (select 1 from pg_roles where rolname = ${owner}) as ok`;
     if (!known.ok) throw lerr('api.connect_no_owner', { owner });
-    const [role] = await sql`select r.rolsuper, r.rolbypassrls,
-        pg_has_role(current_user, ${owner}, 'USAGE') as inherits, pg_has_role(current_user, ${owner}, 'SET') as can_set
+    const [role] = await sql`select r.rolsuper, r.rolbypassrls, r.rolname as me,
+        pg_has_role(current_user, ${owner}, 'USAGE') as inherits, pg_has_role(current_user, ${owner}, 'SET') as can_set,
+        pg_has_role(current_user, ${owner}, 'MEMBER WITH ADMIN OPTION') as admin_opt
       from pg_roles r where r.rolname = current_user`;
     const bypass = role.rolsuper || role.rolbypassrls || role.inherits || role.can_set;
+    // мастер-ключ (командная строка, бенчи), который не может стать владельцем схемы — например, роли выдали ADMIN OPTION
+    // на владельца, но не SET (облачный PostgreSQL): первый же вызов функции схемы дал бы сырую 42501 «permission denied
+    // for schema» — понятный отказ с подсказкой, какое право выдать. Только роли с ADMIN OPTION на владельца: другой роли
+    // (например, консьержа вместо мастер-ключа) совет выдать SET был бы вредным — у неё прежний отказ admin_required
+    if (opts.allowBypassRls && !bypass && role.admin_opt) throw lerr('api.owner_no_set', { owner, role: String(role.me) });
     if (bypass && !opts.allowBypassRls) {
       throw lerr('api.connect_bypass_rls');
     }
@@ -678,6 +684,9 @@ async function open(opts: ConnectOptions, base: Log, info: Record<string, unknow
     // дом обновил более новый пакет (во время раскатки старые экземпляры ещё работают): подключаемся, но предупреждаем —
     // этот пакет может не знать функций и колонок новой ревизии; setup() такой дом не трогает и отказывает
     if (rev > DDL_REVISION) lwarn('api.schema_newer', { schema: opts.schema, rev, known: DDL_REVISION }, { log: base });
+    // дом прошлой ревизии (пакет обновили, setup() ещё не накатывали): подключаемся, но предупреждаем — новых функций и
+    // колонок в нём нет, пока setup() не обновит дом
+    else if (rev < DDL_REVISION) lwarn('api.schema_older', { schema: opts.schema, rev, known: DDL_REVISION }, { log: base });
     else {
       // ревизия та же, а функции схемы ставила другая версия движка — штамп в комментарии схемы (99-revision.sql)
       const drift = await stampDrift(opts.schema, String(rv.c ?? ''));

@@ -153,6 +153,15 @@ export const boot = {
     code: 'invalid_query',
     ru: 'повторный накат: {schema}, ревизия {revision}',
   },
+  // обновление дома прошлой ревизии: до наката (from → to) и итог (миграции — имена файлов или «—»)
+  'boot.log_upgrading': {
+    code: 'invalid_query',
+    ru: 'обновление дома {schema}: ревизия {from} → {to}, одной транзакцией (резервная копия — до setup())',
+  },
+  'boot.log_upgraded': {
+    code: 'invalid_query',
+    ru: 'дом обновлён: {schema}, ревизия {from} → {revision}, миграции: {migrations}',
+  },
   // up.ts, setup(), demolish(): name — переданное имя дома
   'boot.setup_name': {
     code: 'invalid_data',
@@ -187,6 +196,11 @@ export const boot = {
     code: 'auth_failed',
     ru: 'дом {schema}: пропуск консьержа зашифрован другим мастер-ключом — тот же пропуск этим не открыть',
     hint: 'setup() с прежним мастер-ключом отдаст тот же пропуск; новый (прежний перестанет работать) — setup(…, { rotate: true })',
+  },
+  // setup({ jit }): не true и не false
+  'boot.setup_jit': {
+    code: 'invalid_data',
+    ru: 'jit = {value}: нужно true или false',
   },
   // up.ts, setup({ timeouts }): name — поле (statement, lock, idleInTransaction) или timeouts целиком, value — значение
   'boot.setup_timeout': {

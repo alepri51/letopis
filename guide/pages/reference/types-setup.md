@@ -368,6 +368,12 @@ interface SetupOptions extends LogOptions {
    * (`timeouts`) на запись моделей не действуют — ужесточение класса проверяет все его строки.
    */
   syncTimeout?: number | string;
+  /**
+   * Компиляция планов запросов (JIT) для роли консьержа: `false` — выключить (`alter role … set jit = off`), `true` или
+   * без опции — как на сервере (настройка роли снимается). Без JIT быстрее первые запросы больших таблиц (на 10 тыс.
+   * строк — ~0,3 с компиляции), но медленнее тяжёлые срезы на дату. Действует с нового соединения; у PGlite её нет.
+   */
+  jit?: boolean;
   /** Без сообщений в консоль. */
   quiet?: boolean;
 }
@@ -384,6 +390,11 @@ interface SetupResult {
   schema: string;
   /** Дома не было — построен. */
   created: boolean;
+  /**
+   * Дом прошлой ревизии движка обновлён: `{ from, to, migrations }` — ревизия до и после и накатанные миграции. Нет поля —
+   * дом построен или накат той же ревизии.
+   */
+  upgraded?: { from: number; to: number; migrations: string[] };
   revision: number;
   analyzed: string[];
   warnings: string[];

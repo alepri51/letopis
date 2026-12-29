@@ -84,7 +84,10 @@ create table if not exists @SCHEMA@.secret (
   id          uuid primary key default gen_random_uuid(),
   account     uuid not null constraint secret_account_fkey references @SCHEMA@.entity (id) on delete cascade,
   tenant      uuid not null default '@SYSTEM@'::uuid,
-  kind        text not null,       -- IDENT, PASSWORD, APIKEY, KEYSECRET, OTP, TOTP, внешний вход (GOOGLE…), INVITE, SESSION
+  -- вид строки. Креды и входы: IDENT (контакт), PASSWORD, APIKEY, KEYSECRET, TOTP, внешний вход (GOOGLE…); одноразовые
+  -- коды: OTP и OTP_<вид> (например OTP_CONTACT — смена контакта); INVITE — приглашение; SESSION — сессия. Служебные:
+  -- KEY — ключ дома (режим сигналов в meta), CONCIERGE — пропуск консьержа, LOCK — строка-замок (60-write.sql: lock_row)
+  kind        text not null,
   ident       text,                -- контакт `<вид>:<адрес>`, префикс ключа, внешний id
   material    bytea,               -- хэш пароля, ключа, кода, токена или приглашения; секрет TOTP; у внешнего входа — null
   meta        jsonb not null default '{}'::jsonb,
@@ -105,6 +108,12 @@ create index if not exists secret_invite on @SCHEMA@.secret (material) where kin
 create index if not exists secret_account on @SCHEMA@.secret (account, tenant);
 -- креды и сессии квартиры: удаление квартиры и выписка
 create index if not exists secret_tenant on @SCHEMA@.secret (tenant);
+-- уборка maintain() (90-time.sql): истёкшие и погашенные сессии и коды — по сроку уборки (погашенная строка —
+-- -infinity, иначе expires_at), затем по виду. Без него порция перебирала всю таблицу: 10⁶ живых сессий и 10⁶ живых
+-- кодов — 5,5 с на порцию (#51). Срок — первым: индекс с видом первым подходил и поиску сессии по токену (ctx(),
+-- kind = 'SESSION'), и без свежей статистики планировщик брал его вместо secret_material — перебор всех сессий
+create index if not exists secret_sweep on @SCHEMA@.secret
+  ((case when deleted_at is not null then '-infinity'::timestamptz else expires_at end), kind);
 
 alter table @SCHEMA@.entity owner to @OWNER@;
 alter table @SCHEMA@.log owner to @OWNER@;
