@@ -36,7 +36,7 @@ const summary = async (admin: import('postgres').Sql, schema: string) => {
        (select count(*) from ${S}.entity o where o.class = 'Offer' and o.links->>'Item' = i.id::text), ' ' order by i.data->>'sku')
      from ${S}.entity i where i.class = 'Item') as items,
     (select string_agg(s.data->>'title', ', ' order by s.data->>'title') from ${S}.entity s where s.class = 'Shop') as shops`);
-  return r as { objects: Record<string, number>; versions: Record<string, number>; items: string; shops: string };
+  return r as unknown as { objects: Record<string, number>; versions: Record<string, number>; items: string; shops: string };
 };
 
 export default example({
@@ -84,7 +84,7 @@ export default example({
         for (let i = 1; i <= 4; i++) items.push((await me.Item().create({ sku: `A-${i}`, price: i * 10 }).rows())[0]);
         const offers = [];
         for (const it of items) {
-          offers.push((await me.Offer().create({ qty: 1 }).Shop.set((it.data.price > 20 ? south : north).id).Item.set(it.id).rows())[0]);
+          offers.push((await me.Offer().create({ qty: 1 }).Shop.set((Number(it.data.price) > 20 ? south : north).id).Item.set(it.id).rows())[0]);
         }
         await me.Item(items[0].id).update({ price: 15 }).rows();
         const shown = await me.Offer(offers[3].id).delete().rows();
