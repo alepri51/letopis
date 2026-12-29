@@ -647,7 +647,8 @@ const PAGES: Page[] = [
     file: 'setup', title: 'Дом и консьерж',
     intro: '`setup()` мастер-ключом строит или достраивает дом и отдаёт пропуск консьержа, `demolish()` сносит дом. `connect(pass, { postman })` подключает консьержа — `db`: квартиры, вход по ключам и кодам, приглашения, обслуживание; письма (ссылки приглашений и коды) доставляет почтальон — функция приложения. В квартиру консьерж входит `db.in()` или `db.as()`. Неизвестную опцию `setup()` и `connect()` отклоняют с `invalid_data` и похожими именами до подключения.',
     sections: [
-      { title: 'Дом', ids: ['export.setup', 'export.demolish'] },
+      { title: 'Дом', ids: ['export.setup', 'export.demolish', 'export.setupSql'] },
+      { title: 'Клиент без консьержа', intro: '`connectRoom()` из `letopis/client` открывает корень квартиры жильца по строке подключения программы и ключу API или токену сессии — без пропуска, консьержа и модуля входа.', ids: ['export.connectRoom'] },
       { title: 'Консьерж', ids: ['export.connect', 'house.schema', 'house.createTenant', 'house.tenants', 'house.in', 'house.as', 'house.contactOf', 'house.deleteAccount', 'house.maintain', 'house.ping', 'house.close'] },
       { title: 'Строгие типы', intro: '`connect(pass, { models })` с моделями `letopis/model` или `connect<Models>(pass)` с объявлениями `letopis types` дают корни квартир со строгими типами: шаг — только известный класс, переход — по концам, шаг конца — конец записываемого класса. Без моделей корень принимает шагом любое имя (`me.Order()`) и проверяет его во время выполнения. Имя, известное только во время выполнения, — через `loose(me)`.', ids: ['export.loose'] },
     ],
@@ -693,8 +694,8 @@ const PAGES: Page[] = [
   },
   {
     file: 'cli', title: 'Командная строка',
-    intro: 'Команда `letopis` ставится вместе с пакетом. Служебные команды `sync`, `types`, `load` и `maintain` работают мастер-ключом (обслуживание без мастер-ключа — `db.maintain()` консьержа): `--dsn` — строка подключения администратора PostgreSQL, `--schema` — имя дома из `setup()` (`shop` — это `v2.shop`). `letopis mcp` — сервер MCP для ИИ-агента: пропуск консьержа и ключ API жильца. У любой команды есть `--log[=уровень]` — события JSON-строками в stderr: `debug`, `info`, `warn`, `error` или `off`, без значения — `info`; без флага действует переменная `LETOPIS_LOG`. Загрузка `letopis load` — на странице [Загрузка](./load).',
-    sections: [{ title: 'Команды', ids: ['cli.sync', 'cli.types', 'cli.maintain', 'cli.mcp'] }],
+    intro: 'Команда `letopis` ставится вместе с пакетом. Служебные команды `setup`, `demolish`, `sync`, `types`, `load` и `maintain` работают мастер-ключом; `sql` печатает SQL-файл установки и к базе не подключается (обслуживание без мастер-ключа — `db.maintain()` консьержа): `--dsn` — строка подключения администратора PostgreSQL, `--schema` — имя дома из `setup()` (`shop` — это `v2.shop`). `letopis mcp` — сервер MCP для ИИ-агента: пропуск консьержа и ключ API жильца. У любой команды есть `--log[=уровень]` — события JSON-строками в stderr: `debug`, `info`, `warn`, `error` или `off`, без значения — `info`; без флага действует переменная `LETOPIS_LOG`. Загрузка `letopis load` — на странице [Загрузка](./load).',
+    sections: [{ title: 'Команды', ids: ['cli.setup', 'cli.demolish', 'cli.sql', 'cli.sync', 'cli.types', 'cli.maintain', 'cli.mcp'] }],
   },
 ];
 

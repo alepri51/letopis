@@ -35,7 +35,7 @@ export default example({
       title: 'letopis sql: дом одним файлом для psql',
       text:
         '`letopis sql --schema <дом> --no-auth` к базе не подключается: печатает файл установки (`--out` — в файл). ' +
-        'Его выполняют одним соединением: `psql -v ON_ERROR_STOP=1 -1 -f дом.sql`. В файле — только база, функций ' +
+        'Его выполняют одним соединением: `psql "<строка подключения администратора>" -v ON_ERROR_STOP=1 -f дом.sql` (транзакцию файл открывает сам). В файле — только база, функций ' +
         'входа нет.',
       run: async ({ name }) => {
         dir = await mkdtemp(join(process.cwd(), 'letopis-cli-house-'));
