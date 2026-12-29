@@ -92,12 +92,13 @@
 
 ## 1. Первый запуск за 10 минут
 
-Что получится: база PostgreSQL 18 в Docker, пустая папка с пакетом и один файл `app.ts`. Он строит дом, заводит
-квартиру, зовёт в неё хозяйку, записывает два дела и читает их. Понадобятся Docker и Node.js 22 или новее.
+Что получится: база PostgreSQL 18, пустая папка с пакетом и один файл `app.ts`. Он строит дом, заводит квартиру, зовёт
+в неё хозяйку, записывает два дела и читает их. Понадобятся Node.js 22 или новее и PostgreSQL 18 — в Docker (шаг 1) или
+своя ([«Своя PostgreSQL без Docker»](#своя-postgresql-без-docker)).
 
 ```text
  шаг 1  docker run postgres:18        ──►  база и мастер-ключ ADMIN_DSN
- шаг 2  npm i letopis@5 zod           ──►  пакет в пустой папке
+ шаг 2  npm i letopis@next zod        ──►  пакет в пустой папке
  шаг 3  npx tsx app.ts                ──►  дом → квартира → приглашение → запись → чтение → вывод
 ```
 
@@ -127,19 +128,32 @@ $env:ADMIN_DSN = "postgres://postgres:guide@127.0.0.1:${PORT}/letopis"
 сносит его. Пароль `guide` стоит в двух местах — в `POSTGRES_PASSWORD=` и в строке `ADMIN_DSN`: меняете — меняйте в
 обоих. Остановить базу — `docker stop pg18`, запустить снова — `docker start pg18`.
 
-Своя PostgreSQL 18 тоже подойдёт: мастер-ключ — суперпользователь или роль PostgreSQL с `CREATEROLE` и правом
-`CREATE` в базе ([«Построить и достроить»](#построить-и-достроить-setup)). Без Docker и без PostgreSQL можно начать на
-PGlite, но там **права не проверяются** ([«Разработка без PostgreSQL»](#разработка-без-postgresql-pglite)).
+#### Своя PostgreSQL без Docker
+
+Есть PostgreSQL 18 — на своей машине или сервере — шаг 1 заменяют две команды: пустая база и мастер-ключ к ней.
+`ПАРОЛЬ`, адрес и порт — вашего сервера:
+
+```sh
+psql "postgres://postgres:ПАРОЛЬ@127.0.0.1:5432/postgres" -c 'create database letopis'
+export ADMIN_DSN=postgres://postgres:ПАРОЛЬ@127.0.0.1:5432/letopis
+```
+
+Дальше — шаги 2 и 3 как есть. Мастер-ключ — суперпользователь (как `postgres` выше) или роль PostgreSQL с `CREATEROLE`
+и правом `CREATE` в базе ([«Построить и достроить»](#построить-и-достроить-setup)). Нужно расширение `pgcrypto` — оно
+входит в обычную поставку PostgreSQL. Без PostgreSQL вовсе можно начать на PGlite, но там **права не проверяются**
+([«Разработка без PostgreSQL»](#разработка-без-postgresql-pglite)).
 
 ### Шаг 2. Пакет в пустой папке
 
 ```sh
-npm init -y && npm pkg set type=module && npm i letopis@5 zod && npm i -D tsx
+npm init -y && npm pkg set type=module && npm i letopis@next zod && npm i -D tsx
 ```
 
 - `type=module` обязателен: пакет — модуль ES, а программа использует `await` на верхнем уровне. Без него Node ответит
   `SyntaxError: Cannot use import statement outside a module`.
-- `letopis@5` — мажорная линия 5, о которой это руководство ([«Версии и совместимость»](#21-версии-и-совместимость)).
+- `letopis@next` — предвыпуск 5.0.0 (метка `next` в npm), о котором это руководство. `npm i letopis@5` до выхода
+  5.0.0 ответит `ETARGET`: npm не ставит предвыпуски по диапазону. После выхода 5.0.0 — `npm i letopis@5`
+  ([«Версии и совместимость»](#21-версии-и-совместимость)).
 - `zod` нужен для описания моделей, `tsx` — чтобы запускать файлы TypeScript без сборки.
 
 ### Шаг 3. Один файл
@@ -227,6 +241,7 @@ npx tsx app.ts
 
 Дальше: слова — [раздел 2](#2-слова-и-схема-дома), та же история по шагам с правами, входом кодом и второй
 квартирой — [раздел 3](#3-дом-по-шагам).
+Сервис без людей — программа с ключом на доме без модуля входа — [«Сервис на доме без входа»](#сервис-на-доме-без-входа-от-пустой-базы-до-программы).
 
 ## 2. Слова и схема дома
 
@@ -793,6 +808,33 @@ npx letopis sync ./models.js --dsn "$ADMIN_DSN" --schema shop            # су�
 npx letopis sync ./models.js --dsn "$ADMIN_DSN" --schema shop --apply    # применить
 npx letopis types --dsn "$ADMIN_DSN" --schema shop --out types.ts        # типы классов дома
 ```
+
+#### Файл моделей для `letopis sync`
+
+`sync` загружает файл как модуль и берёт из него каждый экспорт, который сам модель (`hub()`, `link()`), и каждый
+экспорт-массив моделей; остальные экспорты пропускает, повторы отбрасывает. Классы, которых нет среди экспортов, команда
+не видит. Например, `models.mjs`:
+
+```js
+import { hub, link } from 'letopis/model'
+import { z } from 'zod'
+
+export const Shop = hub('Shop', { name: z.string() }, { key: ['name'] })
+export const Item = hub('Item', { sku: z.string(), title: z.string() }, { ends: { Shop }, key: ['Shop', 'sku'] })
+export const stock = link('stock', { qty: z.number().int().min(0) }, { ends: { Shop, Item }, key: ['Shop', 'Item'] })
+export const models = [Shop, Item, stock]   // массив тоже годится: повторы отбрасываются
+export const VERSION = '2026-12'            // не модель — пропускается
+```
+
+```text
+$ npx letopis sync ./models.mjs --dsn "$ADMIN_DSN" --schema shop
+сухой прогон: создать 3, изменить 0, без изменений 0, системных 0
+  создать: Item, Shop, stock
+```
+
+Тот же файл можно назвать `models.ts`: Node 22.18 и новее читает TypeScript без сборки. На более старом Node 22 —
+`npx tsx node_modules/letopis/dist/cli.js sync ./models.ts …`. Файл с `export default` команда тоже поймёт, если
+по умолчанию экспортирована модель или массив моделей.
 
 В PowerShell — `--dsn $env:ADMIN_DSN`. Итог записи — `{ applied, created, updated, unchanged, skipped, lost }`.
 Записываются только переданные классы, лишние не удаляются. Безопасные изменения — новое необязательное поле или
@@ -3161,6 +3203,79 @@ await db.revokeKey(robot, keys.find((k) => k.meta.name === 'основной')!.
 из `token` не трогает. Модуль входа для этого не нужен (пример
 `install/10-client-room`).
 
+### Сервис на доме без входа: от пустой базы до программы
+
+Частый случай: людей в доме нет, данные пишет и читает программа (робот склада, загрузчик, сервис платформы). Ей нужны
+три вещи: свой пользователь PostgreSQL (строка подключения к хранилищу — к схеме экземпляра в базе PostgreSQL),
+аккаунт, прописанный в квартире, и ключ API этого аккаунта. Весь путь — пять шагов, каждый можно повторять:
+
+```text
+ администратор или CI, мастер-ключ:
+   1  letopis setup --no-auth          ──►  дом и пропуск консьержа
+   2  letopis sync ./models.mjs --apply ──►  классы дома
+   3  letopis tenant create … --if-missing ──► квартира
+   4  create role … ; grant letopis_a_… ──►  пользователь PostgreSQL программы
+ служба, пропуск консьержа:
+   5  start.ts                          ──►  аккаунт, прописка, ключ — только если их нет
+ программа, свой пользователь и ключ:
+      connectRoom({ dsn, schema, apiKey })
+```
+
+Шаги 1–4 — у администратора или в CI, с мастер-ключом:
+
+```sh
+npx letopis setup --dsn "$ADMIN_DSN" --schema shop --no-auth        # JSON { …, pass }: pass — пропуск консьержа, секрет
+npx letopis sync ./models.mjs --dsn "$ADMIN_DSN" --schema shop --apply
+npx letopis tenant create Склад --dsn "$ADMIN_DSN" --schema shop --if-missing
+psql "$ADMIN_DSN" -c "create role app_shop login password 'ПАРОЛЬ'" -c 'grant letopis_a_shop to app_shop'
+```
+
+Повторный `setup` отдаёт тот же пропуск, `sync` без изменений модели ничего не меняет, `tenant create --if-missing`
+отвечает кодом 0. Пользователь `app_shop` — пользователь PostgreSQL программы: служебная роль дома
+`letopis_a_<имя>` даёт ему только вход ключом и цепочки под RLS, мастер-ключ программе не нужен. Создавать
+пользователя повторно не надо: `create role` второй раз ответит «уже есть».
+
+Шаг 5 — маленькая программа службы с пропуском консьержа. Аккаунт, прописку и ключ она заводит, только если их ещё нет,
+поэтому её можно запускать при каждом старте сервиса (`start.ts`):
+
+<!-- проверено: два запуска подряд на PostgreSQL 18, второй ничего не создаёт -->
+```ts
+import { connect } from 'letopis'
+
+const TENANT = 'Склад', ROBOT = 'Робот склада', KEY_NAME = 'основной'
+const db = await connect(process.env.LETOPIS_PASS!)              // пропуск консьержа из letopis setup
+
+if (!(await db.tenants()).some((t) => t.name === TENANT)) await db.createTenant(TENANT)
+const room = await db.in(TENANT)                                  // консьерж в квартире
+let robot = (await room.acl.people()).find((p) => p.name === ROBOT)?.account
+if (!robot) {
+  robot = await db.createAccount(ROBOT)
+  await db.addMember(robot, TENANT, ['owner'])
+}
+if (!(await db.keysOf(robot)).some((k) => k.meta.name === KEY_NAME)) {
+  const { key } = await db.issueKey(robot, TENANT, { name: KEY_NAME, ttl: '90 days' })
+  console.log('новый ключ робота — сохраните в хранилище секретов:', key)   // показывается один раз
+} else console.log('всё уже есть: квартира, робот и его ключ')
+await db.close()
+```
+
+Первый запуск печатает ключ, второй — «всё уже есть». Ключ показывается один раз: положите его в хранилище секретов
+сервиса. Потеряли — отзовите старый (`db.revokeKey`) и запустите программу снова, она выпустит новый. Роль `owner` даёт
+роботу всё в его квартире; узкие права — правилами ([«Права»](#11-права)).
+
+Сама программа входит своим пользователем и ключом:
+
+```ts
+import { connectRoom } from 'letopis/client'
+
+const me = await connectRoom({ dsn: process.env.ROBOT_DSN!, schema: 'shop', apiKey: process.env.ROBOT_KEY! })
+console.log(me.tenantName, await me.Item().count())   // Склад 0
+await me.close()
+```
+
+`ROBOT_DSN` — `postgres://app_shop:ПАРОЛЬ@адрес:5432/letopis`. Пропуск консьержа в `ROBOT_DSN` не годится — отказ
+`invalid_data` (`api.connect_dsn_is_pass`). То же без Node — функциями базы из SQL ([«Дом из чистого SQL»](#дом-из-чистого-sql-setupsql)).
+
 ### Консьерж и пропуск
 
 Пропуск — строка подключения роли консьержа с двумя параметрами: `letopis_schema` (дом) и `letopis_key` (ключ
@@ -3374,16 +3489,23 @@ letopis mcp --pass <пропуск> --api-key <ключ жильца> [--write]
   (или LETOPIS_PASS и LETOPIS_KEY; агент работает только как жилец)
 letopis setup --dsn <мастер-ключ> --schema <дом> [--no-auth] [--seed <сид>] [--rotate]
 letopis demolish --dsn <мастер-ключ> --schema <дом> --confirm <дом>
-letopis sql --schema <дом> [--no-auth] [--login <пользователь>] [--out <файл>]
+letopis sql --schema <дом> [--no-auth] [--login <пользователь>] [--rotate-key] [--out <файл>]
+letopis tenant create <имя> --dsn <мастер-ключ> --schema <дом> [--if-missing]
+letopis tenant list --dsn <мастер-ключ> --schema <дом>
+letopis export --dsn <мастер-ключ> --schema <дом> --tenant <квартира> [--with-history] [--class <Класс>] [--out <файл>]
 # у любой команды: --log[=debug|info|warn|error|off] — события JSON-строками в stderr (без значения — info)
 ```
 
-- `<дом>` — имя из `setup()`: `shop` — это `v2.shop`, можно и полное имя. `sync`, `types`, `load` и `maintain` —
-  служебное подключение мастер-ключом в обход RLS: в консоль оно пишет предупреждение «подключение в обход RLS» — так
-  и должно быть. Держите эти команды у администратора, а не в процессе приложения.
+- `<дом>` — имя из `setup()`: `shop` — это `v2.shop`, можно и полное имя. Все команды с `--dsn` получают мастер-ключ,
+  поэтому держите их у администратора и в CI, а не в процессе приложения. `types`, `load` и `maintain` работают
+  служебным подключением в обход RLS и пишут в stderr предупреждение «подключение в обход RLS» — так и должно быть.
+  `sync` и `tenant` предупреждения не пишут: мастер-ключом они только читают из базы пропуск консьержа и работают
+  дальше консьержем, с проверкой прав. `export` тоже молчит: она только читает таблицы дома.
 - `letopis sync` записывает модели консьержем как классы дома: пропуск команда берёт из базы сама. Без `--apply` —
   сухой прогон, `--check` — код 1, если модели расходятся с домом (шаг CI перед `--apply`); вместе с `--apply` —
-  справка и код 2.
+  справка и код 2. Модуль `<модуль>` — файл JS (`.js`, `.mjs`) или TypeScript через `tsx`; команда берёт из него все
+  экспорты, которые сами — модели (`hub()`, `link()`), или массивы моделей, остальное пропускает
+  ([пример файла](#файл-моделей-для-letopis-sync)).
 - `--timeout <предел>` у `sync` и `maintain` — предел времени транзакции записи моделей и каждой порции обслуживания:
   `30s`, `5min`, `1h` или миллисекунды; без флага и с `0` — без предела (пределы роли консьержа на эти команды не
   действуют).

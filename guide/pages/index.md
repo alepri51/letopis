@@ -7,7 +7,7 @@ title: letopis — хранилище, которое помнит каждую 
 
 # letopis
 
-Хранилище версионированных данных на PostgreSQL 18 для Node: каждая правка — новая версия, удалённое можно вернуть, данные квартир разделяет и права проверяет сама база. Руководство — для **letopis 5.0.0** (`npm i letopis@5`).
+Хранилище версионированных данных на PostgreSQL 18 для Node: каждая правка — новая версия, удалённое можно вернуть, данные квартир разделяет и права проверяет сама база. Руководство — для **letopis 5.0.0** (до выхода 5.0.0 — предвыпуск: `npm i letopis@next`; `letopis@5` npm до выхода не поставит).
 
 ## Hello, world!
 
@@ -54,7 +54,7 @@ $env:ADMIN_DSN = "postgres://postgres:guide@127.0.0.1:${PORT}/letopis"
 **2. Пакеты** — в пустой папке проекта:
 
 ```sh
-npm init -y && npm pkg set type=module && npm i letopis@5 zod && npm i -D tsx
+npm init -y && npm pkg set type=module && npm i letopis@next zod && npm i -D tsx
 ```
 
 `type=module` обязателен: скрипты используют `await` на верхнем уровне, в проекте CommonJS tsx их не запустит. Если примеру нужно что-то ещё (`postgres` для своего SQL, PGlite, SDK MCP), команда над его скриптом это называет.

@@ -42,7 +42,7 @@ LETOPIS_PASS='<пропуск>' LETOPIS_KEY='<ключ жильца>' npx letopi
 
 Вызвать инструменты можно и из своего кода, в том же процессе, — например, чтобы проверить, что увидит агент. Нужны два пакета SDK: сервер `@modelcontextprotocol/server` (его использует `letopis/mcp`) и клиент `@modelcontextprotocol/client` — в нём `Client` и транспорт в памяти `InMemoryTransport`.
 
-Программа целиком (`npm i letopis@5 zod @modelcontextprotocol/server @modelcontextprotocol/client` и `npm i -D tsx`; в `package.json` — `"type": "module"`; запуск — `ADMIN_DSN=… npx tsx agent.ts`, где `ADMIN_DSN` — мастер-ключ, строка подключения администратора PostgreSQL):
+Программа целиком (`npm i letopis@next zod @modelcontextprotocol/server @modelcontextprotocol/client` и `npm i -D tsx`; в `package.json` — `"type": "module"`; запуск — `ADMIN_DSN=… npx tsx agent.ts`, где `ADMIN_DSN` — мастер-ключ, строка подключения администратора PostgreSQL):
 
 ```ts
 import { setup, demolish, connect, type Letter } from 'letopis'

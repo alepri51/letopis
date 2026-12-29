@@ -67,12 +67,13 @@
 ## Запуск
 
 ```sh
-# PostgreSQL 18 в Docker (PowerShell: те же команды, переменная — $env:ADMIN_DSN = '…')
+# PostgreSQL 18 в Docker (PowerShell: те же команды, переменная — $env:ADMIN_DSN = '…');
+# своя PostgreSQL 18 — вместо двух строк ниже: psql "<строка администратора>/postgres" -c 'create database letopis' и ADMIN_DSN=…/letopis
 docker run -d --name pg18 -e POSTGRES_PASSWORD=guide -e POSTGRES_DB=letopis -p 127.0.0.1:15440:5432 postgres:18
 export ADMIN_DSN=postgres://postgres:guide@127.0.0.1:15440/letopis
 # пакет в пустой папке
 npm init -y && npm pkg set type=module   # код приложения — ESM, иначе import → SyntaxError
-npm i letopis@5 zod                      # @5 — линия 5 этой памятки
+npm i letopis@next zod                   # предвыпуск 5.0.0; после выхода 5.0.0 — @5
 npm i -D tsx
 npx tsx app.ts
 ```
@@ -91,6 +92,12 @@ npx tsx app.ts
   или `letopis sql --schema <дом>` для `psql`; цепочки без консьержа → `connectRoom({ dsn, schema, apiKey })` из
   `letopis/client`. В доме без входа `db.open` паролем и кодом, приглашения — `invalid_query`
   (`api.auth_module_missing`). Подробно — [README, «Модули: что ставить»](README.md#модули-что-ставить).
+- Сервис без людей (дом без входа), каждый шаг можно повторять: `letopis setup --no-auth` → `letopis sync ./models.mjs
+  --apply` (файл экспортирует модели `hub()`/`link()` или их массивы) → `letopis tenant create <имя> --if-missing` →
+  пользователь PostgreSQL программы (`create role app_<дом> login …; grant letopis_a_<дом> to app_<дом>`) → служба
+  `connect(пропуск)`: `db.createAccount`, `db.addMember`, `db.issueKey` — только если `acl.people()` и `db.keysOf()`
+  их ещё не знают; ключ украли — `db.revokeKey(аккаунт, id)`. Программа — `connectRoom({ dsn, schema, apiKey })`.
+  Образец — [README, «Сервис на доме без входа»](README.md#сервис-на-доме-без-входа-от-пустой-базы-до-программы).
 
 ## Правила для любой задачи
 
