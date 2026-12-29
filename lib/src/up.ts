@@ -70,6 +70,8 @@ export interface InstallResult {
   signals: SignalMode;
   /** Накатанные миграции (имена файлов) — при обновлении дома прошлой ревизии. */
   migrations: string[];
+  /** `auth: false`, а модуль входа в доме уже стоит: он накатан заново, снять его нельзя. */
+  authKept?: boolean;
 }
 
 /**
@@ -169,7 +171,8 @@ export async function install(sql: postgres.Sql, opts: InstallOptions): Promise<
   vars.ENGINE_VERSION = st.version;
   vars.ENGINE_SQL = st.sql;
 
-  const files = await engineFiles(opts.upTo, opts.auth === false ? ['core'] : SQL_MODULES);
+  let files = await engineFiles(opts.upTo, opts.auth === false ? ['core'] : SQL_MODULES);
+  let authKept = false;
   const migrateDir = opts.migrationsDir ?? MIGRATE_DIR;
   let found: number | null = null;
   let migrations: string[] = [];
@@ -198,6 +201,17 @@ export async function install(sql: postgres.Sql, opts: InstallOptions): Promise<
     }
     signals = opts.signals ?? saved ?? 'class';
     vars.SIGNALS = signals;
+    // auth: false на доме, где модуль входа уже стоит: накат одной базы заменил бы точку расширения maintain_ext
+    // заглушкой, а функции входа остались бы без уборки кодов и приглашений. Снять модуль накат не может — он
+    // накатывается заново, setup() предупреждает (boot.auth_kept)
+    if (opts.auth === false && reg?.ok) {
+      const [a] = await tx.unsafe(`select exists (select 1 from pg_proc where proname = 'login_cred'
+        and pronamespace = $1::regnamespace) as ok`, [quoteIdent(opts.schema)]);
+      if (a?.ok) {
+        authKept = true;
+        files = await engineFiles(opts.upTo, SQL_MODULES);
+      }
+    }
     // обновление дома прошлой ревизии: структурные изменения (колонки, ограничения, перенос данных) — до повторного наката
     // функций ядра, той же транзакцией: ошибка любой миграции или файла ядра откатывает всё, дом остаётся прежним
     for (const m of migrations) {
@@ -233,7 +247,7 @@ export async function install(sql: postgres.Sql, opts: InstallOptions): Promise<
       }
     }
   });
-  return { schema: opts.schema, owner, app, signals, migrations, found };
+  return { schema: opts.schema, owner, app, signals, migrations, found, ...(authKept ? { authKept } : {}) };
 }
 
 /** Миграции с номером выше ревизии from и не выше DDL_REVISION: `0013-описание.sql`, по номеру. */
@@ -392,7 +406,12 @@ async function build(opts: BuildOptions, lg: Log): Promise<BuildResult> {
     // обновление дома прошлой ревизии: в журнал — с какой на какую; резервную копию делают до setup() (README)
     if (before !== null && before < DDL_REVISION) log(lmsg('boot.log_upgrading', { schema, from: before, to: DDL_REVISION }));
     const { dsn: _d, schema: _sc, quiet: _q, waitTimeoutMs: _w, pglite: _p, log: _lg, logLevel: _ll, redact: _rd, ...rest } = opts;
-    const { found, ...res } = await install(sql, { ...rest, schema });
+    const { found, authKept, ...res } = await install(sql, { ...rest, schema });
+    if (authKept) {
+      const w = lmsg('boot.auth_kept', { schema });
+      warnings.push(w);
+      warn(w);
+    }
     // ANALYZE — только там, где статистики ещё нет: на повторном накате это самая дорогая часть. От роли владельца, как у
     // загрузчика: таблицы принадлежат ей, а установщик без суперпользователя наследования её прав не имеет — его ANALYZE
     // PostgreSQL пропускал бы с WARNING. В analyzed — только таблицы, где статистика появилась; оставшиеся без неё —

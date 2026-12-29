@@ -102,6 +102,11 @@ export const boot = {
     ru: 'для pglite нужен пакет {name} — npm i -D @electric-sql/pglite @electric-sql/pglite-socket',
   },
   // up.ts, checkServer(): предупреждение (SetupResult.warnings, lmsg) — сервер ниже 18.2; version — вида 18.1
+  // up.ts, install(): предупреждение (SetupResult.warnings) — setup(…, { auth: false }) на доме с модулем входа
+  'boot.auth_kept': {
+    code: 'invalid_data',
+    ru: 'в доме {schema} уже стоит модуль входа: setup() с auth: false его не снимает и накатывает заново; дом только с базой — снести и построить заново',
+  },
   'boot.pg_clog': {
     code: 'invalid_query',
     ru: 'PostgreSQL {version}: до 18.2 сервер мог усечь CLOG, который ещё нужен непрочитанным сигналам NOTIFY; обновите сервер до 18.2 или новее',
