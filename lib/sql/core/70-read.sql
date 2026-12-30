@@ -70,10 +70,15 @@ $$;
 -- (entity_search_*: (data->>'поле') … where class = 'Класс'), который строят setup() и letopis sync. Нет индекса —
 -- тот же запрос по entity_class_tenant. Со списком id, срезом и надгробиями p_text не применяется: строки и так
 -- перепроверяет условие шага под RLS.
--- 5.1: добавлен p_text — прежняя сигнатура уходит, иначе вызов из шести аргументов был бы неоднозначным
+-- p_limit — сколько строк нужно поиску p_text: права проверяются у каждого кандидата, и при частом слове без предела
+-- это тысячи строк. Построитель передаёт его, только когда find_ids проверяет все условия шага сама, а у цепочки один
+-- шаг без сортировки (sql.ts, findIds): тогда любые p_limit видимых строк — верный ответ.
+-- 5.1: добавлены p_text и p_limit — прежняя сигнатура уходит, иначе вызов из шести аргументов был бы неоднозначным
 drop function if exists @SCHEMA@.find_ids(text[], jsonb, uuid[], uuid[], timestamptz, boolean);
+-- сигнатура из семи аргументов была только у сборок ветки 5.1 до выпуска
+drop function if exists @SCHEMA@.find_ids(text[], jsonb, uuid[], uuid[], timestamptz, boolean, jsonb);
 create or replace function @SCHEMA@.find_ids(p_classes text[], p_data jsonb, p_ends uuid[], p_ids uuid[],
-  p_at timestamptz default null, p_dead boolean default false, p_text jsonb default null)
+  p_at timestamptz default null, p_dead boolean default false, p_text jsonb default null, p_limit int default null)
 returns table (id uuid, rev int)
 language plpgsql stable security definer
 set search_path = pg_catalog, @SCHEMA@, pg_temp
@@ -89,6 +94,8 @@ declare
   v_cls text;
   v_q text;
   t jsonb;
+  v_left int := p_limit;
+  v_n int;
 begin
   if c_account is null then
     return;
@@ -106,7 +113,15 @@ begin
         end loop;
         v_q := v_q || ' and ($2::jsonb is null or e.data @> $2) and ($3::uuid[] is null or e.ends @> $3)'
           || ' and @SCHEMA@.row_visible(e.tenant, e.class, e.id, e.owner, e.tags, e.data, e.links, $4, $5, $6)';
+        if v_left is not null then
+          exit when v_left <= 0;
+          v_q := v_q || format(' limit %s', v_left);
+        end if;
         return query execute v_q using v_tenants, p_data, p_ends, c_tenant, c_account, c_plan;
+        if v_left is not null then
+          get diagnostics v_n = row_count;
+          v_left := v_left - v_n;
+        end if;
       end loop;
     elsif p_ids is not null then
       return query select e.id, e.rev from @SCHEMA@.entity e
@@ -302,7 +317,7 @@ declare f text;
 begin
   foreach f in array array[
     'role_ids(jsonb, text[])', 'role_has(jsonb, text[], uuid)', 'log_refs_at(text[], uuid, timestamptz)',
-    'find_ids(text[], jsonb, uuid[], uuid[], timestamptz, boolean, jsonb)',
+    'find_ids(text[], jsonb, uuid[], uuid[], timestamptz, boolean, jsonb, int)',
     'find_hop(text[], jsonb, uuid[], text[], uuid[], timestamptz, boolean)',
     'find_deep(text[], text[], uuid[], int, timestamptz)'] loop
     execute format('alter function @SCHEMA@.%s owner to @OWNER@', f);
@@ -311,6 +326,6 @@ begin
 end $$;
 -- построитель цепочек вызывает их от приложения; row_visible — внутри find_*
 grant execute on function @SCHEMA@.role_ids(jsonb, text[]), @SCHEMA@.role_has(jsonb, text[], uuid),
-  @SCHEMA@.find_ids(text[], jsonb, uuid[], uuid[], timestamptz, boolean, jsonb),
+  @SCHEMA@.find_ids(text[], jsonb, uuid[], uuid[], timestamptz, boolean, jsonb, int),
   @SCHEMA@.find_hop(text[], jsonb, uuid[], text[], uuid[], timestamptz, boolean),
   @SCHEMA@.find_deep(text[], text[], uuid[], int, timestamptz) to @APP@;

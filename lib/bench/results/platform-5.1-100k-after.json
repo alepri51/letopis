@@ -1,0 +1,135 @@
+{
+  "task": "alepri51/letopis#29",
+  "date": "2026-12-15",
+  "lots": 100000,
+  "consumerLots": 600000,
+  "settings": {
+    "data_checksums": "on",
+    "effective_cache_size": "4GB",
+    "jit": "on",
+    "max_parallel_workers_per_gather": "2",
+    "max_wal_size": "1GB",
+    "random_page_cost": "4",
+    "server_version": "18.7 (Debian 18.7-1.pgdg12+5)",
+    "shared_buffers": "128MB",
+    "synchronous_commit": "on",
+    "wal_level": "replica",
+    "work_mem": "4MB"
+  },
+  "criteria": {
+    "7": {
+      "title": "Поиск ilike по индексу pg_trgm (search) (limit 20): точный фрагмент и частое слово — ЖК и адрес",
+      "limitMs": 200,
+      "complexUnique": {
+        "n": 100,
+        "p50": 2.49,
+        "p95": 6.41,
+        "p99": 8.98,
+        "max": 8.98,
+        "mean": 3.02,
+        "load1": 5.2,
+        "sample": {
+          "rows": 1
+        }
+      },
+      "complexWord": {
+        "n": 100,
+        "p50": 2.1,
+        "p95": 3.02,
+        "p99": 4.48,
+        "max": 4.48,
+        "mean": 2.26,
+        "load1": 5.2,
+        "sample": {
+          "rows": 20
+        }
+      },
+      "addressUnique": {
+        "n": 100,
+        "p50": 3.2,
+        "p95": 4.64,
+        "p99": 6.47,
+        "max": 6.47,
+        "mean": 3.36,
+        "load1": 5.2,
+        "sample": {
+          "rows": 20
+        }
+      },
+      "addressWord": {
+        "n": 100,
+        "p50": 2.91,
+        "p95": 5.85,
+        "p99": 8.46,
+        "max": 8.46,
+        "mean": 3.38,
+        "load1": 5,
+        "sample": {
+          "rows": 20
+        }
+      },
+      "p50": 3.2,
+      "p95": 6.41,
+      "p99": 8.98
+    }
+  },
+  "steps": [
+    "7"
+  ],
+  "settingsReset": [],
+  "host": {
+    "cpus": 12,
+    "loadavgStart": [
+      5.3,
+      7.2,
+      7.1
+    ],
+    "loadavgEnd": [
+      5,
+      7,
+      7.1
+    ]
+  },
+  "counts": {
+    "lots": 100000,
+    "buildings": 16665,
+    "parcels": 16665,
+    "addresses": 29980,
+    "toponyms": 3333,
+    "complexes": 1130,
+    "entities": 167773,
+    "lotVersions": 1902425,
+    "longLots": 10021,
+    "delistedLots": 5038,
+    "links": 281105
+  },
+  "reused": true,
+  "start": {
+    "entityMb": 96.1,
+    "logMb": 1049.8,
+    "secretMb": 0.2,
+    "schemaMb": 1146.1,
+    "entityRows": 167849,
+    "logRows": 1970280,
+    "walDirMb": 1024
+  },
+  "search": {
+    "on": true,
+    "created": [],
+    "dropped": [],
+    "ms": 14.4
+  },
+  "final": {
+    "entityMb": 96.1,
+    "logMb": 1049.8,
+    "secretMb": 0.2,
+    "schemaMb": 1146.1,
+    "entityRows": 167849,
+    "logRows": 1970280,
+    "walDirMb": 1024
+  },
+  "freeGbStart": null,
+  "freeGbEnd": null,
+  "node": "v22.24.0",
+  "at": "2026-12-30T01:52:04.657Z"
+}

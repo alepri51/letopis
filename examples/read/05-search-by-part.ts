@@ -68,9 +68,19 @@ export default example({
         'совпадает с выражением и условием индекса, поэтому база может читать кандидатов по индексу, а не весь класс. Здесь ' +
         'тот же запрос показан через `explain` мастер-ключом. Адресов в примере сотни, и базе дешевле пройти класс по его ' +
         'индексу, поэтому индекс класса на время скрыт — в транзакции, которая откатывается; на сотнях тысяч строк база ' +
-        'берёт индекс поиска сама (замер `bench/platform.mjs`).',
-      run: async ({ admin, schema }) => {
+        'берёт индекс поиска сама (замер `bench/platform.mjs`). Сама внутренняя функция поиска (`find_ids`) от имени Анны ' +
+        'отдаёт только три кандидата из 400 адресов, а с пределом — не больше него: цепочка с `limit` без сортировки передаёт ' +
+        'ей предел, и права проверяются не у всех совпадений, а пока не наберётся нужное число строк.',
+      run: async ({ admin, schema, name, me }) => {
         const S = `"${schema}"`;
+        const asAnna = (q: string) => admin.begin(async (tx) => {
+          await tx.unsafe(`set local role "letopis_a_${name}"`);
+          await tx.unsafe(`select set_config('letopis.token', $1, true)`, [me.token]);
+          return tx.unsafe(q);
+        });
+        const cond = `'[{"f": "text", "op": "ilike", "p": "%ленина 1%"}]'::jsonb`;
+        const [all] = await asAnna(`select count(*)::int as n from ${S}.find_ids(array['Address'], null, null, null, null, false, ${cond})`);
+        const [two] = await asAnna(`select count(*)::int as n from ${S}.find_ids(array['Address'], null, null, null, null, false, ${cond}, 2)`);
         await admin.unsafe(`analyze ${S}.entity`);
         const plan = await admin.begin(async (tx) => {
           await tx.unsafe(`drop index ${S}.entity_class_tenant`);
@@ -79,7 +89,7 @@ export default example({
           throw Object.assign(new Error('откат'), { plan: r });
         }).catch((e: { plan?: { 'QUERY PLAN': string }[] }) => e.plan ?? []);
         const text = plan.map((r) => String(r['QUERY PLAN'])).join('\n');
-        return { 'индекс поиска в плане': /Bitmap Index Scan on entity_search_/.test(text) };
+        return { 'индекс поиска в плане': /Bitmap Index Scan on entity_search_/.test(text), 'кандидатов от find_ids': all.n, 'с пределом 2': two.n };
       },
     },
     {

@@ -751,7 +751,7 @@ export function buildRead(reg: Registry, schema: string, steps: Step[], mods: Ch
     const dataP = lazy(() => (cf.eq ? `${p.push(cf.eq)}::jsonb` : 'null'));
     const endsP = lazy(() => (cf.ends.length ? `${p.push(cf.ends)}::uuid[]` : 'null'));
     const idsP = lazy(() => (cf.ids ? `${p.push(cf.ids)}::uuid[]` : 'null'));
-    const textP = lazy(() => (cf.text.length ? `${p.push(JSON.stringify(cf.text))}::jsonb` : 'null'));
+    const textP = lazy(() => (cf.text.length ? `${p.push(cf.text)}::jsonb` : 'null'));
     // надгробия узла: withDeleted() этого шага или versions() по явным id последнего шага — история
     // удалённого объекта
     const dead = step.withDeleted === true || (mode === 'versions' && i === lastNode && cf.ids !== undefined && step.deepMax === undefined);
@@ -764,8 +764,18 @@ export function buildRead(reg: Registry, schema: string, steps: Step[], mods: Ch
     /** Поиск id: find_ids() или (сверка) тот же запрос под RLS. */
     const findIds = (ids: string | null, at: string, isDead: boolean): string => {
       if (!opts.direct) {
-        // поиск по части слова — только по текущему состоянию без списка id: там его кандидаты и ищет find_ids
-        const text = cf.text.length && !ids && at === 'null' && !isDead ? `, ${textP()}` : '';
+        // поиск по части слова — только по текущему состоянию без списка id: там его кандидаты и ищет find_ids.
+        // Права find_ids проверяет у каждого кандидата (row_visible, ~0,2 мс на строку): при частом слове это тысячи
+        // строк, тогда как перебор под RLS останавливается на limit. Поэтому limit (с offset) уходит в find_ids, если
+        // она проверяет все условия шага сама (каждое условие фильтра — like/ilike по полю search или вложение data),
+        // а у цепочки один шаг, без сортировки и курсора: тогда любые limit подходящих строк — верный ответ.
+        let text = '';
+        if (cf.text.length && !ids && at === 'null' && !isDead) {
+          const covered = steps.length === 1 && (mode === 'rows' || mode === 'ids') && mods.order === undefined && mods.after === undefined
+            && mods.limit !== undefined && cf.frags.length === cf.text.length && !cf.ends.length
+            && step.tagsFilter === undefined && step.ownerFilter === undefined;
+          text = `, ${textP()}${covered ? `, ${p.push(mods.limit! + (mods.offset ?? 0))}::int` : ''}`;
+        }
         return `${S}.find_ids(${clsPh}, ${dataP()}, ${endsP()}, ${ids ?? 'null'}, ${at}, ${isDead}${text})`;
       }
       if (at === 'null' && !isDead) {
