@@ -15,7 +15,7 @@ import { limits, registerDb } from './internal.js';
 import { ACL_LOG, makeAcl, type AclApi } from './acl.js';
 import { idOf as idOfClass } from './uuid.js';
 import { load, LOAD_OPTIONS, type LoadInput, type LoadOptions, type LoadReport } from './load.js';
-import { makeBatch, startEntity, startStep, type Batch, type BatchEntry, type Chain, type ChainCtx, type ChainRef, type StepFn } from './chain.js';
+import { lookupStep, makeBatch, startEntity, startStep, type Batch, type BatchEntry, type Chain, type ChainCtx, type ChainRef, type StepFn } from './chain.js';
 import { or as orFilters } from './ops.js';
 import type { LogOptions, QueryEvent, Row } from './types.js';
 import { DDL_REVISION, SCHEMA_VERSION } from './types.js';
@@ -522,8 +522,8 @@ function makeDb(sh: Shared, scope: Scope, raw: Executor, owner?: string, tx?: Ex
     if (typeof prop === 'symbol' || prop in t) return Reflect.get(t, prop, r);
     if (prop === 'then') return undefined;
     // util.inspect (console.log) корня квартиры — обёртки над фасадом (house.ts, client.ts): Node снимает внешний Proxy и
-    // спрашивает у фасада [0] в обход его ловушки; шага «0» быть не может — нет свойства, а не api.chain_not_rows
-    if (prop === '0') return undefined;
+    // спрашивает у фасада [0] в обход его ловушки — нет свойства, а не api.chain_not_rows; класс с алиасом «0» — его шаг
+    if (prop === '0' && !lookupStep(chainCtx.reg, prop)) return undefined;
     // свойства корня квартиры (invite, keys, leave…) — не шаги: в begin() их нет, а класса с таким именем быть не может
     if (ROOM_ONLY.has(prop)) throw lerr('api.room_only', { name: prop });
     // неизвестный класс или роль — событие error с именем шага
