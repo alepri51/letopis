@@ -34,6 +34,12 @@ export const boot = {
     ru: 'setup: роль {owner} уже есть, а у установщика нет на неё ADMIN OPTION — установку ведёт роль, создавшая {owner}, или роль с этим правом (grant {owner} to <установщик> with admin option)',
     hint: 'запустить setup() ролью, создавшей роль владельца, или суперпользователем — либо выдать установщику grant <владелец> to <установщик> with admin option',
   },
+  // search.ts, syncSearchIndexes(): у класса есть search, а поставить расширение pg_trgm мастер-ключ не может
+  'boot.search_extension': {
+    code: 'admin_required',
+    ru: 'поиск по части слова: расширение pg_trgm не поставлено ({reason})',
+    hint: 'поставить расширение один раз ролью с правом CREATE в базе (create extension pg_trgm) или убрать search из моделей; без индекса поиск like и ilike работает, но медленнее',
+  },
   // up.ts, install(): имя сида пакета (не путь к .sql) не по правилу
   'boot.seed_name': {
     code: 'invalid_data',

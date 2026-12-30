@@ -435,6 +435,11 @@ interface SetupResult {
   warnings: string[];
   /** Итог записи моделей. */
   models?: import('./sync.js').SyncResult;
+  /**
+   * Индексы поиска по части слова (`search` моделей), построенные или снятые этим setup(): `created` — `Класс.поле`,
+   * `dropped` — имена индексов. Нет поля — менять было нечего.
+   */
+  search?: import('./search.js').SearchIndexReport;
   /** setup({ pglite }): запущенный PGlite — остановить pglite.close(). */
   pglite?: PgliteServer;
 }

@@ -245,6 +245,14 @@ export async function main(argv: string[]): Promise<number> {
         if (list.length) console.log(`  ${lmsg(key, { names: list.join(', ') })}`);
       }
       for (const l of r.lost) console.log(`  ${lmsg('model.cli_sync_lost', { kind: l.kind, path: l.path })}`);
+      if (r.applied) {
+        // индексы поиска по части слова — после записи классов, мастер-ключом и вне транзакции (concurrently)
+        const { syncSearchIndexes } = await import('./search.js');
+        const si = await syncSearchIndexes(values.dsn!, schema);
+        if (si.created.length || si.dropped.length) {
+          console.log(lmsg('model.cli_sync_search', { created: si.created.join(', ') || '—', dropped: si.dropped.join(', ') || '—' }));
+        }
+      }
       // --check: модели расходятся с базой — код 1, например для шага CI перед --apply
       return values.check && (r.created.length || r.updated.length) ? 1 : 0;
     } finally {

@@ -12,6 +12,8 @@
 --   key       [<поле или роль>…] — из них вычисляется id; [] — класс без ключа
 --   history   true | false — вести ли журнал версий
 --   ownerDefault 'tenant' | 'actor';  cache { ttl };  meta {…} до 64 КБ
+--   search    [<поле>…] — строковые поля для поиска по части слова (like, ilike): индекс pg_trgm строят setup() и
+--             letopis sync (search-indexes в src/search.ts), поиск по нему — find_ids (70-read.sql); потомок заменяет список
 --   resolved  развёрнутое описание с учётом предков — пишет триггер, присланное значение перезаписывается
 -- Скомпилированная проверка данных класса лежит в колонке validator строки Class.
 
@@ -58,6 +60,7 @@ return $json${
     },
     "key": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
     "history": {"type": "boolean"},
+    "search": {"type": "array", "items": {"type": "string", "pattern": "^[^$]"}, "uniqueItems": true, "maxItems": 8},
     "ownerDefault": {"type": "string", "enum": ["tenant", "actor"]},
     "cache": {"type": "object"},
     "meta": {"type": "object"},
@@ -107,6 +110,7 @@ declare
   hist jsonb;
   od text;
   cache jsonb;
+  search jsonb;
   comp jsonb := '{}';
   i int;
   v jsonb;
@@ -136,6 +140,7 @@ begin
     if v ? 'history' then hist := v->'history'; end if;
     if v ? 'ownerDefault' then od := v->>'ownerDefault'; end if;
     if v ? 'cache' then cache := v->'cache'; end if;
+    if v ? 'search' then search := v->'search'; end if;
     for m in select * from jsonb_each(coalesce(v->'meta', '{}')) loop
       if m.value = 'null'::jsonb then meta := meta - m.key; else meta := meta || jsonb_build_object(m.key, m.value); end if;
     end loop;
@@ -151,7 +156,9 @@ begin
     'history', coalesce(hist, 'true'),
     'ownerDefault', coalesce(od, 'tenant'),
     'cache', cache,
-    'meta', meta);
+    'meta', meta)
+    -- ключ search — только у класса с ним: описания прежних классов не меняются
+    || case when search is not null and search <> '[]'::jsonb then jsonb_build_object('search', search) else '{}'::jsonb end;
 end $$;
 
 -- Проверка описания класса: метасхема, правила ключа, правило unset, размер meta, журнал системных классов.
@@ -198,6 +205,14 @@ begin
   for e in select key, value from jsonb_each(res->'ends') loop
     if e.value->>'onDelete' = 'unset' and (coalesce((e.value->>'required')::boolean, false) or coalesce((e.value->>'min')::int, 0) > 0) then
       perform @SCHEMA@.lt_fail('sql-core.unset_required_end', jsonb_build_object('end', e.key));
+    end if;
+  end loop;
+  -- поиск по части слова — только по строковым полям верхнего уровня: индекс строится по data->>'поле'
+  for k in select jsonb_array_elements_text(coalesce(res->'search', '[]')) loop
+    fld := res->'schema'->'properties'->k;
+    if fld is null or not (coalesce(fld->>'type', '') = 'string'
+        or (jsonb_typeof(fld->'type') = 'array' and fld->'type' ? 'string' and fld->'type' <@ '["string", "null"]'::jsonb)) then
+      perform @SCHEMA@.lt_fail('sql-core.search_field_type', jsonb_build_object('field', k));
     end if;
   end loop;
   -- журнал системных классов — аудит прав и схемы: его не выключают

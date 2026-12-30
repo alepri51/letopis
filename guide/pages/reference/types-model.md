@@ -32,6 +32,13 @@ interface ClassDef<S extends z.ZodRawShape = z.ZodRawShape, E extends EndsInput 
   onDelete?: Partial<Record<keyof E & string, OnDelete>>;
   /** Вести ли журнал версий (по умолчанию да). */
   history?: boolean;
+  /**
+   * Строковые поля для быстрого поиска по части слова — `like` и `ilike` (`{ text: ilike('%Ленина 1%') }`): по каждому
+   * `setup()` и `letopis sync` строят индекс pg_trgm, и поиск идёт по нему с проверкой прав каждой строки. До 8 полей;
+   * потомок заменяет список целиком. Без индекса (класс записан `syncModels` из программы, индекс ещё не построен) поиск
+   * тот же, только медленнее.
+   */
+  search?: readonly string[];
   ownerDefault?: 'tenant' | 'actor';
   cache?: { ttl?: number };
   meta?: ClassMeta;
@@ -54,6 +61,7 @@ interface ClassDescription {
   ends?: Record<string, { class: string | string[]; many?: boolean; required?: boolean; min?: number; max?: number; onDelete?: OnDelete; meta?: Record<string, unknown> }>;
   key?: string[];
   history?: boolean;
+  search?: string[];
   ownerDefault?: 'tenant' | 'actor';
   cache?: { ttl?: number };
   meta?: ClassMeta;
@@ -79,6 +87,8 @@ interface ClassInfo {
   key: string[];
   /** Ведёт ли класс журнал версий (`history: false` — нет). */
   history: boolean;
+  /** Поля поиска по части слова (`search` описания класса с учётом предков); пусто — нет. */
+  search: string[];
   ownerDefault: 'tenant' | 'actor';
   cache?: { ttl?: number };
   meta: Record<string, unknown>;

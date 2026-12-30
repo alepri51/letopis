@@ -117,6 +117,13 @@ export interface ClassDef<S extends z.ZodRawShape = z.ZodRawShape, E extends End
   onDelete?: Partial<Record<keyof E & string, OnDelete>>;
   /** Вести ли журнал версий (по умолчанию да). */
   history?: boolean;
+  /**
+   * Строковые поля для быстрого поиска по части слова — `like` и `ilike` (`{ text: ilike('%Ленина 1%') }`): по каждому
+   * `setup()` и `letopis sync` строят индекс pg_trgm, и поиск идёт по нему с проверкой прав каждой строки. До 8 полей;
+   * потомок заменяет список целиком. Без индекса (класс записан `syncModels` из программы, индекс ещё не построен) поиск
+   * тот же, только медленнее.
+   */
+  search?: readonly string[];
   ownerDefault?: 'tenant' | 'actor';
   cache?: { ttl?: number };
   meta?: ClassMeta;
@@ -133,6 +140,7 @@ export interface ClassDescription {
   ends?: Record<string, { class: string | string[]; many?: boolean; required?: boolean; min?: number; max?: number; onDelete?: OnDelete; meta?: Record<string, unknown> }>;
   key?: string[];
   history?: boolean;
+  search?: string[];
   ownerDefault?: 'tenant' | 'actor';
   cache?: { ttl?: number };
   meta?: ClassMeta;
@@ -199,7 +207,7 @@ export type InferLinks<M> = M extends Model<string, unknown, infer L> ? L : neve
 const NAME = /^[A-Za-zА-Яа-яЁё_][A-Za-zА-Яа-яЁё0-9_]{0,62}$/;
 
 /** Ключи полной формы описания класса (ClassDef). */
-const DEF_KEYS = new Set(['alias', 'extends', 'abstract', 'ends', 'fields', 'key', 'onDelete', 'history', 'ownerDefault', 'cache', 'meta']);
+const DEF_KEYS = new Set(['alias', 'extends', 'abstract', 'ends', 'fields', 'key', 'onDelete', 'history', 'search', 'ownerDefault', 'cache', 'meta']);
 
 function isZod(v: unknown): v is z.ZodType {
   return typeof v === 'object' && v !== null && '_zod' in v;
@@ -333,6 +341,7 @@ function makeModel<N extends string>(kind: 'hub' | 'link', name: N, defArg: unkn
       }
       if (def.key) desc.key = [...def.key];
       if (def.history !== undefined) desc.history = def.history;
+      if (def.search?.length) desc.search = [...def.search];
       if (def.ownerDefault) desc.ownerDefault = def.ownerDefault;
       if (def.cache) desc.cache = def.cache;
       if (def.meta) desc.meta = def.meta;

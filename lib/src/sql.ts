@@ -86,7 +86,7 @@ const refuse = (key: MsgKey, params?: MsgParams): never => {
  */
 const CLASS_ROW_FIELDS = Object.keys({
   name: true, kind: true, parent: true, abstract: true, alias: true, system: true, fields: true, ends: true, key: true,
-  history: true, ownerDefault: true, cache: true, meta: true, resolved: true,
+  history: true, search: true, ownerDefault: true, cache: true, meta: true, resolved: true,
 } satisfies Record<keyof ClassDescription | 'system' | 'resolved', true>);
 
 /** Поля верхнего уровня data строк класса: он закрыт (class_resolve, 40-class.sql) — в нём только поля описания. */
@@ -363,6 +363,10 @@ interface CompiledFilter {
   eq?: Record<string, unknown>;
   /** Цели концов — поиск по индексу ends; точная проверка ролей — во frags. */
   ends: string[];
+  /**
+   * like / ilike по полям search класса — поиск по индексу pg_trgm в find_ids (p_text); перепроверка — во frags.
+   */
+  text: { f: string; op: 'like' | 'ilike'; p: string }[];
   /** Условия чтения под RLS. */
   frags: Frag[];
 }
@@ -384,7 +388,7 @@ function idCheck(v: unknown, where: string): string {
 }
 
 function compileFilter(reg: Registry, classes: ClassInfo[], filter: Filter | undefined, p: Params): CompiledFilter {
-  const out: CompiledFilter = { ends: [], frags: [] };
+  const out: CompiledFilter = { ends: [], text: [], frags: [] };
   if (filter === undefined) return out;
   const at = `${classes[0]?.name ?? ''}(…)`;
   if (filter === null) idCheck(filter, at);
@@ -473,6 +477,11 @@ function compileFilter(reg: Registry, classes: ClassInfo[], filter: Filter | und
     if (isOp(value)) {
       const t = leafOf(reg, classes, [key]);
       out.frags.push(compileOp([key], t, value, p, leafMixed(reg, classes, [key], t)));
+      // поле поиска по части слова: кандидаты — по индексу pg_trgm (find_ids), условие выше их перепроверяет
+      const op = value[OP];
+      if ((op === 'like' || op === 'ilike') && typeof value.args[0] === 'string' && classes.some((c) => c.search?.includes(key))) {
+        out.text.push({ f: key, op, p: value.args[0] });
+      }
       continue;
     }
     if (isPlain(value)) {
@@ -742,6 +751,7 @@ export function buildRead(reg: Registry, schema: string, steps: Step[], mods: Ch
     const dataP = lazy(() => (cf.eq ? `${p.push(cf.eq)}::jsonb` : 'null'));
     const endsP = lazy(() => (cf.ends.length ? `${p.push(cf.ends)}::uuid[]` : 'null'));
     const idsP = lazy(() => (cf.ids ? `${p.push(cf.ids)}::uuid[]` : 'null'));
+    const textP = lazy(() => (cf.text.length ? `${p.push(JSON.stringify(cf.text))}::jsonb` : 'null'));
     // надгробия узла: withDeleted() этого шага или versions() по явным id последнего шага — история
     // удалённого объекта
     const dead = step.withDeleted === true || (mode === 'versions' && i === lastNode && cf.ids !== undefined && step.deepMax === undefined);
@@ -753,7 +763,11 @@ export function buildRead(reg: Registry, schema: string, steps: Step[], mods: Ch
       + `and l.at <= coalesce(${at}, 'infinity'::timestamptz) order by l.id, l.rev desc)`;
     /** Поиск id: find_ids() или (сверка) тот же запрос под RLS. */
     const findIds = (ids: string | null, at: string, isDead: boolean): string => {
-      if (!opts.direct) return `${S}.find_ids(${clsPh}, ${dataP()}, ${endsP()}, ${ids ?? 'null'}, ${at}, ${isDead})`;
+      if (!opts.direct) {
+        // поиск по части слова — только по текущему состоянию без списка id: там его кандидаты и ищет find_ids
+        const text = cf.text.length && !ids && at === 'null' && !isDead ? `, ${textP()}` : '';
+        return `${S}.find_ids(${clsPh}, ${dataP()}, ${endsP()}, ${ids ?? 'null'}, ${at}, ${isDead}${text})`;
+      }
       if (at === 'null' && !isDead) {
         return `(select v.id, v.rev from ${S}.entity v where v.class = any (${clsPh})${dataCond('v')}${endsCond('v.ends')}`
           + `${ids ? ` and v.id = any (${ids})` : ''})`;
@@ -782,7 +796,7 @@ export function buildRead(reg: Registry, schema: string, steps: Step[], mods: Ch
       if (step.deepMax !== undefined) throw lerr('query.deep_first_step');
       if (cur) {
         // условие id уже в conds — первичный ключ; вложение — поиск по индексу GIN
-        parts.push(!cf.ids && (cf.eq || cf.ends.length) ? entityByIds(`select f.id from ${findIds(null, 'null', false)} f`) : entityPart(undefined));
+        parts.push(!cf.ids && (cf.eq || cf.ends.length || (cf.text.length && !opts.direct)) ? entityByIds(`select f.id from ${findIds(null, 'null', false)} f`) : entityPart(undefined));
       } else {
         parts.push(logPart(`select f.id, f.rev from ${findIds(cf.ids ? idsP() : null, atPh, false)} f`));
       }
