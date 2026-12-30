@@ -175,6 +175,7 @@ declare
   fld jsonb;
   e record;
   c record;
+  n_search int;
 begin
   data := p_data - 'resolved';
   select * into ms from @SCHEMA@.class_meta_validator();
@@ -215,6 +216,17 @@ begin
       perform @SCHEMA@.lt_fail('sql-core.search_field_type', jsonb_build_object('field', k));
     end if;
   end loop;
+  -- индексы поиска лежат на общей таблице дома и замедляют запись всем квартирам: полей поиска у неабстрактных
+  -- классов квартиры — не больше 16 (свой класс считается по новому описанию, остальные — по записанным)
+  if not coalesce((res->>'abstract')::boolean, false) and jsonb_array_length(coalesce(res->'search', '[]')) > 0 then
+    select count(*) + jsonb_array_length(res->'search') into n_search
+      from @SCHEMA@.entity x cross join lateral jsonb_array_elements_text(coalesce(x.data->'resolved'->'search', '[]')) f
+      where x.class = 'Class' and x.tenant = p_tenant and x.data->>'name' <> p_data->>'name'
+        and not coalesce((x.data->'resolved'->>'abstract')::boolean, false);
+    if n_search > 16 then
+      perform @SCHEMA@.lt_fail('sql-core.search_too_many', jsonb_build_object('count', n_search, 'max', 16));
+    end if;
+  end if;
   -- журнал системных классов — аудит прав и схемы: его не выключают
   if coalesce((data->>'system')::boolean, false) and res->'history' = 'false'::jsonb then
     perform @SCHEMA@.lt_fail('sql-core.system_history_off');
