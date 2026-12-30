@@ -96,6 +96,7 @@ declare
   t jsonb;
   v_left int := p_limit;
   v_n int;
+  v_tcond text;
 begin
   if c_account is null then
     return;
@@ -103,16 +104,17 @@ begin
   if p_at is null and not p_dead then
     -- отдельные ветви вместо «p is null or …»: иначе общий план не выбрал бы нужный индекс
     if p_text is not null and p_ids is null and jsonb_typeof(p_text) = 'array' and jsonb_array_length(p_text) > 0 then
+      v_tcond := '';
+      for t in select x from jsonb_array_elements(p_text) x loop
+        if jsonb_typeof(t->'f') <> 'string' or jsonb_typeof(t->'p') <> 'string' or coalesce(t->>'op', '') not in ('like', 'ilike') then
+          perform @SCHEMA@.lt_fail('sql-core.find_text_form');
+        end if;
+        v_tcond := v_tcond || format(' and (e.data->>%L) %s %L', t->>'f', t->>'op', t->>'p');
+      end loop;
+      v_tcond := v_tcond || ' and ($2::jsonb is null or e.data @> $2) and ($3::uuid[] is null or e.ends @> $3)'
+        || ' and @SCHEMA@.row_visible(e.tenant, e.class, e.id, e.owner, e.tags, e.data, e.links, $4, $5, $6)';
       foreach v_cls in array p_classes loop
-        v_q := format('select e.id, e.rev from @SCHEMA@.entity e where e.class = %L and e.tenant = any ($1)', v_cls);
-        for t in select x from jsonb_array_elements(p_text) x loop
-          if jsonb_typeof(t->'f') <> 'string' or jsonb_typeof(t->'p') <> 'string' or coalesce(t->>'op', '') not in ('like', 'ilike') then
-            perform @SCHEMA@.lt_fail('sql-core.find_text_form');
-          end if;
-          v_q := v_q || format(' and (e.data->>%L) %s %L', t->>'f', t->>'op', t->>'p');
-        end loop;
-        v_q := v_q || ' and ($2::jsonb is null or e.data @> $2) and ($3::uuid[] is null or e.ends @> $3)'
-          || ' and @SCHEMA@.row_visible(e.tenant, e.class, e.id, e.owner, e.tags, e.data, e.links, $4, $5, $6)';
+        v_q := format('select e.id, e.rev from @SCHEMA@.entity e where e.class = %L and e.tenant = any ($1)', v_cls) || v_tcond;
         if v_left is not null then
           exit when v_left <= 0;
           v_q := v_q || format(' limit %s', v_left);
@@ -147,7 +149,14 @@ begin
           and @SCHEMA@.row_visible(e.tenant, e.class, e.id, e.owner, e.tags, e.data, e.links, c_tenant, c_account, c_plan);
     end if;
     -- свои прописки в других квартирах: по концу User (GIN entity_ends)
-    if v_member then
+    if v_member and v_tcond is not null then
+      -- ветка поиска по части слова: то же условие по тексту и остаток предела
+      if v_left is null or v_left > 0 then
+        v_q := 'select e.id, e.rev from @SCHEMA@.entity e where e.class = ''member'' and e.ends @> array[$7]'
+          || ' and not (e.tenant = any ($1))' || v_tcond || case when v_left is not null then format(' limit %s', v_left) else '' end;
+        return query execute v_q using v_tenants, p_data, p_ends, c_tenant, c_account, c_plan, c_account;
+      end if;
+    elsif v_member then
       return query select e.id, e.rev from @SCHEMA@.entity e
         where e.class = 'member' and e.ends @> array[c_account] and not (e.tenant = any (v_tenants))
           and (p_data is null or e.data @> p_data) and (p_ends is null or e.ends @> p_ends)

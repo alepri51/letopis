@@ -181,6 +181,12 @@ export const sqlCore = {
     code: 'invalid_query',
     ru: 'поиск по части слова: нужен список { f: поле, op: like или ilike, p: шаблон }',
   },
+  // 40-class.sql, class_prepare(): полей поиска у классов квартиры больше предела
+  'sql-core.search_too_many': {
+    code: 'invalid_class',
+    ru: 'полей поиска у классов квартиры стало бы {count}, можно не больше {max}',
+    hint: 'каждое поле в search — индекс на общей таблице дома, он замедляет запись всем квартирам; уберите search у полей, по которым не ищут',
+  },
   // 40-class.sql, class_prepare(): поле из search — не строка верхнего уровня
   'sql-core.search_field_type': {
     code: 'invalid_class',
