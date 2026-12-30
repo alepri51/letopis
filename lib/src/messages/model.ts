@@ -300,6 +300,11 @@ export const model = {
     ru: 'системные (меняет установка): {names}',
   },
   // правило Zod (refine, transform), которого нет в базе; kind — вид правила, path — где оно
+  // cli.ts, letopis sync --apply: построены или сняты индексы поиска по части слова
+  'model.cli_sync_search': {
+    code: 'invalid_query',
+    ru: 'индексы поиска по части слова: построено {created}, снято {dropped}',
+  },
   'model.cli_sync_lost': {
     code: 'invalid_query',
     ru: 'правило {kind} в {path} проверяется только в библиотеке — в базе его нет',

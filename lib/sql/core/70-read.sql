@@ -9,7 +9,8 @@
 --   2) строки читаются по этим id через первичный ключ под RLS, и там же применяются остальные
 --      условия шага: операторы с приведением типов, диапазоны, like.
 -- Прямой вызов find_* сырым SQL возвращает только id строк, которые пользователь и так видит.
--- Принимаются только условия вложения (@>), которые не падают на неожиданных данных.
+-- Принимаются только условия вложения (@>), которые не падают на неожиданных данных, и поиск по части слова (like,
+-- ilike) по полям search класса: сравнение текста по шаблону тоже не leakproof, и индекс pg_trgm под RLS не берётся.
 -- Обратный переход и deep пробуют индекс entity_ends на каждый id отдельно (lateral … offset 0 —
 -- подзапрос не поднимается в общий план, и планировщик не меняет пробы на перебор таблицы), а класс,
 -- видимость и условия на data проверяют уже на найденных строках: пересечение каждой пробы с
@@ -64,8 +65,20 @@ $$;
 -- (member) в других квартирах, поэтому поиск сразу берёт строки этих двух квартир, а свои прописки — отдельным
 -- запросом по концу User; иначе цена поиска росла бы с данными других квартир с теми же именами классов. По списку id
 -- условие ничего не даёт — там первичный ключ.
+-- p_text — поиск по части слова по текущему состоянию: [{ f: поле, op: 'like' | 'ilike', p: шаблон }]. Запрос — свой на
+-- каждый класс шага, с именем класса и поля в тексте: так он совпадает с частичным индексом pg_trgm
+-- (entity_search_*: (data->>'поле') … where class = 'Класс'), который строят setup() и letopis sync. Нет индекса —
+-- тот же запрос по entity_class_tenant. Со списком id, срезом и надгробиями p_text не применяется: строки и так
+-- перепроверяет условие шага под RLS.
+-- p_limit — сколько строк нужно поиску p_text: права проверяются у каждого кандидата, и при частом слове без предела
+-- это тысячи строк. Построитель передаёт его, только когда find_ids проверяет все условия шага сама, а у цепочки один
+-- шаг без сортировки (sql.ts, findIds): тогда любые p_limit видимых строк — верный ответ.
+-- 5.1: добавлены p_text и p_limit — прежняя сигнатура уходит, иначе вызов из шести аргументов был бы неоднозначным
+drop function if exists @SCHEMA@.find_ids(text[], jsonb, uuid[], uuid[], timestamptz, boolean);
+-- сигнатура из семи аргументов была только у сборок ветки 5.1 до выпуска
+drop function if exists @SCHEMA@.find_ids(text[], jsonb, uuid[], uuid[], timestamptz, boolean, jsonb);
 create or replace function @SCHEMA@.find_ids(p_classes text[], p_data jsonb, p_ends uuid[], p_ids uuid[],
-  p_at timestamptz default null, p_dead boolean default false)
+  p_at timestamptz default null, p_dead boolean default false, p_text jsonb default null, p_limit int default null)
 returns table (id uuid, rev int)
 language plpgsql stable security definer
 set search_path = pg_catalog, @SCHEMA@, pg_temp
@@ -78,13 +91,39 @@ declare
   c_plan jsonb := a->'plan';
   v_tenants uuid[] := array[(a->>'tenant')::uuid, '@SYSTEM@'::uuid];
   v_member boolean := 'member' = any (p_classes);
+  v_cls text;
+  v_q text;
+  t jsonb;
+  v_left int := p_limit;
+  v_n int;
 begin
   if c_account is null then
     return;
   end if;
   if p_at is null and not p_dead then
     -- отдельные ветви вместо «p is null or …»: иначе общий план не выбрал бы нужный индекс
-    if p_ids is not null then
+    if p_text is not null and p_ids is null and jsonb_typeof(p_text) = 'array' and jsonb_array_length(p_text) > 0 then
+      foreach v_cls in array p_classes loop
+        v_q := format('select e.id, e.rev from @SCHEMA@.entity e where e.class = %L and e.tenant = any ($1)', v_cls);
+        for t in select x from jsonb_array_elements(p_text) x loop
+          if jsonb_typeof(t->'f') <> 'string' or jsonb_typeof(t->'p') <> 'string' or coalesce(t->>'op', '') not in ('like', 'ilike') then
+            perform @SCHEMA@.lt_fail('sql-core.find_text_form');
+          end if;
+          v_q := v_q || format(' and (e.data->>%L) %s %L', t->>'f', t->>'op', t->>'p');
+        end loop;
+        v_q := v_q || ' and ($2::jsonb is null or e.data @> $2) and ($3::uuid[] is null or e.ends @> $3)'
+          || ' and @SCHEMA@.row_visible(e.tenant, e.class, e.id, e.owner, e.tags, e.data, e.links, $4, $5, $6)';
+        if v_left is not null then
+          exit when v_left <= 0;
+          v_q := v_q || format(' limit %s', v_left);
+        end if;
+        return query execute v_q using v_tenants, p_data, p_ends, c_tenant, c_account, c_plan;
+        if v_left is not null then
+          get diagnostics v_n = row_count;
+          v_left := v_left - v_n;
+        end if;
+      end loop;
+    elsif p_ids is not null then
       return query select e.id, e.rev from @SCHEMA@.entity e
         where e.id = any (p_ids) and e.class = any (p_classes)
           and (p_data is null or e.data @> p_data) and (p_ends is null or e.ends @> p_ends)
@@ -278,7 +317,7 @@ declare f text;
 begin
   foreach f in array array[
     'role_ids(jsonb, text[])', 'role_has(jsonb, text[], uuid)', 'log_refs_at(text[], uuid, timestamptz)',
-    'find_ids(text[], jsonb, uuid[], uuid[], timestamptz, boolean)',
+    'find_ids(text[], jsonb, uuid[], uuid[], timestamptz, boolean, jsonb, int)',
     'find_hop(text[], jsonb, uuid[], text[], uuid[], timestamptz, boolean)',
     'find_deep(text[], text[], uuid[], int, timestamptz)'] loop
     execute format('alter function @SCHEMA@.%s owner to @OWNER@', f);
@@ -287,6 +326,6 @@ begin
 end $$;
 -- построитель цепочек вызывает их от приложения; row_visible — внутри find_*
 grant execute on function @SCHEMA@.role_ids(jsonb, text[]), @SCHEMA@.role_has(jsonb, text[], uuid),
-  @SCHEMA@.find_ids(text[], jsonb, uuid[], uuid[], timestamptz, boolean),
+  @SCHEMA@.find_ids(text[], jsonb, uuid[], uuid[], timestamptz, boolean, jsonb, int),
   @SCHEMA@.find_hop(text[], jsonb, uuid[], text[], uuid[], timestamptz, boolean),
   @SCHEMA@.find_deep(text[], text[], uuid[], int, timestamptz) to @APP@;

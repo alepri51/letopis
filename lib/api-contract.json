@@ -397,6 +397,7 @@
     "resume",
     "revokeKey",
     "schema",
+    "setKeyEnabled",
     "tenants",
     "tenantsOf"
   ],

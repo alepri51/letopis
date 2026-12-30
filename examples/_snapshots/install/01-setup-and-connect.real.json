@@ -30,20 +30,20 @@
             "v": 25,
             "signals": "class"
           },
-          "material": "5649aad4ebb5a91c89b39878b73b502be862506b8420785c0b68b76c73d4a80a",
+          "material": "ef56688c34b9f34520f176c64fa2ed84da2727e44ddecbddd74b26ca858bc2bc",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.774253+00",
+          "created_at": "2026-12-30 01:26:50.784699+00",
           "deleted_at": null
         },
         {
-          "account": "4c69b433-d4d7-575b-9ea5-d9c09c77b3f4",
+          "account": "0ef3a205-fb8d-57f4-b067-23f5d09208dc",
           "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
           "kind": "APIKEY",
-          "ident": "lts_b92389b0",
+          "ident": "lts_08478713",
           "meta": {},
-          "material": "24c376b7def196fc1e0bc4c23b9ca6ea4d991c4396e37204796ddb0863dfc5d3",
+          "material": "4a5c37d123b16c9bf01897e14e9f86ca7ae84326f08d567737cd1337b7667bcf",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.867629+00",
+          "created_at": "2026-12-30 01:26:50.934304+00",
           "deleted_at": null
         },
         {
@@ -54,7 +54,7 @@
           "meta": {},
           "material": "‹пропуск›",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.9264+00",
+          "created_at": "2026-12-30 01:26:51.004526+00",
           "deleted_at": null
         }
       ],
@@ -79,20 +79,20 @@
             "v": 25,
             "signals": "class"
           },
-          "material": "5649aad4ebb5a91c89b39878b73b502be862506b8420785c0b68b76c73d4a80a",
+          "material": "ef56688c34b9f34520f176c64fa2ed84da2727e44ddecbddd74b26ca858bc2bc",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.774253+00",
+          "created_at": "2026-12-30 01:26:50.784699+00",
           "deleted_at": null
         },
         {
-          "account": "4c69b433-d4d7-575b-9ea5-d9c09c77b3f4",
+          "account": "0ef3a205-fb8d-57f4-b067-23f5d09208dc",
           "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
           "kind": "APIKEY",
-          "ident": "lts_b92389b0",
+          "ident": "lts_08478713",
           "meta": {},
-          "material": "24c376b7def196fc1e0bc4c23b9ca6ea4d991c4396e37204796ddb0863dfc5d3",
+          "material": "4a5c37d123b16c9bf01897e14e9f86ca7ae84326f08d567737cd1337b7667bcf",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.867629+00",
+          "created_at": "2026-12-30 01:26:50.934304+00",
           "deleted_at": null
         },
         {
@@ -103,7 +103,7 @@
           "meta": {},
           "material": "‹пропуск›",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.9264+00",
+          "created_at": "2026-12-30 01:26:51.004526+00",
           "deleted_at": null
         }
       ],
@@ -132,6 +132,7 @@
           "issueKey",
           "keysOf",
           "revokeKey",
+          "setKeyEnabled",
           "maintain",
           "ping",
           "close"
@@ -151,20 +152,20 @@
             "v": 25,
             "signals": "class"
           },
-          "material": "5649aad4ebb5a91c89b39878b73b502be862506b8420785c0b68b76c73d4a80a",
+          "material": "ef56688c34b9f34520f176c64fa2ed84da2727e44ddecbddd74b26ca858bc2bc",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.774253+00",
+          "created_at": "2026-12-30 01:26:50.784699+00",
           "deleted_at": null
         },
         {
-          "account": "4c69b433-d4d7-575b-9ea5-d9c09c77b3f4",
+          "account": "0ef3a205-fb8d-57f4-b067-23f5d09208dc",
           "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
           "kind": "APIKEY",
-          "ident": "lts_b92389b0",
+          "ident": "lts_08478713",
           "meta": {},
-          "material": "24c376b7def196fc1e0bc4c23b9ca6ea4d991c4396e37204796ddb0863dfc5d3",
+          "material": "4a5c37d123b16c9bf01897e14e9f86ca7ae84326f08d567737cd1337b7667bcf",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.867629+00",
+          "created_at": "2026-12-30 01:26:50.934304+00",
           "deleted_at": null
         },
         {
@@ -175,25 +176,25 @@
           "meta": {},
           "material": "‹пропуск›",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.9264+00",
+          "created_at": "2026-12-30 01:26:51.004526+00",
           "deleted_at": null
         },
         {
-          "account": "4c69b433-d4d7-575b-9ea5-d9c09c77b3f4",
+          "account": "0ef3a205-fb8d-57f4-b067-23f5d09208dc",
           "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
           "kind": "SESSION",
           "ident": null,
           "meta": {
             "ttl": "7 days",
-            "cred": "cab7321f-8957-41b2-88c7-818906ee0300",
+            "cred": "6f309aa7-74f0-4b21-8c8e-14b92b3d4527",
             "methods": [
               "APIKEY"
             ],
-            "login_at": "2026-12-29T21:12:34.155466+00:00"
+            "login_at": "2026-12-30T01:26:51.32036+00:00"
           },
-          "material": "2b1b9a1f9b63d666543527dd82f30b27f7ce0cebc143bea8a94be0fbeffe5616",
-          "expires_at": "2027-01-05 21:12:34.154996+00",
-          "created_at": "2026-12-29 21:12:34.155472+00",
+          "material": "7f4c42738ce367a53f49dd245ccc57c811ef8e011b09890badb5a8774d3eb313",
+          "expires_at": "2027-01-06 01:26:51.319542+00",
+          "created_at": "2026-12-30 01:26:51.320367+00",
           "deleted_at": null
         }
       ],
@@ -218,20 +219,20 @@
             "v": 37,
             "signals": "class"
           },
-          "material": "5649aad4ebb5a91c89b39878b73b502be862506b8420785c0b68b76c73d4a80a",
+          "material": "ef56688c34b9f34520f176c64fa2ed84da2727e44ddecbddd74b26ca858bc2bc",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.774253+00",
+          "created_at": "2026-12-30 01:26:50.784699+00",
           "deleted_at": null
         },
         {
-          "account": "4c69b433-d4d7-575b-9ea5-d9c09c77b3f4",
+          "account": "0ef3a205-fb8d-57f4-b067-23f5d09208dc",
           "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
           "kind": "APIKEY",
-          "ident": "lts_b92389b0",
+          "ident": "lts_08478713",
           "meta": {},
-          "material": "24c376b7def196fc1e0bc4c23b9ca6ea4d991c4396e37204796ddb0863dfc5d3",
+          "material": "4a5c37d123b16c9bf01897e14e9f86ca7ae84326f08d567737cd1337b7667bcf",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.867629+00",
+          "created_at": "2026-12-30 01:26:50.934304+00",
           "deleted_at": null
         },
         {
@@ -242,25 +243,25 @@
           "meta": {},
           "material": "‹пропуск›",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.9264+00",
+          "created_at": "2026-12-30 01:26:51.004526+00",
           "deleted_at": null
         },
         {
-          "account": "4c69b433-d4d7-575b-9ea5-d9c09c77b3f4",
+          "account": "0ef3a205-fb8d-57f4-b067-23f5d09208dc",
           "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
           "kind": "SESSION",
           "ident": null,
           "meta": {
             "ttl": "7 days",
-            "cred": "cab7321f-8957-41b2-88c7-818906ee0300",
+            "cred": "6f309aa7-74f0-4b21-8c8e-14b92b3d4527",
             "methods": [
               "APIKEY"
             ],
-            "login_at": "2026-12-29T21:12:34.155466+00:00"
+            "login_at": "2026-12-30T01:26:51.32036+00:00"
           },
-          "material": "2b1b9a1f9b63d666543527dd82f30b27f7ce0cebc143bea8a94be0fbeffe5616",
-          "expires_at": "2027-01-05 21:12:34.154996+00",
-          "created_at": "2026-12-29 21:12:34.155472+00",
+          "material": "7f4c42738ce367a53f49dd245ccc57c811ef8e011b09890badb5a8774d3eb313",
+          "expires_at": "2027-01-06 01:26:51.319542+00",
+          "created_at": "2026-12-30 01:26:51.320367+00",
           "deleted_at": null
         }
       ],
@@ -315,20 +316,20 @@
             "v": 39,
             "signals": "class"
           },
-          "material": "5649aad4ebb5a91c89b39878b73b502be862506b8420785c0b68b76c73d4a80a",
+          "material": "ef56688c34b9f34520f176c64fa2ed84da2727e44ddecbddd74b26ca858bc2bc",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.774253+00",
+          "created_at": "2026-12-30 01:26:50.784699+00",
           "deleted_at": null
         },
         {
-          "account": "4c69b433-d4d7-575b-9ea5-d9c09c77b3f4",
+          "account": "0ef3a205-fb8d-57f4-b067-23f5d09208dc",
           "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
           "kind": "APIKEY",
-          "ident": "lts_b92389b0",
+          "ident": "lts_08478713",
           "meta": {},
-          "material": "24c376b7def196fc1e0bc4c23b9ca6ea4d991c4396e37204796ddb0863dfc5d3",
+          "material": "4a5c37d123b16c9bf01897e14e9f86ca7ae84326f08d567737cd1337b7667bcf",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.867629+00",
+          "created_at": "2026-12-30 01:26:50.934304+00",
           "deleted_at": null
         },
         {
@@ -339,30 +340,30 @@
           "meta": {},
           "material": "‹пропуск›",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.9264+00",
+          "created_at": "2026-12-30 01:26:51.004526+00",
           "deleted_at": null
         },
         {
-          "account": "4c69b433-d4d7-575b-9ea5-d9c09c77b3f4",
+          "account": "0ef3a205-fb8d-57f4-b067-23f5d09208dc",
           "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
           "kind": "SESSION",
           "ident": null,
           "meta": {
             "ttl": "7 days",
-            "cred": "cab7321f-8957-41b2-88c7-818906ee0300",
+            "cred": "6f309aa7-74f0-4b21-8c8e-14b92b3d4527",
             "methods": [
               "APIKEY"
             ],
-            "login_at": "2026-12-29T21:12:34.155466+00:00"
+            "login_at": "2026-12-30T01:26:51.32036+00:00"
           },
-          "material": "2b1b9a1f9b63d666543527dd82f30b27f7ce0cebc143bea8a94be0fbeffe5616",
-          "expires_at": "2027-01-05 21:12:34.154996+00",
-          "created_at": "2026-12-29 21:12:34.155472+00",
+          "material": "7f4c42738ce367a53f49dd245ccc57c811ef8e011b09890badb5a8774d3eb313",
+          "expires_at": "2027-01-06 01:26:51.319542+00",
+          "created_at": "2026-12-30 01:26:51.320367+00",
           "deleted_at": null
         },
         {
-          "account": "aa508200-f016-5a64-935b-ce09f2caf4f3",
-          "tenant": "aa508200-f016-5a64-935b-ce09f2caf4f3",
+          "account": "b8cda400-a4a1-5edf-8bcd-f3388a98ddf3",
+          "tenant": "b8cda400-a4a1-5edf-8bcd-f3388a98ddf3",
           "kind": "INVITE",
           "ident": "email:anna@romashka.ru",
           "meta": {
@@ -376,13 +377,13 @@
             },
             "attempts": 0
           },
-          "material": "78f62fe3808de92833975a8b4bccaeff6e1b0296e7b2cf8e6f40e8066e4f7b97",
-          "expires_at": "2027-01-05 21:12:34.206579+00",
-          "created_at": "2026-12-29 21:12:34.207583+00",
-          "deleted_at": "2026-12-29 21:12:34.289837+00"
+          "material": "b3343bcf5dc709473dad2691cfa4a72d3242ee7da37a9e85d84c52a3d34c20bc",
+          "expires_at": "2027-01-06 01:26:51.385961+00",
+          "created_at": "2026-12-30 01:26:51.387697+00",
+          "deleted_at": "2026-12-30 01:26:51.478006+00"
         },
         {
-          "account": "e63b0593-098f-5e93-b6eb-0149dd3208bb",
+          "account": "d0da7f38-4438-570a-b908-30a20b18cad2",
           "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
           "kind": "IDENT",
           "ident": "email:anna@romashka.ru",
@@ -392,37 +393,37 @@
           },
           "material": null,
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:34.288251+00",
+          "created_at": "2026-12-30 01:26:51.475555+00",
           "deleted_at": null
         },
         {
-          "account": "e63b0593-098f-5e93-b6eb-0149dd3208bb",
-          "tenant": "aa508200-f016-5a64-935b-ce09f2caf4f3",
+          "account": "d0da7f38-4438-570a-b908-30a20b18cad2",
+          "tenant": "b8cda400-a4a1-5edf-8bcd-f3388a98ddf3",
           "kind": "PASSWORD",
           "ident": "email:anna@romashka.ru",
           "meta": {},
-          "material": "73637279707424333237363824382431246777522b796478535a4f4942764452453461306437513d3d245a3452386c6a6b3832664139626373704a34485a624e5a63523932625377356d70484476695976514148343d",
+          "material": "7363727970742433323736382438243124744b7a356530434c345554674274337263344b5033513d3d2475507676766450574e7857457a2f526353623443564249704836716b382b46664a70594e32795643364a343d",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:34.289721+00",
+          "created_at": "2026-12-30 01:26:51.477824+00",
           "deleted_at": null
         },
         {
-          "account": "e63b0593-098f-5e93-b6eb-0149dd3208bb",
-          "tenant": "aa508200-f016-5a64-935b-ce09f2caf4f3",
+          "account": "d0da7f38-4438-570a-b908-30a20b18cad2",
+          "tenant": "b8cda400-a4a1-5edf-8bcd-f3388a98ddf3",
           "kind": "SESSION",
           "ident": null,
           "meta": {
             "ttl": "7 days",
-            "cred": "377b173e-6665-40a7-8a21-8273b0834f64",
+            "cred": "9a4de162-9c95-4c48-b68e-8e862032a378",
             "methods": [
               "INVITE",
               "FIRST"
             ],
-            "login_at": "2026-12-29T21:12:34.289974+00:00"
+            "login_at": "2026-12-30T01:26:51.478234+00:00"
           },
-          "material": "4921ed08e89648df6a68c86d5a80db296fc78d02b57e416c968f657d2a5a3583",
-          "expires_at": "2027-01-05 21:12:34.289927+00",
-          "created_at": "2026-12-29 21:12:34.289979+00",
+          "material": "a4bd36b21c9ed2ea6a6042560ad85c9d710f4ff6c82536992f96445672c67cdc",
+          "expires_at": "2027-01-06 01:26:51.478159+00",
+          "created_at": "2026-12-30 01:26:51.478241+00",
           "deleted_at": null
         }
       ],
@@ -450,20 +451,20 @@
             "v": 39,
             "signals": "class"
           },
-          "material": "5649aad4ebb5a91c89b39878b73b502be862506b8420785c0b68b76c73d4a80a",
+          "material": "ef56688c34b9f34520f176c64fa2ed84da2727e44ddecbddd74b26ca858bc2bc",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.774253+00",
+          "created_at": "2026-12-30 01:26:50.784699+00",
           "deleted_at": null
         },
         {
-          "account": "4c69b433-d4d7-575b-9ea5-d9c09c77b3f4",
+          "account": "0ef3a205-fb8d-57f4-b067-23f5d09208dc",
           "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
           "kind": "APIKEY",
-          "ident": "lts_b92389b0",
+          "ident": "lts_08478713",
           "meta": {},
-          "material": "24c376b7def196fc1e0bc4c23b9ca6ea4d991c4396e37204796ddb0863dfc5d3",
+          "material": "4a5c37d123b16c9bf01897e14e9f86ca7ae84326f08d567737cd1337b7667bcf",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.867629+00",
+          "created_at": "2026-12-30 01:26:50.934304+00",
           "deleted_at": null
         },
         {
@@ -474,30 +475,30 @@
           "meta": {},
           "material": "‹пропуск›",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.9264+00",
+          "created_at": "2026-12-30 01:26:51.004526+00",
           "deleted_at": null
         },
         {
-          "account": "4c69b433-d4d7-575b-9ea5-d9c09c77b3f4",
+          "account": "0ef3a205-fb8d-57f4-b067-23f5d09208dc",
           "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
           "kind": "SESSION",
           "ident": null,
           "meta": {
             "ttl": "7 days",
-            "cred": "cab7321f-8957-41b2-88c7-818906ee0300",
+            "cred": "6f309aa7-74f0-4b21-8c8e-14b92b3d4527",
             "methods": [
               "APIKEY"
             ],
-            "login_at": "2026-12-29T21:12:34.155466+00:00"
+            "login_at": "2026-12-30T01:26:51.32036+00:00"
           },
-          "material": "2b1b9a1f9b63d666543527dd82f30b27f7ce0cebc143bea8a94be0fbeffe5616",
-          "expires_at": "2027-01-05 21:12:34.154996+00",
-          "created_at": "2026-12-29 21:12:34.155472+00",
+          "material": "7f4c42738ce367a53f49dd245ccc57c811ef8e011b09890badb5a8774d3eb313",
+          "expires_at": "2027-01-06 01:26:51.319542+00",
+          "created_at": "2026-12-30 01:26:51.320367+00",
           "deleted_at": null
         },
         {
-          "account": "aa508200-f016-5a64-935b-ce09f2caf4f3",
-          "tenant": "aa508200-f016-5a64-935b-ce09f2caf4f3",
+          "account": "b8cda400-a4a1-5edf-8bcd-f3388a98ddf3",
+          "tenant": "b8cda400-a4a1-5edf-8bcd-f3388a98ddf3",
           "kind": "INVITE",
           "ident": "email:anna@romashka.ru",
           "meta": {
@@ -511,13 +512,13 @@
             },
             "attempts": 0
           },
-          "material": "78f62fe3808de92833975a8b4bccaeff6e1b0296e7b2cf8e6f40e8066e4f7b97",
-          "expires_at": "2027-01-05 21:12:34.206579+00",
-          "created_at": "2026-12-29 21:12:34.207583+00",
-          "deleted_at": "2026-12-29 21:12:34.289837+00"
+          "material": "b3343bcf5dc709473dad2691cfa4a72d3242ee7da37a9e85d84c52a3d34c20bc",
+          "expires_at": "2027-01-06 01:26:51.385961+00",
+          "created_at": "2026-12-30 01:26:51.387697+00",
+          "deleted_at": "2026-12-30 01:26:51.478006+00"
         },
         {
-          "account": "e63b0593-098f-5e93-b6eb-0149dd3208bb",
+          "account": "d0da7f38-4438-570a-b908-30a20b18cad2",
           "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
           "kind": "IDENT",
           "ident": "email:anna@romashka.ru",
@@ -527,55 +528,55 @@
           },
           "material": null,
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:34.288251+00",
+          "created_at": "2026-12-30 01:26:51.475555+00",
           "deleted_at": null
         },
         {
-          "account": "e63b0593-098f-5e93-b6eb-0149dd3208bb",
-          "tenant": "aa508200-f016-5a64-935b-ce09f2caf4f3",
+          "account": "d0da7f38-4438-570a-b908-30a20b18cad2",
+          "tenant": "b8cda400-a4a1-5edf-8bcd-f3388a98ddf3",
           "kind": "PASSWORD",
           "ident": "email:anna@romashka.ru",
           "meta": {},
-          "material": "73637279707424333237363824382431246777522b796478535a4f4942764452453461306437513d3d245a3452386c6a6b3832664139626373704a34485a624e5a63523932625377356d70484476695976514148343d",
+          "material": "7363727970742433323736382438243124744b7a356530434c345554674274337263344b5033513d3d2475507676766450574e7857457a2f526353623443564249704836716b382b46664a70594e32795643364a343d",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:34.289721+00",
+          "created_at": "2026-12-30 01:26:51.477824+00",
           "deleted_at": null
         },
         {
-          "account": "e63b0593-098f-5e93-b6eb-0149dd3208bb",
-          "tenant": "aa508200-f016-5a64-935b-ce09f2caf4f3",
+          "account": "d0da7f38-4438-570a-b908-30a20b18cad2",
+          "tenant": "b8cda400-a4a1-5edf-8bcd-f3388a98ddf3",
           "kind": "SESSION",
           "ident": null,
           "meta": {
             "ttl": "7 days",
-            "cred": "377b173e-6665-40a7-8a21-8273b0834f64",
+            "cred": "9a4de162-9c95-4c48-b68e-8e862032a378",
             "methods": [
               "INVITE",
               "FIRST"
             ],
-            "login_at": "2026-12-29T21:12:34.289974+00:00"
+            "login_at": "2026-12-30T01:26:51.478234+00:00"
           },
-          "material": "4921ed08e89648df6a68c86d5a80db296fc78d02b57e416c968f657d2a5a3583",
-          "expires_at": "2027-01-05 21:12:34.289927+00",
-          "created_at": "2026-12-29 21:12:34.289979+00",
+          "material": "a4bd36b21c9ed2ea6a6042560ad85c9d710f4ff6c82536992f96445672c67cdc",
+          "expires_at": "2027-01-06 01:26:51.478159+00",
+          "created_at": "2026-12-30 01:26:51.478241+00",
           "deleted_at": null
         },
         {
-          "account": "e63b0593-098f-5e93-b6eb-0149dd3208bb",
-          "tenant": "aa508200-f016-5a64-935b-ce09f2caf4f3",
+          "account": "d0da7f38-4438-570a-b908-30a20b18cad2",
+          "tenant": "b8cda400-a4a1-5edf-8bcd-f3388a98ddf3",
           "kind": "SESSION",
           "ident": null,
           "meta": {
             "ttl": "7 days",
-            "cred": "377b173e-6665-40a7-8a21-8273b0834f64",
+            "cred": "9a4de162-9c95-4c48-b68e-8e862032a378",
             "methods": [
               "PASSWORD"
             ],
-            "login_at": "2026-12-29T21:12:34.388244+00:00"
+            "login_at": "2026-12-30T01:26:51.577413+00:00"
           },
-          "material": "6e88a16063f3a5fcf69a2e18a5db61709fe9bd8da2b0d1d6f0b71aa833d15674",
-          "expires_at": "2027-01-05 21:12:34.388193+00",
-          "created_at": "2026-12-29 21:12:34.388249+00",
+          "material": "c1f53c6fe16891bf886cd02776a42ad7c0b0b891dc1d910b1c26e3c15a62c5a2",
+          "expires_at": "2027-01-06 01:26:51.577335+00",
+          "created_at": "2026-12-30 01:26:51.57742+00",
           "deleted_at": null
         }
       ],
@@ -604,20 +605,20 @@
             "v": 39,
             "signals": "class"
           },
-          "material": "5649aad4ebb5a91c89b39878b73b502be862506b8420785c0b68b76c73d4a80a",
+          "material": "ef56688c34b9f34520f176c64fa2ed84da2727e44ddecbddd74b26ca858bc2bc",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.774253+00",
+          "created_at": "2026-12-30 01:26:50.784699+00",
           "deleted_at": null
         },
         {
-          "account": "4c69b433-d4d7-575b-9ea5-d9c09c77b3f4",
+          "account": "0ef3a205-fb8d-57f4-b067-23f5d09208dc",
           "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
           "kind": "APIKEY",
-          "ident": "lts_b92389b0",
+          "ident": "lts_08478713",
           "meta": {},
-          "material": "24c376b7def196fc1e0bc4c23b9ca6ea4d991c4396e37204796ddb0863dfc5d3",
+          "material": "4a5c37d123b16c9bf01897e14e9f86ca7ae84326f08d567737cd1337b7667bcf",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.867629+00",
+          "created_at": "2026-12-30 01:26:50.934304+00",
           "deleted_at": null
         },
         {
@@ -628,30 +629,30 @@
           "meta": {},
           "material": "‹пропуск›",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:33.9264+00",
+          "created_at": "2026-12-30 01:26:51.004526+00",
           "deleted_at": null
         },
         {
-          "account": "4c69b433-d4d7-575b-9ea5-d9c09c77b3f4",
+          "account": "0ef3a205-fb8d-57f4-b067-23f5d09208dc",
           "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
           "kind": "SESSION",
           "ident": null,
           "meta": {
             "ttl": "7 days",
-            "cred": "cab7321f-8957-41b2-88c7-818906ee0300",
+            "cred": "6f309aa7-74f0-4b21-8c8e-14b92b3d4527",
             "methods": [
               "APIKEY"
             ],
-            "login_at": "2026-12-29T21:12:34.155466+00:00"
+            "login_at": "2026-12-30T01:26:51.32036+00:00"
           },
-          "material": "2b1b9a1f9b63d666543527dd82f30b27f7ce0cebc143bea8a94be0fbeffe5616",
-          "expires_at": "2027-01-05 21:12:34.154996+00",
-          "created_at": "2026-12-29 21:12:34.155472+00",
+          "material": "7f4c42738ce367a53f49dd245ccc57c811ef8e011b09890badb5a8774d3eb313",
+          "expires_at": "2027-01-06 01:26:51.319542+00",
+          "created_at": "2026-12-30 01:26:51.320367+00",
           "deleted_at": null
         },
         {
-          "account": "aa508200-f016-5a64-935b-ce09f2caf4f3",
-          "tenant": "aa508200-f016-5a64-935b-ce09f2caf4f3",
+          "account": "b8cda400-a4a1-5edf-8bcd-f3388a98ddf3",
+          "tenant": "b8cda400-a4a1-5edf-8bcd-f3388a98ddf3",
           "kind": "INVITE",
           "ident": "email:anna@romashka.ru",
           "meta": {
@@ -665,13 +666,13 @@
             },
             "attempts": 0
           },
-          "material": "78f62fe3808de92833975a8b4bccaeff6e1b0296e7b2cf8e6f40e8066e4f7b97",
-          "expires_at": "2027-01-05 21:12:34.206579+00",
-          "created_at": "2026-12-29 21:12:34.207583+00",
-          "deleted_at": "2026-12-29 21:12:34.289837+00"
+          "material": "b3343bcf5dc709473dad2691cfa4a72d3242ee7da37a9e85d84c52a3d34c20bc",
+          "expires_at": "2027-01-06 01:26:51.385961+00",
+          "created_at": "2026-12-30 01:26:51.387697+00",
+          "deleted_at": "2026-12-30 01:26:51.478006+00"
         },
         {
-          "account": "e63b0593-098f-5e93-b6eb-0149dd3208bb",
+          "account": "d0da7f38-4438-570a-b908-30a20b18cad2",
           "tenant": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
           "kind": "IDENT",
           "ident": "email:anna@romashka.ru",
@@ -681,61 +682,61 @@
           },
           "material": null,
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:34.288251+00",
+          "created_at": "2026-12-30 01:26:51.475555+00",
           "deleted_at": null
         },
         {
-          "account": "e63b0593-098f-5e93-b6eb-0149dd3208bb",
-          "tenant": "aa508200-f016-5a64-935b-ce09f2caf4f3",
+          "account": "d0da7f38-4438-570a-b908-30a20b18cad2",
+          "tenant": "b8cda400-a4a1-5edf-8bcd-f3388a98ddf3",
           "kind": "PASSWORD",
           "ident": "email:anna@romashka.ru",
           "meta": {},
-          "material": "73637279707424333237363824382431246777522b796478535a4f4942764452453461306437513d3d245a3452386c6a6b3832664139626373704a34485a624e5a63523932625377356d70484476695976514148343d",
+          "material": "7363727970742433323736382438243124744b7a356530434c345554674274337263344b5033513d3d2475507676766450574e7857457a2f526353623443564249704836716b382b46664a70594e32795643364a343d",
           "expires_at": null,
-          "created_at": "2026-12-29 21:12:34.289721+00",
+          "created_at": "2026-12-30 01:26:51.477824+00",
           "deleted_at": null
         },
         {
-          "account": "e63b0593-098f-5e93-b6eb-0149dd3208bb",
-          "tenant": "aa508200-f016-5a64-935b-ce09f2caf4f3",
+          "account": "d0da7f38-4438-570a-b908-30a20b18cad2",
+          "tenant": "b8cda400-a4a1-5edf-8bcd-f3388a98ddf3",
           "kind": "SESSION",
           "ident": null,
           "meta": {
             "ttl": "7 days",
-            "cred": "377b173e-6665-40a7-8a21-8273b0834f64",
+            "cred": "9a4de162-9c95-4c48-b68e-8e862032a378",
             "methods": [
               "INVITE",
               "FIRST"
             ],
-            "login_at": "2026-12-29T21:12:34.289974+00:00"
+            "login_at": "2026-12-30T01:26:51.478234+00:00"
           },
-          "material": "4921ed08e89648df6a68c86d5a80db296fc78d02b57e416c968f657d2a5a3583",
-          "expires_at": "2027-01-05 21:12:34.289927+00",
-          "created_at": "2026-12-29 21:12:34.289979+00",
+          "material": "a4bd36b21c9ed2ea6a6042560ad85c9d710f4ff6c82536992f96445672c67cdc",
+          "expires_at": "2027-01-06 01:26:51.478159+00",
+          "created_at": "2026-12-30 01:26:51.478241+00",
           "deleted_at": null
         },
         {
-          "account": "e63b0593-098f-5e93-b6eb-0149dd3208bb",
-          "tenant": "aa508200-f016-5a64-935b-ce09f2caf4f3",
+          "account": "d0da7f38-4438-570a-b908-30a20b18cad2",
+          "tenant": "b8cda400-a4a1-5edf-8bcd-f3388a98ddf3",
           "kind": "SESSION",
           "ident": null,
           "meta": {
             "ttl": "7 days",
-            "cred": "377b173e-6665-40a7-8a21-8273b0834f64",
+            "cred": "9a4de162-9c95-4c48-b68e-8e862032a378",
             "methods": [
               "PASSWORD"
             ],
-            "login_at": "2026-12-29T21:12:34.388244+00:00"
+            "login_at": "2026-12-30T01:26:51.577413+00:00"
           },
-          "material": "6e88a16063f3a5fcf69a2e18a5db61709fe9bd8da2b0d1d6f0b71aa833d15674",
-          "expires_at": "2027-01-05 21:12:34.388193+00",
-          "created_at": "2026-12-29 21:12:34.388249+00",
+          "material": "c1f53c6fe16891bf886cd02776a42ad7c0b0b891dc1d910b1c26e3c15a62c5a2",
+          "expires_at": "2027-01-06 01:26:51.577335+00",
+          "created_at": "2026-12-30 01:26:51.57742+00",
           "deleted_at": null
         }
       ],
       "signals": []
     }
   ],
-  "output": "Шаг 1. Строим дом: setup()\n{\n  \"schema\": \"v2.example_install_01_setup_and_connect\",\n  \"created\": true,\n  \"revision\": 13,\n  \"warnings\": [],\n  \"пропуск: роль консьержа\": \"letopis_c_example_install_01_setup_and_connect\",\n  \"пропуск: дом\": \"v2.example_install_01_setup_and_connect\",\n  \"пропуск: ключ консьержа\": \"lts_…\"\n}\n\nШаг 2. Повторный setup() — тот же пропуск\n{\n  \"created\": false,\n  \"тот же пропуск\": true\n}\n\nШаг 3. Консьерж: connect(pass, { postman })\n{\n  \"дом\": \"v2.example_install_01_setup_and_connect\",\n  \"шаг класса Order\": false,\n  \"методы консьержа\": [\n    \"schema\",\n    \"open\",\n    \"resume\",\n    \"invitation\",\n    \"accept\",\n    \"requestCode\",\n    \"tenantsOf\",\n    \"createTenant\",\n    \"in\",\n    \"as\",\n    \"tenants\",\n    \"contactOf\",\n    \"deleteAccount\",\n    \"createAccount\",\n    \"addMember\",\n    \"issueKey\",\n    \"keysOf\",\n    \"revokeKey\",\n    \"maintain\",\n    \"ping\",\n    \"close\"\n  ]\n}\n\nШаг 4. Квартира: createTenant()\n{\n  \"квартира\": \"Ромашка\",\n  \"второй раз\": \"exists\"\n}\n\nШаг 5. Первый жилец: приглашение и accept()\n{\n  \"ответ invite\": [\n    \"id\",\n    \"expiresAt\"\n  ],\n  \"письмо почтальону\": {\n    \"to\": {\n      \"kind\": \"email\",\n      \"address\": \"anna@romashka.ru\"\n    },\n    \"kind\": \"invite\"\n  },\n  \"ждали приглашения\": [\n    {\n      \"to\": {\n        \"kind\": \"email\",\n        \"address\": \"anna@romashka.ru\"\n      },\n      \"roles\": [\n        \"owner\"\n      ]\n    }\n  ],\n  \"по ссылке\": {\n    \"квартира\": \"Ромашка\",\n    \"роли\": [\n      \"owner\"\n    ],\n    \"статус\": \"active\"\n  },\n  \"квартира Анны\": \"Ромашка\",\n  \"консьерж?\": false,\n  \"та же ссылка второй раз\": \"auth_failed\"\n}\n\nШаг 6. Вход по ключу: open()\n{\n  \"квартира\": \"Ромашка\",\n  \"тот же аккаунт\": true,\n  \"неверный пароль\": \"auth_failed\"\n}\n\nШаг 7. Консьерж в квартире: in() и tenants()\n{\n  \"консьерж?\": true,\n  \"квартира\": \"Ромашка\",\n  \"та же квартира, что у Анны\": true,\n  \"квартиры дома\": [\n    \"Ромашка\"\n  ]\n}",
+  "output": "Шаг 1. Строим дом: setup()\n{\n  \"schema\": \"v2.example_install_01_setup_and_connect\",\n  \"created\": true,\n  \"revision\": 13,\n  \"warnings\": [],\n  \"пропуск: роль консьержа\": \"letopis_c_example_install_01_setup_and_connect\",\n  \"пропуск: дом\": \"v2.example_install_01_setup_and_connect\",\n  \"пропуск: ключ консьержа\": \"lts_…\"\n}\n\nШаг 2. Повторный setup() — тот же пропуск\n{\n  \"created\": false,\n  \"тот же пропуск\": true\n}\n\nШаг 3. Консьерж: connect(pass, { postman })\n{\n  \"дом\": \"v2.example_install_01_setup_and_connect\",\n  \"шаг класса Order\": false,\n  \"методы консьержа\": [\n    \"schema\",\n    \"open\",\n    \"resume\",\n    \"invitation\",\n    \"accept\",\n    \"requestCode\",\n    \"tenantsOf\",\n    \"createTenant\",\n    \"in\",\n    \"as\",\n    \"tenants\",\n    \"contactOf\",\n    \"deleteAccount\",\n    \"createAccount\",\n    \"addMember\",\n    \"issueKey\",\n    \"keysOf\",\n    \"revokeKey\",\n    \"setKeyEnabled\",\n    \"maintain\",\n    \"ping\",\n    \"close\"\n  ]\n}\n\nШаг 4. Квартира: createTenant()\n{\n  \"квартира\": \"Ромашка\",\n  \"второй раз\": \"exists\"\n}\n\nШаг 5. Первый жилец: приглашение и accept()\n{\n  \"ответ invite\": [\n    \"id\",\n    \"expiresAt\"\n  ],\n  \"письмо почтальону\": {\n    \"to\": {\n      \"kind\": \"email\",\n      \"address\": \"anna@romashka.ru\"\n    },\n    \"kind\": \"invite\"\n  },\n  \"ждали приглашения\": [\n    {\n      \"to\": {\n        \"kind\": \"email\",\n        \"address\": \"anna@romashka.ru\"\n      },\n      \"roles\": [\n        \"owner\"\n      ]\n    }\n  ],\n  \"по ссылке\": {\n    \"квартира\": \"Ромашка\",\n    \"роли\": [\n      \"owner\"\n    ],\n    \"статус\": \"active\"\n  },\n  \"квартира Анны\": \"Ромашка\",\n  \"консьерж?\": false,\n  \"та же ссылка второй раз\": \"auth_failed\"\n}\n\nШаг 6. Вход по ключу: open()\n{\n  \"квартира\": \"Ромашка\",\n  \"тот же аккаунт\": true,\n  \"неверный пароль\": \"auth_failed\"\n}\n\nШаг 7. Консьерж в квартире: in() и tenants()\n{\n  \"консьерж?\": true,\n  \"квартира\": \"Ромашка\",\n  \"та же квартира, что у Анны\": true,\n  \"квартиры дома\": [\n    \"Ромашка\"\n  ]\n}",
   "exitCode": 0
 }

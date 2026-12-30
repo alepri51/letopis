@@ -96,7 +96,8 @@ npx tsx app.ts
   --apply` (файл экспортирует модели `hub()`/`link()` или их массивы) → `letopis tenant create <имя> --if-missing` →
   пользователь PostgreSQL программы (`create role app_<дом> login …; grant letopis_a_<дом> to app_<дом>`) → служба
   `connect(пропуск)`: `db.createAccount`, `db.addMember`, `db.issueKey` — только если `acl.people()` и `db.keysOf()`
-  их ещё не знают; ключ украли — `db.revokeKey(аккаунт, id)`. Программа — `connectRoom({ dsn, schema, apiKey })`.
+  их ещё не знают; ключ украли — `db.revokeKey(аккаунт, id)`, приостановить без отзыва — `db.setKeyEnabled(аккаунт, id,
+  false)` (`true` — включить; жилец — `me.keys.setEnabled(id, false)`). Программа — `connectRoom({ dsn, schema, apiKey })`.
   Образец — [README, «Сервис на доме без входа»](README.md#сервис-на-доме-без-входа-от-пустой-базы-до-программы).
 
 ## Правила для любой задачи
@@ -665,6 +666,11 @@ await me.Item(or({ code: 'i1' }, { code: 'i2' })).ids()
 | `not(x)` | `{ "$not": x }` | Отрицание: `x` — оператор (`not(gte(1000))` — меньше 1000 или поля нет) или простое значение — тогда это «не равно», как `ne` |
 | `or(f1, f2, …)` | `{ "$or": [f1, f2, …] }` | Хотя бы один из фильтров. Ставится вместо всего фильтра шага, а не значением поля; условия внутри одного фильтра соединяются через «и» |
 <!-- /ops -->
+
+- Поиск части строки на больших классах (адрес, название) → поле в `search` модели: `hub('Address', { text: z.string() },
+  { search: ['text'] })`; индекс pg_trgm строят `setup({ models })` и `letopis sync --apply`, не `syncModels` из программы.
+  Без `search` `like`/`ilike` перебирают класс квартиры. В `search` — только строковые поля верхнего уровня
+  (`invalid_class`, `sql-core.search_field_type`).
 
 ### 6. Удаление и возврат
 

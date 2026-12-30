@@ -34,6 +34,8 @@ export interface ClassInfo {
   key: string[];
   /** Ведёт ли класс журнал версий (`history: false` — нет). */
   history: boolean;
+  /** Поля поиска по части слова (`search` описания класса с учётом предков); пусто — нет. */
+  search: string[];
   ownerDefault: 'tenant' | 'actor';
   cache?: { ttl?: number };
   meta: Record<string, unknown>;
@@ -72,6 +74,7 @@ export class Registry {
         ends: (res.ends ?? {}) as Record<string, EndInfo>,
         key: (res.key ?? []) as string[],
         history: res.history !== false,
+        search: (res.search ?? []) as string[],
         ownerDefault: (res.ownerDefault ?? 'tenant') as 'tenant' | 'actor',
         cache: (res.cache ?? undefined) as { ttl?: number } | undefined,
         meta: (res.meta ?? {}) as Record<string, unknown>,

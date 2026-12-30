@@ -1095,6 +1095,23 @@ const docs: Record<string, ApiDoc> = {
       invalid_query: 'у консьержа в квартире (`api.resident_only`).',
     },
   },
+  'keys.setEnabled': {
+    details: 'Пароль, внешний вход, ключ API или пара «ключ и секрет» остаются в `keys.list()` с `enabled: false`, войти ими ' +
+      'нельзя — `auth_failed`; остальные способы входа жильца работают. При выключении гаснут сессии, как у `keys.revoke`. ' +
+      'TOTP так не выключается — его убирают `keys.revoke`; вход кодом закрывает только выключение аккаунта. Событие ' +
+      'журнала — `auth.revoke`.',
+    params: {
+      id: 'id способа входа — из `keys.list()`.',
+      enabled: '`false` — выключить, `true` — включить.',
+      opts: { text: 'Что делать с текущей сессией.', default: '`{}`' },
+      'opts.keepCurrent': { text: 'Оставить текущую сессию.', default: '`true`' },
+    },
+    returns: '`true` — метка поставлена; `false` — такого способа нет, он чужой, удалён или его вид так не выключается.',
+    errors: {
+      acl_denied: 'вход был давно или не интерактивным (`sql-access.bind_denied`).',
+      invalid_query: '`enabled` — не `true` и не `false` (`api.bad_arg`); у консьержа в квартире (`api.resident_only`).',
+    },
+  },
   'db.refreshSession': {
     summary: 'Продлевает сессию корня. Новый срок — позднейшее из текущего и «сейчас + меньшее из `ttl` и срока, выданного при ' +
       'входе»: сессию не укоротить и не продлить на больший срок, чем дали при входе.',
@@ -1693,8 +1710,9 @@ const docs: Record<string, ApiDoc> = {
     details: 'Действующие ключи аккаунта во всех квартирах: ключи API и пары ключ + секрет, без секретов. Свои ключи ' +
       'консьерж видит так же — `db.keysOf(аккаунт службы)`. Нужен, чтобы найти id ключа для `db.revokeKey`.',
     params: { account: 'id аккаунта.' },
-    returns: 'Массив `{ id, kind, ident, tenant, meta, createdAt, expiresAt }` по времени выдачи: `kind` — `APIKEY` или ' +
-      '`KEYSECRET`, `ident` — начало ключа (`lts_3f9a…`), по нему ключ узнают, `meta.name` — имя ключа.',
+    returns: 'Массив `{ id, kind, ident, tenant, enabled, meta, createdAt, expiresAt }` по времени выдачи: `kind` — `APIKEY` ' +
+      'или `KEYSECRET`, `ident` — начало ключа (`lts_3f9a…`), по нему ключ узнают, `enabled` — `false` у выключенного ' +
+      '`db.setKeyEnabled`, `meta.name` — имя ключа.',
     errors: { invalid_data: '`account` — не id аккаунта (`api.account_form`).' },
   },
   'house.revokeKey': {
@@ -1708,6 +1726,22 @@ const docs: Record<string, ApiDoc> = {
       invalid_data: '`account` — не id аккаунта (`api.account_form`); ключ, которым служба вошла сейчас, — ключ её пропуска ' +
         '(`sql-access.key_is_own_pass`): после отзыва новые `connect(пропуск)` не вошли бы; сменить пропуск — ' +
         '`setup(мастер-ключ, дом, { rotate: true })`, ключ службы SQL-файла — `letopis sql --rotate-key`.',
+    },
+  },
+  'house.setKeyEnabled': {
+    details: 'Выключает (`false`) или включает (`true`) ключ аккаунта, не отзывая его: в `db.keysOf` он остаётся с ' +
+      '`enabled: false`, вход по нему — `auth_failed`, сессии, открытые по нему, гаснут, как при отзыве. Остальные ключи ' +
+      'аккаунта работают. Работает и на доме без модуля входа. Событие журнала — `auth.revoke`.',
+    params: {
+      account: 'id аккаунта.',
+      id: 'id ключа из `db.keysOf` или `db.issueKey`.',
+      enabled: '`false` — выключить, `true` — включить.',
+    },
+    returns: '`true` — метка поставлена; `false` — ключа нет, он отозван, истёк или принадлежит другому аккаунту.',
+    errors: {
+      invalid_data: '`account` — не id аккаунта (`api.account_form`); ключ её пропуска (`sql-access.key_is_own_pass`) — его ' +
+        'не выключить, как и не отозвать.',
+      invalid_query: '`enabled` — не `true` и не `false` (`api.bad_arg`).',
     },
   },
   'house.ping': {
@@ -2245,6 +2279,19 @@ const docs: Record<string, ApiDoc> = {
       '`DELETE` без условий на все строки класса и его потомков. Историю строк не стереть: класс, у которого она есть, не ' +
       'удаляется — класс, который придётся удалять, заводят с `history: false`.',
     default: '`true`',
+  },
+  'class.search': {
+    type: 'readonly string[]',
+    details: 'Поиск по части слова — `like` и `ilike` по этим полям (`me.Address({ text: ilike(\'%Ленина 1%\') })`) — идёт по ' +
+      'индексу pg_trgm: кандидаты находит внутренняя функция поиска без правил строк (RLS), сама проверяя права каждой строки, ' +
+      'а строки читаются уже под RLS. Иначе база перебирала бы весь класс квартиры: под RLS сравнение по шаблону индекс не ' +
+      'берёт. Индекс на каждое поле строят `setup()` и `letopis sync` мастер-ключом, без блокировки записи (`create index ' +
+      'concurrently`); `syncModels` из программы только записывает список — индекс появится при следующем `setup()` или ' +
+      '`letopis sync`, а поиск до тех пор тот же, только медленнее. Поле, которого больше нет в `search` ни у одного класса ' +
+      'с этим именем, — его индекс снимает тот же `setup()`. Только строковые поля верхнего уровня, до 8; иначе ' +
+      '`invalid_class` (`sql-core.search_field_type`). Наследуется: потомок заменяет список. Индекс помогает первому шагу ' +
+      'цепочки по нынешнему состоянию; срез `asOf`, `withDeleted` и переходы ищут, как раньше.',
+    default: 'нет: like и ilike перебирают класс квартиры',
   },
   'class.ownerDefault': {
     summary: 'Кто становится владельцем новой строки (`row.owner`): `\'tenant\'` — квартира, `\'actor\'` — аккаунт, который ' +

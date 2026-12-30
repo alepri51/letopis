@@ -176,6 +176,17 @@ export const sqlCore = {
     code: 'invalid_class',
     ru: 'поле ключа {field} должно быть обязательной строкой',
   },
+  // 70-read.sql, find_ids(): p_text не в форме [{ f, op: like | ilike, p }] (прямой вызов сырым SQL)
+  'sql-core.find_text_form': {
+    code: 'invalid_query',
+    ru: 'поиск по части слова: нужен список { f: поле, op: like или ilike, p: шаблон }',
+  },
+  // 40-class.sql, class_prepare(): поле из search — не строка верхнего уровня
+  'sql-core.search_field_type': {
+    code: 'invalid_class',
+    ru: 'поле поиска {field} должно быть строковым полем класса',
+    hint: 'в search — имена строковых полей верхнего уровня (z.string(), можно необязательных); вложенные поля и числа так не ищутся',
+  },
   // 40-class.sql, class_prepare()
   'sql-core.key_end_type': {
     code: 'invalid_class',

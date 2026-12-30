@@ -646,8 +646,10 @@ end $$;
 -- отозвать, на доме без модуля входа: жилец сам отзывает ключ только после недавнего входа паролем или кодом
 -- (key_revoke), а их там нет (5.0, #81). Свои ключи служба видит так же — p_account = её аккаунт. Аккаунта нет —
 -- пустой ответ.
+-- 5.1: в ответе появилась колонка enabled — тип ответа другой, create or replace его не меняет
+drop function if exists @SCHEMA@.key_list_for(uuid);
 create or replace function @SCHEMA@.key_list_for(p_account uuid)
-returns table (id uuid, kind text, ident text, tenant uuid, meta jsonb, created_at timestamptz, expires_at timestamptz)
+returns table (id uuid, kind text, ident text, tenant uuid, enabled boolean, meta jsonb, created_at timestamptz, expires_at timestamptz)
 language plpgsql stable security definer
 set search_path = pg_catalog, @SCHEMA@, pg_temp
 as $$
@@ -661,7 +663,7 @@ begin
     perform @SCHEMA@.lt_fail('sql-access.not_service');
   end if;
   return query
-    select s.id, s.kind, s.ident, s.tenant, s.meta - 'enabled' - 'attempts' - 'last_step' - 'fails' - 'locked_until',
+    select s.id, s.kind, s.ident, s.tenant, coalesce((s.meta->>'enabled')::boolean, true), s.meta - 'enabled' - 'attempts' - 'last_step' - 'fails' - 'locked_until',
            s.created_at, s.expires_at
     from @SCHEMA@.secret s
     where s.account = p_account and s.kind in ('APIKEY', 'KEYSECRET') and s.deleted_at is null
@@ -702,6 +704,45 @@ begin
   end if;
   update @SCHEMA@.secret s set deleted_at = clock_timestamp() where s.id = p_id;
   perform @SCHEMA@.auth_kill_cred(p_account, p_id, case when p_account = c.account then c.session end);
+  return true;
+end $$;
+
+-- Выключить или включить ключ аккаунта — служба (консьерж сам по себе), как key_revoke_for: ключ API или пара ключ +
+-- секрет по id из key_list_for. Выключенный ключ остаётся в списке (enabled = false), вход по нему отклоняют
+-- login_apikey и login_keysecret, сессии, открытые по нему, гаснут сразу; включение возвращает вход. Ключ пропуска
+-- службы выключить нельзя — key_is_own_pass. Ключа нет, он отозван, истёк или чужой — false (5.1, #100).
+create or replace function @SCHEMA@.key_set_enabled_for(p_account uuid, p_id uuid, p_enabled boolean) returns boolean
+language plpgsql volatile security definer
+set search_path = pg_catalog, @SCHEMA@, pg_temp
+as $$
+declare
+  c record;
+  cr record;
+begin
+  perform @SCHEMA@.auth_service_required();
+  select * into c from @SCHEMA@.ctx();
+  if c.service is not null then
+    perform @SCHEMA@.lt_fail('sql-access.not_service');
+  end if;
+  if p_enabled is null then
+    perform @SCHEMA@.lt_fail('sql-access.key_enabled_null');
+  end if;
+  select s.kind into cr from @SCHEMA@.secret s
+  where s.id = p_id and s.account = p_account and s.kind in ('APIKEY', 'KEYSECRET') and s.deleted_at is null
+    and (s.expires_at is null or s.expires_at > clock_timestamp())
+  -- как у отзыва: вход по этому ключу, начатый раньше, выключение дожидается, начатый позже — видит метку
+  for update;
+  if cr.kind is null then
+    return false;
+  end if;
+  if not p_enabled and p_account = c.account
+     and exists (select 1 from @SCHEMA@.secret x where x.id = c.session and x.meta->>'cred' = p_id::text) then
+    perform @SCHEMA@.lt_fail('sql-access.key_is_own_pass');
+  end if;
+  update @SCHEMA@.secret s set meta = coalesce(s.meta, '{}'::jsonb) || jsonb_build_object('enabled', p_enabled) where s.id = p_id;
+  if not p_enabled then
+    perform @SCHEMA@.auth_kill_cred(p_account, p_id, case when p_account = c.account then c.session end);
+  end if;
   return true;
 end $$;
 
@@ -938,6 +979,42 @@ begin
   return true;
 end $$;
 
+-- Выключить или включить свой способ входа в квартире сессии (пароль, внешний вход, ключ API, пара ключ + секрет) — как
+-- key_revoke, после недавнего входа паролем или кодом (auth_self(true)). Выключенный способ остаётся в списке key_list
+-- (enabled = false), вход им отклоняют функции входа; при выключении гаснут его сессии: у ключа — открытые по нему,
+-- у прочих — остальные сессии жильца в квартире; текущую — если p_keep_current = false. Нет такого способа — false
+-- (5.1, #100).
+create or replace function @SCHEMA@.key_set_enabled(p_id uuid, p_enabled boolean, p_keep_current boolean default true) returns boolean
+language plpgsql volatile security definer
+set search_path = pg_catalog, @SCHEMA@, pg_temp
+as $$
+declare
+  c record;
+  cr record;
+begin
+  select * into c from @SCHEMA@.auth_self(true);
+  if p_enabled is null then
+    perform @SCHEMA@.lt_fail('sql-access.key_enabled_null');
+  end if;
+  select s.kind into cr from @SCHEMA@.secret s
+  where s.id = p_id and s.account = c.account and s.tenant = c.tenant
+    and s.kind not in ('SESSION', 'KEY', 'LOCK', 'INVITE', 'CONCIERGE', 'IDENT', 'TOTP') and s.kind not like 'OTP%'
+    and s.deleted_at is null
+  for update;
+  if cr.kind is null then
+    return false;
+  end if;
+  update @SCHEMA@.secret s set meta = coalesce(s.meta, '{}'::jsonb) || jsonb_build_object('enabled', p_enabled) where s.id = p_id;
+  if not p_enabled then
+    if cr.kind in ('APIKEY', 'KEYSECRET') then
+      perform @SCHEMA@.auth_kill_cred(c.account, p_id, case when p_keep_current then c.session end);
+    else
+      perform @SCHEMA@.auth_kill(c.account, c.tenant, case when p_keep_current then c.session end);
+    end if;
+  end if;
+  return true;
+end $$;
+
 -- ========================= имя аккаунта (на весь дом) =========================
 
 -- Сменить имя аккаунта актора (me.changeName(имя)): аккаунт один на дом — новое имя сразу видно во всех квартирах
@@ -1048,10 +1125,10 @@ begin
     'auth_kill(uuid, uuid, uuid)', 'auth_kill_cred(uuid, uuid, uuid)', 'auth_throttle(text, text, int, interval, interval)', 'auth_throttled(timestamptz)',
     'login_keysecret(text, text, interval)', 'login_apikey_for(text, interval)', 'session_required()', 'session_whoami()',
     'tenant_create(text)', 'tenant_list()', 'tenant_delete()', 'auth_roles_ok(jsonb)',
-    'role_grant_denied(uuid, text[], text[], jsonb)', 'role_grant_denied_by(uuid, uuid, jsonb)', 'member_owner_check(uuid)', 'member_add(uuid, jsonb)', 'account_create(text)', 'key_issue_for(uuid, text, interval)', 'key_list_for(uuid)', 'key_revoke_for(uuid, uuid)', 'trg_member_owner()',
+    'role_grant_denied(uuid, text[], text[], jsonb)', 'role_grant_denied_by(uuid, uuid, jsonb)', 'member_owner_check(uuid)', 'member_add(uuid, jsonb)', 'account_create(text)', 'key_issue_for(uuid, text, interval)', 'key_list_for(uuid)', 'key_revoke_for(uuid, uuid)', 'key_set_enabled_for(uuid, uuid, boolean)', 'trg_member_owner()',
     'member_people()', 'member_leave()', 'trg_member_ad()', 'account_delete_self()',
     'account_delete(uuid)', 'key_list()', 'key_issue_apikey(text, interval)', 'key_issue_keysecret(text, interval)',
-    'key_revoke(uuid, boolean)', 'account_rename(text)', 'session_refresh(interval)', 'session_logout()',
+    'key_revoke(uuid, boolean)', 'key_set_enabled(uuid, boolean, boolean)', 'account_rename(text)', 'session_refresh(interval)', 'session_logout()',
     'session_logout_all()'] loop
     execute format('alter function @SCHEMA@.%s owner to @OWNER@', f);
     execute format('revoke all on function @SCHEMA@.%s from public', f);
@@ -1060,8 +1137,8 @@ end $$;
 grant execute on function
   @SCHEMA@.login_keysecret(text, text, interval), @SCHEMA@.login_apikey_for(text, interval), @SCHEMA@.session_required(),
   @SCHEMA@.session_whoami(), @SCHEMA@.tenant_create(text), @SCHEMA@.tenant_list(),
-  @SCHEMA@.tenant_delete(), @SCHEMA@.member_add(uuid, jsonb), @SCHEMA@.account_create(text), @SCHEMA@.key_issue_for(uuid, text, interval), @SCHEMA@.key_list_for(uuid), @SCHEMA@.key_revoke_for(uuid, uuid), @SCHEMA@.member_people(), @SCHEMA@.member_leave(),
+  @SCHEMA@.tenant_delete(), @SCHEMA@.member_add(uuid, jsonb), @SCHEMA@.account_create(text), @SCHEMA@.key_issue_for(uuid, text, interval), @SCHEMA@.key_list_for(uuid), @SCHEMA@.key_revoke_for(uuid, uuid), @SCHEMA@.key_set_enabled_for(uuid, uuid, boolean), @SCHEMA@.member_people(), @SCHEMA@.member_leave(),
   @SCHEMA@.account_delete_self(), @SCHEMA@.account_delete(uuid), @SCHEMA@.key_list(),
-  @SCHEMA@.key_issue_apikey(text, interval), @SCHEMA@.key_issue_keysecret(text, interval), @SCHEMA@.key_revoke(uuid, boolean),
+  @SCHEMA@.key_issue_apikey(text, interval), @SCHEMA@.key_issue_keysecret(text, interval), @SCHEMA@.key_revoke(uuid, boolean), @SCHEMA@.key_set_enabled(uuid, boolean, boolean),
   @SCHEMA@.account_rename(text), @SCHEMA@.session_refresh(interval), @SCHEMA@.session_logout(),
   @SCHEMA@.session_logout_all() to @APP@;

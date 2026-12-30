@@ -503,13 +503,13 @@ keysOf(account: string): Promise<AccountKeyInfo[]>
 |---|---|---|---|
 | `account` | `string` | обязательный | id аккаунта. |
 
-**Возвращает:** `Promise<AccountKeyInfo[]>` ([AccountKeyInfo](./types-setup#type-accountkeyinfo)) — Массив `{ id, kind, ident, tenant, meta, createdAt, expiresAt }` по времени выдачи: `kind` — `APIKEY` или `KEYSECRET`, `ident` — начало ключа (`lts_3f9a…`), по нему ключ узнают, `meta.name` — имя ключа.
+**Возвращает:** `Promise<AccountKeyInfo[]>` ([AccountKeyInfo](./types-setup#type-accountkeyinfo)) — Массив `{ id, kind, ident, tenant, enabled, meta, createdAt, expiresAt }` по времени выдачи: `kind` — `APIKEY` или `KEYSECRET`, `ident` — начало ключа (`lts_3f9a…`), по нему ключ узнают, `enabled` — `false` у выключенного `db.setKeyEnabled`, `meta.name` — имя ключа.
 
 **Ошибки** ([все коды](../errors/)):
 
 - `invalid_data` — `account` — не id аккаунта (`api.account_form`).
 
-**Примеры:** [Служба управляет ключами программ](../install/#модули-только-база-чистыи-sql-и-клиент-без-консьержа)
+**Примеры:** [Служба управляет ключами программ](../install/#модули-только-база-чистыи-sql-и-клиент-без-консьержа) · [Выключить и включить способ входа](../install/#модули-только-база-чистыи-sql-и-клиент-без-консьержа)
 
 ### db.revokeKey() {#house-revokekey}
 
@@ -537,6 +537,35 @@ revokeKey(account: string, id: string): Promise<boolean>
 - `invalid_data` — `account` — не id аккаунта (`api.account_form`); ключ, которым служба вошла сейчас, — ключ её пропуска (`sql-access.key_is_own_pass`): после отзыва новые `connect(пропуск)` не вошли бы; сменить пропуск — `setup(мастер-ключ, дом, { rotate: true })`, ключ службы SQL-файла — `letopis sql --rotate-key`.
 
 **Примеры:** [Служба управляет ключами программ](../install/#модули-только-база-чистыи-sql-и-клиент-без-консьержа) · [Ключ пропуска службы не отзывается](../install/#модули-только-база-чистыи-sql-и-клиент-без-консьержа)
+
+### db.setKeyEnabled() {#house-setkeyenabled}
+
+```ts
+setKeyEnabled(account: string, id: string, enabled: boolean): Promise<boolean>
+```
+
+**Откуда:** `db` — консьерж из `connect(pass, { postman })` (`import { connect } from 'letopis'`).
+
+Выключить (`false`) или включить (`true`) ключ аккаунта по id из `db.keysOf`, не отзывая его: в `keysOf` он остаётся с `enabled: false`, вход по нему отклоняется, сессии, открытые по нему, гаснут сразу; включение возвращает вход. Ключа нет, он отозван или истёк — false. Ключ пропуска службы — отказ `invalid_data` (`sql-access.key_is_own_pass`).
+
+Выключает (`false`) или включает (`true`) ключ аккаунта, не отзывая его: в `db.keysOf` он остаётся с `enabled: false`, вход по нему — `auth_failed`, сессии, открытые по нему, гаснут, как при отзыве. Остальные ключи аккаунта работают. Работает и на доме без модуля входа. Событие журнала — `auth.revoke`.
+
+**Параметры**
+
+| Параметр | Тип | По умолчанию | Описание |
+|---|---|---|---|
+| `account` | `string` | обязательный | id аккаунта. |
+| `id` | `string` | обязательный | id ключа из `db.keysOf` или `db.issueKey`. |
+| `enabled` | `boolean` | обязательный | `false` — выключить, `true` — включить. |
+
+**Возвращает:** `Promise<boolean>` — `true` — метка поставлена; `false` — ключа нет, он отозван, истёк или принадлежит другому аккаунту.
+
+**Ошибки** ([все коды](../errors/)):
+
+- `invalid_data` — `account` — не id аккаунта (`api.account_form`); ключ её пропуска (`sql-access.key_is_own_pass`) — его не выключить, как и не отозвать.
+- `invalid_query` — `enabled` — не `true` и не `false` (`api.bad_arg`).
+
+**Примеры:** [Выключить и включить способ входа](../install/#модули-только-база-чистыи-sql-и-клиент-без-консьержа)
 
 ### db.maintain() {#house-maintain}
 
