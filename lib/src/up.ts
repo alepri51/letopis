@@ -569,6 +569,11 @@ export interface SetupResult {
   warnings: string[];
   /** Итог записи моделей. */
   models?: import('./sync.js').SyncResult;
+  /**
+   * Индексы поиска по части слова (`search` моделей), построенные или снятые этим setup(): `created` — `Класс.поле`,
+   * `dropped` — имена индексов. Нет поля — менять было нечего.
+   */
+  search?: import('./search.js').SearchIndexReport;
   /** setup({ pglite }): запущенный PGlite — остановить pglite.close(). */
   pglite?: PgliteServer;
 }
@@ -942,10 +947,17 @@ async function setupCore(adminDsn: string, schema: string, role: string, app: st
         await house.close();
       }
     }
+    // индексы поиска по части слова — после моделей и вне транзакции (concurrently); PGlite — без них: RLS там нет
+    let search: import('./search.js').SearchIndexReport | undefined;
+    if (!r.pglite) {
+      const { syncSearchIndexes } = await import('./search.js');
+      const rep = await syncSearchIndexes(adminDsn, schema);
+      if (rep.created.length || rep.dropped.length) search = rep;
+    }
     return { pass: pass!, schema, created: r.created,
       ...(r.from !== null && r.from < r.revision ? { upgraded: { from: r.from, to: r.revision, migrations: r.migrations } } : {}),
       revision: r.revision, analyzed: r.analyzed, warnings,
-      ...(models ? { models } : {}), ...(r.pglite ? { pglite: r.pglite } : {}) };
+      ...(models ? { models } : {}), ...(search ? { search } : {}), ...(r.pglite ? { pglite: r.pglite } : {}) };
   } catch (e) {
     if (r.pglite) await r.pglite.close().catch(() => {});
     throw e;

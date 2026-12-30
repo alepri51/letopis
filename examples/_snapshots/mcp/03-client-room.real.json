@@ -1,0 +1,72 @@
+{
+  "id": "mcp/03-client-room",
+  "initial": {
+    "entity": [],
+    "log": [],
+    "secret": []
+  },
+  "steps": [
+    {
+      "result": {
+        "ключ Анны выдан": true
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "Class",
+        "Note",
+        "member"
+      ]
+    },
+    {
+      "result": {
+        "инструменты": [
+          "letopis_model",
+          "letopis_query",
+          "letopis_history"
+        ],
+        "заметки, которые видит агент": [
+          "полить цветы"
+        ]
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "session:8023effa989b5b6c"
+      ]
+    },
+    {
+      "result": {
+        "корень connectRoom": true,
+        "корень консьержа db.in()": true
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": [
+        "session:935e0d5547faaa40"
+      ]
+    },
+    {
+      "result": {
+        "дом снесён": true
+      },
+      "error": null,
+      "entity": [],
+      "removed": [],
+      "log": [],
+      "secret": [],
+      "signals": []
+    }
+  ],
+  "output": "Шаг 1. Две квартиры и ключ Анны\n{\n  \"ключ Анны выдан\": true\n}\n\nШаг 2. Сервер MCP от корня connectRoom\n{\n  \"инструменты\": [\n    \"letopis_model\",\n    \"letopis_query\",\n    \"letopis_history\"\n  ],\n  \"заметки, которые видит агент\": [\n    \"полить цветы\"\n  ]\n}\n\nШаг 3. console.log корня квартиры\n{\n  \"корень connectRoom\": true,\n  \"корень консьержа db.in()\": true\n}\n\nШаг 4. Уборка\n{\n  \"дом снесён\": true\n}",
+  "exitCode": 0
+}

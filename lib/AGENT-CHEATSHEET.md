@@ -96,7 +96,8 @@ npx tsx app.ts
   --apply` (файл экспортирует модели `hub()`/`link()` или их массивы) → `letopis tenant create <имя> --if-missing` →
   пользователь PostgreSQL программы (`create role app_<дом> login …; grant letopis_a_<дом> to app_<дом>`) → служба
   `connect(пропуск)`: `db.createAccount`, `db.addMember`, `db.issueKey` — только если `acl.people()` и `db.keysOf()`
-  их ещё не знают; ключ украли — `db.revokeKey(аккаунт, id)`. Программа — `connectRoom({ dsn, schema, apiKey })`.
+  их ещё не знают; ключ украли — `db.revokeKey(аккаунт, id)`, приостановить без отзыва — `db.setKeyEnabled(аккаунт, id,
+  false)` (`true` — включить; жилец — `me.keys.setEnabled(id, false)` и может сам включить ключ, выключенный службой; насовсем — `revokeKey`). Программа — `connectRoom({ dsn, schema, apiKey })`.
   Образец — [README, «Сервис на доме без входа»](README.md#сервис-на-доме-без-входа-от-пустой-базы-до-программы).
 
 ## Правила для любой задачи
@@ -666,6 +667,12 @@ await me.Item(or({ code: 'i1' }, { code: 'i2' })).ids()
 | `or(f1, f2, …)` | `{ "$or": [f1, f2, …] }` | Хотя бы один из фильтров. Ставится вместо всего фильтра шага, а не значением поля; условия внутри одного фильтра соединяются через «и» |
 <!-- /ops -->
 
+- Поиск части строки на больших классах (адрес, название) → поле в `search` модели: `hub('Address', { text: z.string() },
+  { search: ['text'] })`; индекс pg_trgm строят `setup({ models })` и `letopis sync --apply`, не `syncModels` из программы.
+  Без `search` `like`/`ilike` перебирают класс квартиры. В `search` — только строковые поля верхнего уровня
+  (`invalid_class`, `sql-core.search_field_type`); полей поиска — до 16 на неабстрактные классы квартиры
+  (`sql-core.search_too_many`).
+
 ### 6. Удаление и возврат
 
 Правила 1–3 в деле: занятость объекта, удаление по предпросмотру, возврат каскада одной транзакцией.
@@ -980,7 +987,7 @@ const rows = (res.structuredContent as { data: { rows: unknown[] } }).data.rows 
 await client.close()
 // отдельным процессом по stdio: npx letopis mcp --pass "$LETOPIS_PASS" --api-key "$AGENT_KEY" [--write]
 ```
-- Агент MCP — всегда жилец со своими правами: корень `db.open`, `db.resume`, `db.accept`. Консьержу агент не открывается: и сам консьерж (`createMcpServer(db)`), и его корни в квартире (`db.in`, `db.as`) →
+- Агент MCP — всегда жилец со своими правами: корень `db.open`, `db.resume`, `db.accept` или `connectRoom` (программа по ключу жильца). Консьержу агент не открывается: и сам консьерж (`createMcpServer(db)`), и его корни в квартире (`db.in`, `db.as`) →
   `user_session_required` (`mcp.resident_required`); не корень letopis вовсе → `invalid_data` (`mcp.not_letopis_db`). Строки без
   права чтения агент не видит.
 - Инструменты и аргументы:

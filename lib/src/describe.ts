@@ -28,6 +28,8 @@ export interface ModelDescription {
     ends: Record<string, unknown>;
     key: string[];
     history: boolean;
+    /** Поля быстрого поиска по части слова (`like`, `ilike`); нет ключа — у класса их нет. */
+    search?: string[];
     ownerDefault: string;
     cache?: { ttl?: number };
     meta: Record<string, unknown>;
@@ -232,6 +234,7 @@ export function describeModel(reg: Registry, schema: string, tenant: string | nu
     ends: c.ends as Record<string, unknown>,
     key: c.key,
     history: c.history,
+    ...(c.search.length ? { search: c.search } : {}),
     ownerDefault: c.ownerDefault,
     ...(c.cache ? { cache: c.cache } : {}),
     meta: c.meta,

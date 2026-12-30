@@ -650,7 +650,7 @@ const PAGES: Page[] = [
     sections: [
       { title: 'Дом', ids: ['export.setup', 'export.demolish', 'export.setupSql'] },
       { title: 'Клиент без консьержа', intro: '`connectRoom()` из `letopis/client` открывает корень квартиры жильца по строке подключения программы и ключу API или токену сессии — без пропуска, консьержа и модуля входа.', ids: ['export.connectRoom'] },
-      { title: 'Консьерж', ids: ['export.connect', 'house.schema', 'house.createTenant', 'house.tenants', 'house.in', 'house.as', 'house.contactOf', 'house.deleteAccount', 'house.createAccount', 'house.addMember', 'house.issueKey', 'house.keysOf', 'house.revokeKey', 'house.maintain', 'house.ping', 'house.close'] },
+      { title: 'Консьерж', ids: ['export.connect', 'house.schema', 'house.createTenant', 'house.tenants', 'house.in', 'house.as', 'house.contactOf', 'house.deleteAccount', 'house.createAccount', 'house.addMember', 'house.issueKey', 'house.keysOf', 'house.revokeKey', 'house.setKeyEnabled', 'house.maintain', 'house.ping', 'house.close'] },
       { title: 'Строгие типы', intro: '`connect(pass, { models })` с моделями `letopis/model` или `connect<Models>(pass)` с объявлениями `letopis types` дают корни квартир со строгими типами: шаг — только известный класс, переход — по концам, шаг конца — конец записываемого класса. Без моделей корень принимает шагом любое имя (`me.Order()`) и проверяет его во время выполнения. Имя, известное только во время выполнения, — через `loose(me)`.', ids: ['export.loose'] },
     ],
   },
