@@ -758,7 +758,7 @@ async function checkCredentials(db: Db): Promise<Actor> {
 
 /**
  * Сервер MCP для одного жильца letopis: инструменты `letopis_model`, `letopis_query`, `letopis_history`, а с
- * `{ write: true }` — ещё `letopis_write`. Подключение — корень квартиры жильца: `db.open(ключ)` или `db.resume(токен)`.
+ * `{ write: true }` — ещё `letopis_write`. Подключение — корень квартиры жильца: `db.open(ключ)`, `db.resume(токен)` или `connectRoom({ dsn, schema, apiKey })`.
  * Транспорт выбирает приложение: `server.connect(транспорт)`, `serveStdio(() => createMcpServer(room))` или обработчик
  * HTTP `createMcpHandler(() => createMcpServer(room))` из SDK; токен запроса HTTP проверяет приложение.
  */
