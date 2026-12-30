@@ -97,7 +97,7 @@ npx tsx app.ts
   пользователь PostgreSQL программы (`create role app_<дом> login …; grant letopis_a_<дом> to app_<дом>`) → служба
   `connect(пропуск)`: `db.createAccount`, `db.addMember`, `db.issueKey` — только если `acl.people()` и `db.keysOf()`
   их ещё не знают; ключ украли — `db.revokeKey(аккаунт, id)`, приостановить без отзыва — `db.setKeyEnabled(аккаунт, id,
-  false)` (`true` — включить; жилец — `me.keys.setEnabled(id, false)`). Программа — `connectRoom({ dsn, schema, apiKey })`.
+  false)` (`true` — включить; жилец — `me.keys.setEnabled(id, false)` и может сам включить ключ, выключенный службой; насовсем — `revokeKey`). Программа — `connectRoom({ dsn, schema, apiKey })`.
   Образец — [README, «Сервис на доме без входа»](README.md#сервис-на-доме-без-входа-от-пустой-базы-до-программы).
 
 ## Правила для любой задачи
@@ -670,7 +670,8 @@ await me.Item(or({ code: 'i1' }, { code: 'i2' })).ids()
 - Поиск части строки на больших классах (адрес, название) → поле в `search` модели: `hub('Address', { text: z.string() },
   { search: ['text'] })`; индекс pg_trgm строят `setup({ models })` и `letopis sync --apply`, не `syncModels` из программы.
   Без `search` `like`/`ilike` перебирают класс квартиры. В `search` — только строковые поля верхнего уровня
-  (`invalid_class`, `sql-core.search_field_type`).
+  (`invalid_class`, `sql-core.search_field_type`); полей поиска — до 16 на неабстрактные классы квартиры
+  (`sql-core.search_too_many`).
 
 ### 6. Удаление и возврат
 
