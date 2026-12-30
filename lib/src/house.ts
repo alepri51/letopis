@@ -12,7 +12,7 @@ import type { StepFn } from './chain.js';
 import type { AnyModelLike, StepsOf } from './typed.js';
 import type { MaintainReport } from './admin.js';
 import { apiKeyParam, base32Encode, dummyVerify, hashPassword, passwordOk, passwordTooLong, secretParam, ttlGuard, ttlOf, verifyHash } from './auth.js';
-import { LetopisError, checkOptions, lerr, noExtraArgs, optionsArg, shown } from './errors.js';
+import { LetopisError, badArg, checkOptions, lerr, noExtraArgs, optionsArg, shown } from './errors.js';
 import { traced, type Log, type LogFields } from './log.js';
 import type { LogEventName, MsgKey } from './messages/index.js';
 import { internalsOf, registerDb, registerHouse } from './internal.js';
@@ -81,7 +81,7 @@ export type Key =
 
 export interface KeyInfo { id: string; kind: string; ident: string | null; enabled: boolean; meta: Record<string, unknown>; createdAt: string; expiresAt: string | null }
 /** Ключ аккаунта глазами службы (`db.keysOf`): ключ API или пара ключ + секрет, без секретного материала. */
-export interface AccountKeyInfo { id: string; kind: 'APIKEY' | 'KEYSECRET'; ident: string; tenant: string | null; meta: Record<string, unknown>; createdAt: string; expiresAt: string | null }
+export interface AccountKeyInfo { id: string; kind: 'APIKEY' | 'KEYSECRET'; ident: string; tenant: string | null; enabled: boolean; meta: Record<string, unknown>; createdAt: string; expiresAt: string | null }
 
 /** Ключи жильца — только в квартире, куда он вошёл, и только сам (после недавнего интерактивного входа). */
 export interface KeysApi {
@@ -94,6 +94,13 @@ export interface KeysApi {
   issueKeySecret(a?: { name?: string; ttl?: string | number }): Promise<{ key: string; secret: string; id: string }>;
   link(a: { kind: string; identifier: string; meta?: Record<string, unknown> }): Promise<string>;
   revoke(id: string, opts?: { keepCurrent?: boolean }): Promise<boolean>;
+  /**
+   * Выключить (`false`) или включить (`true`) свой способ входа в этой квартире — пароль, внешний вход, ключ API, пару
+   * ключ + секрет — по id из `list()`, не удаляя его: в `list()` он остаётся с `enabled: false`, войти им нельзя. При
+   * выключении гаснут его сессии (у прочих способов — остальные сессии жильца в квартире; текущая — если
+   * `keepCurrent: false`). Как и `revoke` — после недавнего входа паролем или кодом. Нет такого способа — false.
+   */
+  setEnabled(id: string, enabled: boolean, opts?: { keepCurrent?: boolean }): Promise<boolean>;
 }
 
 /** Приглашение в списке invites(): кому, роли, кто позвал (у приглашения консьержа from нет), срок. Токена нет. */
@@ -224,6 +231,12 @@ export interface House<M extends readonly AnyModelLike[] = readonly AnyModelLike
    * служба вошла сейчас (ключ её пропуска), — отказ `invalid_data` (`sql-access.key_is_own_pass`): сменить пропуск — `setup({ rotate: true })`.
    */
   revokeKey(account: string, id: string): Promise<boolean>;
+  /**
+   * Выключить (`false`) или включить (`true`) ключ аккаунта по id из `db.keysOf`, не отзывая его: в `keysOf` он остаётся
+   * с `enabled: false`, вход по нему отклоняется, сессии, открытые по нему, гаснут сразу; включение возвращает вход. Ключа
+   * нет, он отозван или истёк — false. Ключ пропуска службы — отказ `invalid_data` (`sql-access.key_is_own_pass`).
+   */
+  setKeyEnabled(account: string, id: string, enabled: boolean): Promise<boolean>;
   /**
    * Обслуживание: истёкшие и погашенные сессии, использованные и истёкшие коды, истёкшие приглашения — порциями по 5000
    * строк, каждая своей транзакцией. `timeout` — предел времени порции (по умолчанию без предела: пределы роли
@@ -382,6 +395,10 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
   const accountArg = (account: unknown, method: string) => {
     if (!str(account) || !UUID.test(account)) throw lerr('api.account_form', { method });
   };
+  // включить или выключить — только true или false: null и строка «false» не должны тихо значить «выключить» (5.1, #100)
+  const enabledArg = (enabled: unknown, method: string) => {
+    if (typeof enabled !== 'boolean') throw badArg(`${method}(…, enabled)`, enabled, 'api.arg_expect_boolean');
+  };
 
   const room = async (how: { token?: string; tenant?: string; account?: string }): Promise<Room> => {
     const r = await roomOf(root, how);
@@ -456,6 +473,13 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
         const [r] = await run(`select ${S}.key_revoke($1, $2) as ok`, [id, o?.keepCurrent ?? true]);
         return Boolean(r.ok);
       }, (ok) => ({ detail: { target: 'key', id, ok } })),
+      setEnabled: (id, enabled, o) => tr(rlog, 'auth.revoke', 'keys.setEnabled', async () => {
+        only('keys.setEnabled');
+        enabledArg(enabled, 'keys.setEnabled');
+        if (!str(id) || !UUID.test(id)) return false; // не id способа входа — такого нет
+        const [r] = await run(`select ${S}.key_set_enabled($1::uuid, $2, $3) as ok`, [id, enabled, o?.keepCurrent ?? true]);
+        return Boolean(r.ok);
+      }, (ok) => ({ detail: { target: 'key', id, enabled, ok } })),
     };
     const changeContact = (to: Contact & { code?: string }, ...more: unknown[]) => {
       const ct = contactOf(to, ['code']);
@@ -784,10 +808,10 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
     }, (r) => ({ account, detail: { action: 'issueKey', kind: 'APIKEY', id: r.id } })),
     keysOf: async (account) => {
       accountArg(account, 'keysOf');
-      return (await q(`select id, kind, ident, tenant, meta, to_jsonb(created_at) #>> '{}' as "createdAt",
+      return (await q(`select id, kind, ident, tenant, enabled, meta, to_jsonb(created_at) #>> '{}' as "createdAt",
         to_jsonb(expires_at) #>> '{}' as "expiresAt" from ${S}.key_list_for($1::uuid)`, [account]))
         .map((r) => ({ id: String(r.id), kind: r.kind, ident: String(r.ident), tenant: r.tenant == null ? null : String(r.tenant),
-          meta: (r.meta ?? {}) as Record<string, unknown>, createdAt: String(r.createdAt), expiresAt: r.expiresAt == null ? null : String(r.expiresAt) }));
+          enabled: r.enabled !== false, meta: (r.meta ?? {}) as Record<string, unknown>, createdAt: String(r.createdAt), expiresAt: r.expiresAt == null ? null : String(r.expiresAt) }));
     },
     revokeKey: (account, id) => tr(hlog, 'auth.revoke', 'revokeKey', async () => {
       accountArg(account, 'revokeKey');
@@ -795,6 +819,13 @@ export async function connect(pass: string, opts: HouseOptions = {}): Promise<Ho
       const [r] = await q(`select ${S}.key_revoke_for($1::uuid, $2::uuid) as ok`, [account, id]);
       return Boolean(r.ok);
     }, (ok) => ({ account, detail: { target: 'key', id, ok } })),
+    setKeyEnabled: (account, id, enabled) => tr(hlog, 'auth.revoke', 'setKeyEnabled', async () => {
+      accountArg(account, 'setKeyEnabled');
+      enabledArg(enabled, 'setKeyEnabled');
+      if (!str(id) || !UUID.test(id)) return false; // не id ключа — такого ключа нет
+      const [r] = await q(`select ${S}.key_set_enabled_for($1::uuid, $2::uuid, $3) as ok`, [account, id, enabled]);
+      return Boolean(r.ok);
+    }, (ok) => ({ account, detail: { target: 'key', id, enabled, ok } })),
     maintain: (opts) => root.maintain(opts),
     ping: (opts) => root.ping(opts),
     close: () => root.close(),

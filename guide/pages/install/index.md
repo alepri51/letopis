@@ -217,6 +217,10 @@ console.log(r)   // { schema: 'v2.shop', dropped: true }; дома не было
 
 <Example id="install/16-service-own-pass-key" />
 
+**Выключить ключ на время.** `db.setKeyEnabled(аккаунт, id, false)` приостанавливает ключ, не отзывая: в `db.keysOf` он виден с `enabled: false`, вход по нему — `auth_failed`, открытые по нему сессии гаснут; `true` возвращает вход. Жилец так же выключает свой пароль или ключ — `me.keys.setEnabled(id, false)`, а остальные его способы входа работают. Ключ пропуска службы так не выключить — тот же отказ, что при отзыве.
+
+<Example id="install/17-key-enabled" />
+
 **Всё из командной строки.** `letopis setup`, `letopis demolish` и `letopis sql` строят, сносят и печатают дом без своей программы — например, в шаге CI.
 
 <Example id="install/11-cli-house" />

@@ -2397,6 +2397,7 @@ app.get('/team', async (req, res) => {
 | `issueKeySecret` | `{ name?, ttl? }` → `{ key, secret, id }`: `secret` отдаётся один раз; срок без `ttl` — 365 дней, истёкшая пара не входит |
 | `link` | `{ kind, identifier, meta? }` → id: внешний вход в эту квартиру; `identifier` — id человека у провайдера |
 | `revoke` | `(id, { keepCurrent? })` → `boolean`: ключ отозван, его сессии погашены |
+| `setEnabled` | `(id, enabled, { keepCurrent? })` → `boolean`: выключить (`false`) или включить (`true`) свой пароль, внешний вход, ключ API или пару ключ + секрет, не удаляя: в `list()` он остаётся с `enabled: false`, войти им нельзя; при выключении гаснут его сессии (как у `revoke`); TOTP так не выключается |
 
 - Только сам жилец, только свои ключи и только в квартире, куда он вошёл. У консьержа в квартире (`db.in`, `db.as`)
   ключей нет — `invalid_query` (`api.resident_only`).
@@ -2410,6 +2411,10 @@ app.get('/team', async (req, res) => {
   (`sql-access.key_bound_elsewhere`). Вид внешнего входа — свой (`GOOGLE`, `TELEGRAM`), не `PASSWORD`.
 - Ключ API — для скриптов и агентов жильца: `db.open({ apiKey })` открывает ту же квартиру с теми же правами.
   Ротация без простоя: выпустить новый ключ, перевести скрипты, отозвать старый.
+- Выключить способ входа на время — `setEnabled(id, false)`: например, пароль утёк, а скрипт с ключом API должен
+  работать дальше. Вход кодом из письма отдельным способом не выключается: он идёт по контакту аккаунта — его закрывает
+  только выключение всего аккаунта (`Account.data.enabled`, им же закрываются все способы входа). Второй фактор (TOTP)
+  не выключают, а убирают: `revoke(id)` строки `TOTP` из `list()`, новый — `enrollTotp`.
 
 ### Консьерж в квартире: `in` и `as`
 
@@ -3177,8 +3182,10 @@ const robot = await db.createAccount('Робот склада');          // id 
 await db.addMember(robot, 'Склад', ['owner']);                  // прописать без приглашения
 const { key, id } = await db.issueKey(robot, 'Склад', { name: 'основной', ttl: '90 days' }); // ключ — один раз
 // ключ украли: найти и отозвать — сессии по нему гаснут, следующий запрос программы — no_session
-const keys = await db.keysOf(robot);                           // [{ id, kind, ident: 'lts_3f9a…', tenant, meta: { name } … }]
+const keys = await db.keysOf(robot);                           // [{ id, kind, ident: 'lts_3f9a…', tenant, enabled, meta: { name } … }]
 await db.revokeKey(robot, keys.find((k) => k.meta.name === 'основной')!.id);  // true
+// приостановить ключ, не отзывая: вход по нему отклоняется, сессии гаснут; true — включить обратно
+await db.setKeyEnabled(robot, keys.find((k) => k.meta.name === 'запасной')!.id, false);  // true
 ```
 
 `db.keysOf(аккаунт)` — действующие ключи API и пары ключ + секрет во всех квартирах, без секретов; `ident` — начало
@@ -3186,14 +3193,19 @@ await db.revokeKey(robot, keys.find((k) => k.meta.name === 'основной')!.
 которая уже подключилась (`connectRoom`), получает `no_session` на следующем запросе, новый вход — `auth_failed`;
 остальные ключи аккаунта работают. Недавний вход паролем для этого не нужен — его нет у службы (жилец сам отзывает свой
 ключ `me.keys.revoke` только после входа паролем или кодом). Отозвать чужой ключ жилец, даже владелец квартиры, не может.
-Ключ, которым служба вошла сейчас, — это ключ её пропуска: его `db.revokeKey` не отзывает, отказ `invalid_data`
+Ключ, которым служба вошла сейчас, — это ключ её пропуска: его `db.revokeKey` не отзывает и `db.setKeyEnabled` не выключает, отказ `invalid_data`
 (`sql-access.key_is_own_pass`), иначе каждое новое `connect(пропуск)` получало бы `no_session`. Сменить пропуск —
 `setup(мастер-ключ, дом, { rotate: true })`, ключ службы SQL-файла — `letopis sql --rotate-key`. Отзыв действует с
 ближайшей новой транзакции: в уже открытой `me.begin()` программы чтение строк больше не видит (отдаёт пусто), запись
 получает `no_session`, и изменения такой транзакции не сохранятся; транзакция только из чтений закоммитится с пустыми
 результатами, а отказ получит следующий запрос.
-В SQL — функции базы `key_list_for(аккаунт)` и `key_revoke_for(аккаунт, id)`. Примеры `install/13-service-keys`,
-`install/16-service-own-pass-key`.
+`db.setKeyEnabled(аккаунт, id, enabled)` выключает ключ, не отзывая его: в `db.keysOf` он остаётся с `enabled: false`,
+вход по нему — `auth_failed`, сессии, открытые по нему, гаснут так же, как при отзыве; `true` возвращает вход. Ключ
+пропуска службы выключить нельзя — тот же отказ `sql-access.key_is_own_pass`; вместо `true` или `false` — `invalid_query`
+(`api.bad_arg`).
+В SQL — функции базы `key_list_for(аккаунт)`, `key_revoke_for(аккаунт, id)` и `key_set_enabled_for(аккаунт, id,
+вкл)`; жилец — `key_set_enabled(id, вкл)`. Примеры `install/13-service-keys`, `install/16-service-own-pass-key`,
+`install/17-key-enabled`.
 
 ### Клиент без консьержа: `connectRoom`
 

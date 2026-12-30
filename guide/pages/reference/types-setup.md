@@ -14,7 +14,7 @@ outline: [2, 2]
 
 ```ts
 /** Ключ аккаунта глазами службы (`db.keysOf`): ключ API или пара ключ + секрет, без секретного материала. */
-interface AccountKeyInfo { id: string; kind: 'APIKEY' | 'KEYSECRET'; ident: string; tenant: string | null; meta: Record<string, unknown>; createdAt: string; expiresAt: string | null }
+interface AccountKeyInfo { id: string; kind: 'APIKEY' | 'KEYSECRET'; ident: string; tenant: string | null; enabled: boolean; meta: Record<string, unknown>; createdAt: string; expiresAt: string | null }
 ```
 
 ## Contact {#type-contact}
@@ -122,6 +122,7 @@ interface House<M extends readonly AnyModelLike[] = readonly AnyModelLike[]> {
   issueKey(account: string, tenant: string, opts?: { name?: string; ttl?: string | number }): Promise<{ key: string; id: string }>;
   keysOf(account: string): Promise<AccountKeyInfo[]>;
   revokeKey(account: string, id: string): Promise<boolean>;
+  setKeyEnabled(account: string, id: string, enabled: boolean): Promise<boolean>;
   maintain(opts?: { timeout?: number | string }): Promise<MaintainReport>;
   ping(opts?: { timeoutMs?: number }): Promise<{ ok: true; ms: number }>;
   close(): Promise<void>;
@@ -252,6 +253,7 @@ interface KeysApi {
   issueKeySecret(a?: { name?: string; ttl?: string | number }): Promise<{ key: string; secret: string; id: string }>;
   link(a: { kind: string; identifier: string; meta?: Record<string, unknown> }): Promise<string>;
   revoke(id: string, opts?: { keepCurrent?: boolean }): Promise<boolean>;
+  setEnabled(id: string, enabled: boolean, opts?: { keepCurrent?: boolean }): Promise<boolean>;
 }
 ```
 

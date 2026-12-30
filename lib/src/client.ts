@@ -4,7 +4,7 @@
  * Пропуск консьержа, установщик и модуль входа клиенту не нужны: ключ сверяет база (`login_apikey`), квартиру и права —
  * тоже она (`ctx()`, RLS).
  */
-import { lerr, checkOptions } from './errors.js';
+import { badArg, lerr, checkOptions } from './errors.js';
 import { openDb, roomOf, type ConnectOptions, type Db, type TypedDb } from './core.js';
 import { ttlGuard, ttlOf } from './auth.js';
 import type { AnyModelLike } from './typed.js';
@@ -16,7 +16,7 @@ import { internalsOf, registerDb } from './internal.js';
  * разрешает только после недавнего входа паролем или кодом — у сессии по ключу его нет (acl_denied, sql-access.bind_denied):
  * чужой и свой украденный ключ отзывает служба (db.revokeKey).
  */
-export type ClientKeysApi = Pick<KeysApi, 'list' | 'issueApiKey' | 'issueKeySecret' | 'revoke'>;
+export type ClientKeysApi = Pick<KeysApi, 'list' | 'issueApiKey' | 'issueKeySecret' | 'revoke' | 'setEnabled'>;
 /** Что есть у корня connectRoom сверх цепочек: квартира, аккаунт жильца и его ключи. */
 export interface ClientRoomExtra {
   readonly tenantName: string;
@@ -85,6 +85,10 @@ export async function connectRoom(opts: RoomConnectOptions): Promise<Db & Client
         return { key: String(r.key), secret: String(r.secret), id: String(r.id) };
       },
       revoke: async (id, o) => Boolean((await run(`select ${S}.key_revoke($1, $2) as ok`, [id, o?.keepCurrent ?? true]))[0].ok),
+      setEnabled: async (id, enabled, o) => {
+        if (typeof enabled !== 'boolean') throw badArg('keys.setEnabled(…, enabled)', enabled, 'api.arg_expect_boolean');
+        return Boolean((await run(`select ${S}.key_set_enabled($1, $2, $3) as ok`, [id, enabled, o?.keepCurrent ?? true]))[0].ok);
+      },
     };
     // как у корня жильца (db.open): квартира, аккаунт и ключи; прочие свойства корня жильца — понятный отказ, а не
     // «свойство транзакции begin()» (проверка 5.0 по сценариям, #85)

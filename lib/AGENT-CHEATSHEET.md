@@ -96,7 +96,8 @@ npx tsx app.ts
   --apply` (файл экспортирует модели `hub()`/`link()` или их массивы) → `letopis tenant create <имя> --if-missing` →
   пользователь PostgreSQL программы (`create role app_<дом> login …; grant letopis_a_<дом> to app_<дом>`) → служба
   `connect(пропуск)`: `db.createAccount`, `db.addMember`, `db.issueKey` — только если `acl.people()` и `db.keysOf()`
-  их ещё не знают; ключ украли — `db.revokeKey(аккаунт, id)`. Программа — `connectRoom({ dsn, schema, apiKey })`.
+  их ещё не знают; ключ украли — `db.revokeKey(аккаунт, id)`, приостановить без отзыва — `db.setKeyEnabled(аккаунт, id,
+  false)` (`true` — включить; жилец — `me.keys.setEnabled(id, false)`). Программа — `connectRoom({ dsn, schema, apiKey })`.
   Образец — [README, «Сервис на доме без входа»](README.md#сервис-на-доме-без-входа-от-пустой-базы-до-программы).
 
 ## Правила для любой задачи
