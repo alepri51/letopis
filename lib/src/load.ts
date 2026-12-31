@@ -685,8 +685,14 @@ export async function load(env: LoadEnv, input: LoadInput, opts: LoadOptions = {
           const ids = portion.slice(b, b + batch).map((i) => p1[i]!.id);
           const lock = existing === 'update' ? ' order by e.id for no key update' : '';
           for (const r of await conn.unsafe(`select e.id, e.class from ${S}.entity e where e.id = any ($1::uuid[])${lock}`, [ids])) live.set(r.id as string, r.class as string);
-          for (const r of await conn.unsafe(`select distinct on (l.id) l.id, l.rev, l.at::text as at from ${S}.log l
-              where l.id = any ($1::uuid[]) order by l.id, l.rev desc`, [ids])) past.set(r.id as string, r as never);
+          // журнал — только для id без живой строки (удалённые раньше: номер и время прошлой версии). Живой строке он не
+          // нужен, а версии одного id лежат на разных страницах журнала: на пачку 500 лотов по 10 версий — десятки тысяч
+          // чтений с диска, когда журнал больше памяти (#29, 600 тыс. лотов)
+          const gone = ids.filter((x) => !live.has(x));
+          if (gone.length) {
+            for (const r of await conn.unsafe(`select distinct on (l.id) l.id, l.rev, l.at::text as at from ${S}.log l
+                where l.id = any ($1::uuid[]) order by l.id, l.rev desc`, [gone])) past.set(r.id as string, r as never);
+          }
         }
         if (existing === 'skip') for (const i of portion) if (live.has(p1[i]!.id) || past.has(p1[i]!.id)) inLoad.delete(p1[i]!.id);
       }
