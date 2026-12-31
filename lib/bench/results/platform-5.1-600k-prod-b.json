@@ -1,0 +1,277 @@
+{
+  "task": "alepri51/letopis#29",
+  "date": "2026-12-15",
+  "lots": 600000,
+  "consumerLots": 600000,
+  "settings": {
+    "data_checksums": "on",
+    "effective_cache_size": "6GB",
+    "jit": "on",
+    "max_parallel_workers_per_gather": "2",
+    "max_wal_size": "4GB",
+    "random_page_cost": "4",
+    "server_version": "18.7 (Debian 18.7-1.pgdg12+5)",
+    "shared_buffers": "2GB",
+    "synchronous_commit": "on",
+    "wal_level": "replica",
+    "work_mem": "32MB"
+  },
+  "criteria": {
+    "6": {
+      "title": "15 читателей (смесь: карточка 60 %, versions 20 %, лоты строения 20 %) без импорта 30 с и во время импорта 100000 строк",
+      "limitRatio": 2,
+      "baseline": {
+        "n": 4961,
+        "p50": 100.74,
+        "p95": 162.01,
+        "p99": 193.73,
+        "max": 306.16,
+        "mean": 90.9
+      },
+      "underImport": {
+        "n": 10293,
+        "p50": 106.05,
+        "p95": 170.42,
+        "p99": 234.87,
+        "max": 526,
+        "mean": 95.88
+      },
+      "import": {
+        "ms": 65753.8,
+        "updated": 100000,
+        "skipped": 0
+      },
+      "ratioP95": 1.05,
+      "p50": 106.05,
+      "p95": 170.42,
+      "p99": 234.87
+    },
+    "9": {
+      "title": "Путь значения: versions() лота → версия, где цена стала нынешней (rev, at, author, agent, reason)",
+      "limitMs": 100,
+      "after5b": null,
+      "long100": {
+        "n": 300,
+        "p50": 38.86,
+        "p95": 51.13,
+        "p99": 76.66,
+        "max": 138.58,
+        "mean": 40.19,
+        "load1": 14.6,
+        "sample": {
+          "rev": 105,
+          "of": 105,
+          "at": "2026-12-31T10:36:58.278+00:00",
+          "op": "update",
+          "author": "2eba6d0a-1edd-4bb6-a85a-a703dab49035",
+          "agent": "импорт прайса (5б-пачки)",
+          "reason": null
+        }
+      },
+      "delisted": {
+        "n": 300,
+        "p50": 15.81,
+        "p95": 25.28,
+        "p99": 36.25,
+        "max": 66.86,
+        "mean": 17.78,
+        "load1": 13.7,
+        "sample": {
+          "rev": 11,
+          "of": 11,
+          "at": "2026-12-31T10:44:48.717062+00:00",
+          "op": "update",
+          "author": "91d94af4-9604-5cc4-8618-e2d32dfb8f70",
+          "agent": null,
+          "reason": "план запроса"
+        }
+      },
+      "p50": 38.86,
+      "p95": 51.13,
+      "p99": 76.66
+    },
+    "10": {
+      "title": "Объявления: лота; агентства (limit 100); лоты агентства через объявления (limit 100)",
+      "limitMs": 20,
+      "listingsOfLot": {
+        "n": 300,
+        "p50": 11.25,
+        "p95": 19.93,
+        "p99": 26.45,
+        "max": 28.34,
+        "mean": 12.65,
+        "load1": 5.7,
+        "sample": {
+          "rows": 2
+        }
+      },
+      "listingsOfAgency": {
+        "n": 300,
+        "p50": 26.1,
+        "p95": 51.63,
+        "p99": 56.95,
+        "max": 71.74,
+        "mean": 28.3,
+        "load1": 5.6,
+        "sample": {
+          "rows": 100
+        }
+      },
+      "lotsOfAgency": {
+        "n": 300,
+        "p50": 51.42,
+        "p95": 79.93,
+        "p99": 90.22,
+        "max": 108.97,
+        "mean": 55.14,
+        "load1": 6.4,
+        "sample": {
+          "rows": 100
+        }
+      },
+      "p50": 51.42,
+      "p95": 79.93,
+      "p99": 90.22
+    }
+  },
+  "steps": [
+    "10",
+    "6",
+    "9"
+  ],
+  "settingsReset": [],
+  "host": {
+    "cpus": 12,
+    "loadavgStart": [
+      4.2,
+      5.6,
+      6
+    ],
+    "loadavgEnd": [
+      13,
+      9.3,
+      7.3
+    ]
+  },
+  "counts": {
+    "lots": 600000,
+    "buildings": 99998,
+    "parcels": 99998,
+    "addresses": 180012,
+    "toponyms": 20000,
+    "complexes": 9464,
+    "entities": 1009472,
+    "lotVersions": 11389223,
+    "longLots": 59908,
+    "delistedLots": 29784,
+    "links": 1689470
+  },
+  "reused": true,
+  "start": {
+    "entityMb": 1200.1,
+    "logMb": 12889.3,
+    "secretMb": 0.5,
+    "schemaMb": 14089.8,
+    "entityRows": 2336608,
+    "logRows": 23698296,
+    "walDirMb": 4096
+  },
+  "search": {
+    "on": true,
+    "created": [],
+    "dropped": [],
+    "ms": 17.2
+  },
+  "extra": {
+    "tenants": 5,
+    "tenantLots": 100000,
+    "acl": true,
+    "linksTarget": 3000000,
+    "tenantRows": [
+      {
+        "name": "platform-2",
+        "lots": 100000,
+        "reused": true
+      },
+      {
+        "name": "platform-3",
+        "lots": 100000,
+        "reused": true
+      },
+      {
+        "name": "platform-4",
+        "lots": 100000,
+        "reused": true
+      },
+      {
+        "name": "platform-5",
+        "lots": 100000,
+        "reused": true
+      }
+    ],
+    "tenantsMs": 4652.5,
+    "linksBefore": 3000000,
+    "linksAfter": 3000000,
+    "listings": 654765,
+    "linksMs": 8189.6,
+    "aclUsers": 50,
+    "aclCandidates": [
+      {
+        "permission": "deny",
+        "score": 64,
+        "filter": {
+          "data": {
+            "rooms": 9
+          }
+        }
+      },
+      {
+        "permission": "allow",
+        "score": 53,
+        "filter": {
+          "data": {
+            "status": "sold"
+          }
+        }
+      },
+      {
+        "permission": "allow",
+        "score": 53,
+        "filter": {
+          "data": {
+            "status": "active"
+          }
+        }
+      },
+      {
+        "permission": "allow",
+        "score": 53,
+        "filter": {
+          "data": {
+            "status": "reserved"
+          }
+        }
+      },
+      {
+        "permission": "deny",
+        "score": 0,
+        "filter": {}
+      }
+    ],
+    "aclMs": 5304.7,
+    "agencyCount": 1000
+  },
+  "final": {
+    "entityMb": 1250.4,
+    "logMb": 12939.9,
+    "secretMb": 0.5,
+    "schemaMb": 14190.8,
+    "entityRows": 2336608,
+    "logRows": 23798296,
+    "walDirMb": 4096
+  },
+  "freeGbStart": 95.8,
+  "freeGbEnd": 95.7,
+  "node": "v24.22.3",
+  "at": "2026-12-31T11:16:38.280Z"
+}
